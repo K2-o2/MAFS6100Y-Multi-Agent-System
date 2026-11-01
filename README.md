@@ -1,5 +1,18 @@
 # MAFS6100Y Multi-Agent System
 
+成员 B 阶段一补充已加入 `src/execution_layer/`：服务协议、多成本情景交接、四类证据裁决和失败对象。阅读 [执行协议提案](docs/execution_protocol.md) 和 [B 验收记录](docs/member_b_phase1.md)。这是待 A/B 评审的增量提案，真实回测和 C6–C8 业务实现仍属阶段二。
+
+Windows 环境验证（已安装 uv 时）：
+
+```powershell
+uv sync --frozen --all-extras
+uv run pytest -q
+uv run research demo --output runs/member-b-demo
+uv run python tools/build_execution_examples.py
+```
+
+如 uv 安装在项目虚拟环境中，可用 `.\.venv\Scripts\uv.exe` 替代 `uv`。程序不自动加载 `.env`；PowerShell 中真实模型配置使用 `$env:OPENAI_API_KEY` 和 `$env:OPENAI_MODEL`。阶段一验收使用离线 Mock。
+
 假设驱动 → 独立质疑 → 实验裁决。当前实现成员 A 的阶段 1、阶段 2：C1–C5、研究调度、Prompt、Pydantic/JSON 契约、离线 Mock、测试与研究报告。
 
 公共契约为 **v0.1.0 待双方确认草案**。成员 B 的数据服务、DSL/AST、C6–C8、回测和指标计算通过接口接入。当前的 `plans_ready` 代表实验设计通过研究门槛，尚无实证收益结论。

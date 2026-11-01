@@ -19,7 +19,7 @@ dev = ["pytest>=8,<10", "pytest-asyncio>=1,<2", "ruff>=0.12,<1"]
 research = "research_layer.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/research_layer"]
+packages = ["src/research_layer", "src/execution_layer"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
