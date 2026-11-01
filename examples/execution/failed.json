@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.1.0",
+  "proposal_version": "b-phase1-draft-1",
+  "protocol_version": "daily-open-v1-draft",
+  "run_id": "mock-run-1",
+  "research_id": "demo-reversal",
+  "plan_id": "plan-h-1-r1",
+  "plan_sha256": "c1358d00f074c9a271b72c92aa61c148d7d9f0d9ab77daca17165ef4b6fed0e9",
+  "kind": "failed",
+  "stage": "compile",
+  "code": "DSL_INVALID",
+  "detail": "Synthetic unsupported-operator failure.",
+  "retryable": false
+}

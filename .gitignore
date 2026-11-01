@@ -5,6 +5,8 @@
 .env.*
 !.env.example
 /runs/
+/artifacts/
+/data_cache/
 # Python and tooling
 .venv/
 __pycache__/

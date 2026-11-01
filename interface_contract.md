@@ -1,5 +1,29 @@
 # A 与 B 的接口契约
 
+## 成员 B 阶段一补充提案
+
+2026-11-01 增加 `execution_layer`，提案标识 `b-phase1-draft-1`；复用原 v0.1.0 对象，未改变原字段或自动接入研究调度。计算语义与待确认项见 [执行协议](docs/execution_protocol.md)。此提案尚未获得 A 的评审确认。
+
+| 接口 | 输入 → 输出 | 用途 |
+| --- | --- | --- |
+| DataService.catalog/evidence/panel | 快照、截止日或区间 → DataCatalog/EvidencePacket/ArtifactRef | 字段与数据引用；原始大面板不送模型 |
+| FactorEngineer.build | ExperimentPlan + DataCatalog → FactorSpec | C6 公式实现和冻结 |
+| Evaluator.evaluate | 计划 + 公式 + split + cost → BacktestResult | 确定性评估 |
+| StatisticalValidator.validate | 计划 + 公式 + 回测结果 → ValidationReport | 每次执行质量验证 |
+| StatisticalValidator.assess | 全部 ScenarioResult → EvidenceDecision | 完整情景的证据判断 |
+| KnowledgeStore.append/append_decision/search_development | ExecutionOutcome/FinalResearchDecision/查询 → ArtifactRef | 执行证据和最终决定分别追加归档；开发检索 |
+| ScenarioGateway.execute | 计划 + train/validation → ExecutionOutcome | B 的多情景统一入口提案 |
+
+`ExecutionOutcome.kind` 区分 completed 与 failed。completed 包含所有登记成本的 ScenarioResult（cost_bps、原 ExecutionBundle、附件引用）、切分和 C7 四类证据裁决；failed 在尚无因子 ID 时也能返回 stage/code/detail/retryable。两者均携带 run_id/research_id/plan_id/plan_sha256。既有 schema_version=0.1.0 只代表所复用模型；外层兼容性另由 proposal_version 标识，不能将其当作已批准的新公共版本。
+
+调用 `OUTCOME_ADAPTER.validate_json` 完成结构校验，再调用 `validate_handoff(plan,outcome)` 核对计划哈希、全部成本、指标清单、数据版本、日期与默认样本外锁。哈希校验不证明实际工具遵守计划；时点、指标真实性、存储权限和审核记录在阶段二实现。旧 ExecutionBundle 仅代表单情景，禁止将多个成本的指标混放进去。
+
+示例：`examples/execution/completed.json`、`failed.json`；Schema：`schemas/execution/`。运行 `python tools/build_execution_examples.py` 重建并验证，`pytest -q` 检查漂移和失败路径。合成成功示例仅表示交接完成，全部指标为 null，结论为 insufficient。
+
+待 A/B 确认：首版单公式范围、多情景网关、C7 四状态及与 C1 最终决定的连接、交易和统计规则、正式数据审计与样本外审核记录。评审后再更新公共版本和真实调用链。
+
+`FinalResearchDecision` 定义 C1 执行后决定，含 decision_id、run/research/plan 引用、action、rationale 和 review_record。`validate_final_decision` 检查归属，接受候选必须有 support 证据和审核记录引用；审核实体、权限及哈希须由阶段二服务校验。C8 用 append_decision 追加决定，不覆盖已保存的执行记录。
+
 当前版本 **0.1.0，待双方确认**。这是一份可运行、可校验的接口提案，不表示成员 B 已接受字段。定义以 `src/research_layer/contracts.py` 为准，`schemas/*.schema.json` 由代码导出，`examples/*.json` 可直接验证。双向通过 UTF-8 JSON 交换；不依赖 Python 类实例或隐式共享状态。
 
 ## 通用规则

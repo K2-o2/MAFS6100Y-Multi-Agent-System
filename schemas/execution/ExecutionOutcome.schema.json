@@ -1,0 +1,734 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "uri": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Uri",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "media_type": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Media Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri",
+        "sha256",
+        "media_type"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
+    "BacktestResult": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "result_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Result Id",
+          "type": "string"
+        },
+        "plan_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "factor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Factor Id",
+          "type": "string"
+        },
+        "factor_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Factor Version",
+          "type": "string"
+        },
+        "data_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Data Version",
+          "type": "string"
+        },
+        "split": {
+          "enum": [
+            "train",
+            "validation",
+            "holdout"
+          ],
+          "title": "Split",
+          "type": "string"
+        },
+        "period": {
+          "$ref": "#/$defs/DateRange"
+        },
+        "status": {
+          "enum": [
+            "succeeded",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/MetricValue"
+          },
+          "title": "Metrics",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        },
+        "failure_reason": {
+          "anyOf": [
+            {
+              "maxLength": 12000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Failure Reason"
+        },
+        "is_mock": {
+          "title": "Is Mock",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "result_id",
+        "plan_id",
+        "factor_id",
+        "factor_version",
+        "data_version",
+        "split",
+        "period",
+        "status",
+        "metrics",
+        "warnings",
+        "failure_reason",
+        "is_mock"
+      ],
+      "title": "BacktestResult",
+      "type": "object"
+    },
+    "DateRange": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "start": {
+          "format": "date",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "format": "date",
+          "title": "End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "DateRange",
+      "type": "object"
+    },
+    "EvidenceDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "support",
+            "against",
+            "insufficient",
+            "invalid"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "next_action": {
+          "enum": [
+            "review_candidate",
+            "revise_hypothesis",
+            "more_evidence",
+            "repair_execution"
+          ],
+          "title": "Next Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "rationale",
+        "next_action"
+      ],
+      "title": "EvidenceDecision",
+      "type": "object"
+    },
+    "ExecutionBundle": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "factor": {
+          "$ref": "#/$defs/FactorSpec"
+        },
+        "result": {
+          "$ref": "#/$defs/BacktestResult"
+        },
+        "validation": {
+          "$ref": "#/$defs/ValidationReport"
+        },
+        "knowledge": {
+          "$ref": "#/$defs/KnowledgeRecord"
+        }
+      },
+      "required": [
+        "factor",
+        "result",
+        "validation",
+        "knowledge"
+      ],
+      "title": "ExecutionBundle",
+      "type": "object"
+    },
+    "ExecutionFailure": {
+      "additionalProperties": false,
+      "description": "Usable before a factor, backtest or validation ID exists.",
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "proposal_version": {
+          "const": "b-phase1-draft-1",
+          "default": "b-phase1-draft-1",
+          "title": "Proposal Version",
+          "type": "string"
+        },
+        "protocol_version": {
+          "const": "daily-open-v1-draft",
+          "default": "daily-open-v1-draft",
+          "title": "Protocol Version",
+          "type": "string"
+        },
+        "run_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "research_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Research Id",
+          "type": "string"
+        },
+        "plan_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "plan_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Plan Sha256",
+          "type": "string"
+        },
+        "kind": {
+          "const": "failed",
+          "default": "failed",
+          "title": "Kind",
+          "type": "string"
+        },
+        "stage": {
+          "enum": [
+            "data",
+            "compile",
+            "backtest",
+            "validate",
+            "archive"
+          ],
+          "title": "Stage",
+          "type": "string"
+        },
+        "code": {
+          "enum": [
+            "DSL_INVALID",
+            "FIELD_UNAVAILABLE",
+            "DATA_QUALITY_FAILED",
+            "TOOL_TIMEOUT",
+            "TOOL_FAILED",
+            "CONTRACT_MISMATCH",
+            "HOLDOUT_LOCKED"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "detail": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        },
+        "retryable": {
+          "title": "Retryable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "run_id",
+        "research_id",
+        "plan_id",
+        "plan_sha256",
+        "stage",
+        "code",
+        "detail",
+        "retryable"
+      ],
+      "title": "ExecutionFailure",
+      "type": "object"
+    },
+    "ExecutionSuccess": {
+      "additionalProperties": false,
+      "description": "Completed handoff, not an assertion of profitability or hypothesis support.",
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "proposal_version": {
+          "const": "b-phase1-draft-1",
+          "default": "b-phase1-draft-1",
+          "title": "Proposal Version",
+          "type": "string"
+        },
+        "protocol_version": {
+          "const": "daily-open-v1-draft",
+          "default": "daily-open-v1-draft",
+          "title": "Protocol Version",
+          "type": "string"
+        },
+        "run_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "research_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Research Id",
+          "type": "string"
+        },
+        "plan_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "plan_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Plan Sha256",
+          "type": "string"
+        },
+        "kind": {
+          "const": "completed",
+          "default": "completed",
+          "title": "Kind",
+          "type": "string"
+        },
+        "split": {
+          "enum": [
+            "train",
+            "validation",
+            "holdout"
+          ],
+          "title": "Split",
+          "type": "string"
+        },
+        "scenarios": {
+          "items": {
+            "$ref": "#/$defs/ScenarioResult"
+          },
+          "minItems": 1,
+          "title": "Scenarios",
+          "type": "array"
+        },
+        "evidence_decision": {
+          "$ref": "#/$defs/EvidenceDecision"
+        }
+      },
+      "required": [
+        "run_id",
+        "research_id",
+        "plan_id",
+        "plan_sha256",
+        "split",
+        "scenarios",
+        "evidence_decision"
+      ],
+      "title": "ExecutionSuccess",
+      "type": "object"
+    },
+    "FactorSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "factor_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Factor Id",
+          "type": "string"
+        },
+        "plan_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "expression": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Expression",
+          "type": "string"
+        },
+        "dsl_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Dsl Version",
+          "type": "string"
+        },
+        "factor_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Factor Version",
+          "type": "string"
+        },
+        "data_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Data Version",
+          "type": "string"
+        },
+        "parameters_frozen": {
+          "const": true,
+          "title": "Parameters Frozen",
+          "type": "boolean"
+        },
+        "signal_lag_days": {
+          "exclusiveMinimum": 0,
+          "title": "Signal Lag Days",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "factor_id",
+        "plan_id",
+        "expression",
+        "dsl_version",
+        "factor_version",
+        "data_version",
+        "parameters_frozen",
+        "signal_lag_days"
+      ],
+      "title": "FactorSpec",
+      "type": "object"
+    },
+    "KnowledgeRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "record_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Record Id",
+          "type": "string"
+        },
+        "research_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Research Id",
+          "type": "string"
+        },
+        "plan_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Plan Id",
+          "type": "string"
+        },
+        "result_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Result Id",
+          "type": "string"
+        },
+        "validation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Validation Id",
+          "type": "string"
+        },
+        "disposition": {
+          "enum": [
+            "accepted",
+            "rejected",
+            "inconclusive"
+          ],
+          "title": "Disposition",
+          "type": "string"
+        },
+        "artifact_uri": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Artifact Uri",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_id",
+        "research_id",
+        "plan_id",
+        "result_id",
+        "validation_id",
+        "disposition",
+        "artifact_uri"
+      ],
+      "title": "KnowledgeRecord",
+      "type": "object"
+    },
+    "MetricValue": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "unit": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "unit"
+      ],
+      "title": "MetricValue",
+      "type": "object"
+    },
+    "ScenarioResult": {
+      "additionalProperties": false,
+      "description": "One cost scenario in one split; reuse A's existing result objects.",
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "cost_bps": {
+          "minimum": 0,
+          "title": "Cost Bps",
+          "type": "number"
+        },
+        "bundle": {
+          "$ref": "#/$defs/ExecutionBundle"
+        },
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          },
+          "title": "Artifacts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cost_bps",
+        "bundle",
+        "artifacts"
+      ],
+      "title": "ScenarioResult",
+      "type": "object"
+    },
+    "ValidationCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "detail": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "passed",
+        "detail"
+      ],
+      "title": "ValidationCheck",
+      "type": "object"
+    },
+    "ValidationReport": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "validation_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Validation Id",
+          "type": "string"
+        },
+        "result_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Result Id",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/ValidationCheck"
+          },
+          "minItems": 1,
+          "title": "Checks",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "is_mock": {
+          "title": "Is Mock",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "validation_id",
+        "result_id",
+        "decision",
+        "checks",
+        "limitations",
+        "is_mock"
+      ],
+      "title": "ValidationReport",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "completed": "#/$defs/ExecutionSuccess",
+      "failed": "#/$defs/ExecutionFailure"
+    },
+    "propertyName": "kind"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ExecutionSuccess"
+    },
+    {
+      "$ref": "#/$defs/ExecutionFailure"
+    }
+  ]
+}
