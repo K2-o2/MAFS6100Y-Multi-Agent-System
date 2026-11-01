@@ -1,0 +1,19 @@
+# Local datasets: never commit market data
+/data/
+# Local secrets and generated runs
+.env
+.env.*
+!.env.example
+/runs/
+# Python and tooling
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+.DS_Store

@@ -1,0 +1,25 @@
+{
+  "schema_version": "0.1.0",
+  "snapshot_id": "synthetic-v1",
+  "available_fields": [
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "market_cap"
+  ],
+  "items": [
+    {
+      "schema_version": "0.1.0",
+      "evidence_id": "synthetic-schema",
+      "source": "synthetic fixture",
+      "summary": "Synthetic catalog lists daily price and volume fields only.",
+      "available_at": "2021-12-01",
+      "kind": "metadata"
+    }
+  ],
+  "limitations": [
+    "Synthetic schema-only evidence; no market observations or performance results."
+  ]
+}

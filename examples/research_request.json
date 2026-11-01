@@ -1,0 +1,30 @@
+{
+  "schema_version": "0.1.0",
+  "research_id": "demo-reversal",
+  "question": "Can price-based reversal or continuation justify a preregistered experiment after independent criticism?",
+  "universe": "Historical S&P 500 members selected by membership intervals on each signal date",
+  "research_as_of": "2021-12-01",
+  "splits": {
+    "schema_version": "0.1.0",
+    "train": {
+      "schema_version": "0.1.0",
+      "start": "2000-01-01",
+      "end": "2017-12-01"
+    },
+    "validation": {
+      "schema_version": "0.1.0",
+      "start": "2018-01-01",
+      "end": "2021-12-01"
+    },
+    "holdout": {
+      "schema_version": "0.1.0",
+      "start": "2022-01-01",
+      "end": "2026-09-30"
+    }
+  },
+  "constraints": [
+    "Use only OHLCV and market-cap fields available at the signal date.",
+    "Do not inspect or tune against holdout data.",
+    "Require point-in-time membership and explicit transaction costs."
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": "0.1.0",
+  "challenge_id": "c-h-1-r1",
+  "hypothesis_id": "h-1",
+  "revision": 1,
+  "verdict": "pass",
+  "issues": [
+    {
+      "schema_version": "0.1.0",
+      "issue_id": "liquidity-confounding",
+      "category": "economic",
+      "severity": "test_required",
+      "concern": "Liquidity demand could explain the apparent effect.",
+      "required_test": "Compare liquidity-controlled validation results and cost scenarios."
+    }
+  ],
+  "alternative_explanation": "A liquidity premium may explain any observed effect."
+}

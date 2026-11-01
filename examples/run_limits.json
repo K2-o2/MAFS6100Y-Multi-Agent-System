@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.1.0",
+  "max_rounds": 2,
+  "max_hypotheses": 3,
+  "max_calls": 40,
+  "max_total_tokens": 250000,
+  "max_output_tokens": 4096,
+  "max_input_bytes": 120000,
+  "max_concurrency": 3,
+  "call_timeout_seconds": 90.0,
+  "run_timeout_seconds": 900.0,
+  "max_retries": 1,
+  "retry_backoff_seconds": 0.5
+}

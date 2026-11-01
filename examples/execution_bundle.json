@@ -1,0 +1,70 @@
+{
+  "schema_version": "0.1.0",
+  "factor": {
+    "schema_version": "0.1.0",
+    "factor_id": "mock-factor-1",
+    "plan_id": "plan-h-1-r1",
+    "expression": "MOCK_EXPRESSION_ONLY",
+    "dsl_version": "mock-dsl-v0",
+    "factor_version": "mock-factor-v1",
+    "data_version": "synthetic-v1",
+    "parameters_frozen": true,
+    "signal_lag_days": 1
+  },
+  "result": {
+    "schema_version": "0.1.0",
+    "result_id": "mock-result-1",
+    "plan_id": "plan-h-1-r1",
+    "factor_id": "mock-factor-1",
+    "factor_version": "mock-factor-v1",
+    "data_version": "synthetic-v1",
+    "split": "validation",
+    "period": {
+      "schema_version": "0.1.0",
+      "start": "2018-01-01",
+      "end": "2021-12-01"
+    },
+    "status": "succeeded",
+    "metrics": [
+      {
+        "schema_version": "0.1.0",
+        "name": "rank_ic",
+        "value": null,
+        "unit": "correlation"
+      }
+    ],
+    "warnings": [
+      "Fixture only; no empirical computation occurred."
+    ],
+    "failure_reason": null,
+    "is_mock": true
+  },
+  "validation": {
+    "schema_version": "0.1.0",
+    "validation_id": "mock-validation-1",
+    "result_id": "mock-result-1",
+    "decision": "inconclusive",
+    "checks": [
+      {
+        "schema_version": "0.1.0",
+        "name": "fixture_only",
+        "passed": false,
+        "detail": "No actual data or computation."
+      }
+    ],
+    "limitations": [
+      "Development fixture."
+    ],
+    "is_mock": true
+  },
+  "knowledge": {
+    "schema_version": "0.1.0",
+    "record_id": "mock-record-1",
+    "research_id": "demo-reversal",
+    "plan_id": "plan-h-1-r1",
+    "result_id": "mock-result-1",
+    "validation_id": "mock-validation-1",
+    "disposition": "inconclusive",
+    "artifact_uri": "mock://development-fixture"
+  }
+}

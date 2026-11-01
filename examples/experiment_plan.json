@@ -1,0 +1,84 @@
+{
+  "schema_version": "0.1.0",
+  "plan_id": "plan-h-1-r1",
+  "research_id": "demo-reversal",
+  "hypothesis_id": "h-1",
+  "revision": 1,
+  "snapshot_id": "synthetic-v1",
+  "universe": "Historical S&P 500 members selected by membership intervals on each signal date",
+  "factor": {
+    "schema_version": "0.1.0",
+    "conceptual_expression": "-return(close, 5)",
+    "required_fields": [
+      "close"
+    ],
+    "lookback_days": 5,
+    "direction": "positive"
+  },
+  "splits": {
+    "schema_version": "0.1.0",
+    "train": {
+      "schema_version": "0.1.0",
+      "start": "2000-01-01",
+      "end": "2017-12-01"
+    },
+    "validation": {
+      "schema_version": "0.1.0",
+      "start": "2018-01-01",
+      "end": "2021-12-01"
+    },
+    "holdout": {
+      "schema_version": "0.1.0",
+      "start": "2022-01-01",
+      "end": "2026-09-30"
+    }
+  },
+  "holding_period_days": 5,
+  "signal_lag_days": 1,
+  "rebalance_every_days": 5,
+  "purge_calendar_days": 10,
+  "costs_bps": [
+    0.0,
+    5.0,
+    10.0,
+    20.0
+  ],
+  "metrics": [
+    "rank_ic",
+    "ic_ir",
+    "sharpe",
+    "max_drawdown",
+    "turnover"
+  ],
+  "tests": [
+    {
+      "schema_version": "0.1.0",
+      "test_id": "test-liquidity-confounding",
+      "purpose": "Liquidity demand could explain the apparent effect.",
+      "procedure": "Compare liquidity-controlled validation results and cost scenarios.",
+      "addresses_issue_ids": [
+        "liquidity-confounding"
+      ]
+    },
+    {
+      "schema_version": "0.1.0",
+      "test_id": "temporal-integrity",
+      "purpose": "Prevent leakage and selection bias.",
+      "procedure": "Audit PIT membership, positive signal lag, adjustment conventions and purge overlapping label intervals at each boundary.",
+      "addresses_issue_ids": []
+    },
+    {
+      "schema_version": "0.1.0",
+      "test_id": "robustness",
+      "purpose": "Control statistical selection.",
+      "procedure": "Register all trials; compare subperiods and label permutations; adjust inference for serial dependence and multiple testing.",
+      "addresses_issue_ids": []
+    }
+  ],
+  "point_in_time_membership": true,
+  "holdout_policy": "locked_until_spec_and_parameters_frozen",
+  "rejection_criteria": [
+    "Reject if validation rank IC is nonpositive or costs erase alpha.",
+    "Reject on temporal-integrity failures or unstable subperiod signs."
+  ]
+}

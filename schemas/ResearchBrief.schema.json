@@ -1,0 +1,68 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "brief_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Brief Id",
+      "type": "string"
+    },
+    "research_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Research Id",
+      "type": "string"
+    },
+    "objective": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Objective",
+      "type": "string"
+    },
+    "universe": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Universe",
+      "type": "string"
+    },
+    "research_as_of": {
+      "format": "date",
+      "title": "Research As Of",
+      "type": "string"
+    },
+    "constraints": {
+      "items": {
+        "maxLength": 12000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Constraints",
+      "type": "array"
+    },
+    "success_criteria": {
+      "items": {
+        "maxLength": 12000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Success Criteria",
+      "type": "array"
+    }
+  },
+  "required": [
+    "brief_id",
+    "research_id",
+    "objective",
+    "universe",
+    "research_as_of",
+    "constraints",
+    "success_criteria"
+  ],
+  "title": "ResearchBrief",
+  "type": "object"
+}

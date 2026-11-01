@@ -1,0 +1,120 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "hypothesis_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Hypothesis Id",
+      "type": "string"
+    },
+    "brief_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Brief Id",
+      "type": "string"
+    },
+    "revision": {
+      "exclusiveMinimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "title": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "mechanism": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Mechanism",
+      "type": "string"
+    },
+    "prediction": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Prediction",
+      "type": "string"
+    },
+    "conceptual_expression": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Conceptual Expression",
+      "type": "string"
+    },
+    "required_fields": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Required Fields",
+      "type": "array"
+    },
+    "lookback_days": {
+      "exclusiveMinimum": 0,
+      "title": "Lookback Days",
+      "type": "integer"
+    },
+    "holding_period_days": {
+      "exclusiveMinimum": 0,
+      "title": "Holding Period Days",
+      "type": "integer"
+    },
+    "direction": {
+      "enum": [
+        "positive",
+        "negative"
+      ],
+      "title": "Direction",
+      "type": "string"
+    },
+    "evidence_ids": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "assumptions": {
+      "items": {
+        "maxLength": 12000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "falsification": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Falsification",
+      "type": "string"
+    }
+  },
+  "required": [
+    "hypothesis_id",
+    "brief_id",
+    "revision",
+    "title",
+    "mechanism",
+    "prediction",
+    "conceptual_expression",
+    "required_fields",
+    "lookback_days",
+    "holding_period_days",
+    "direction",
+    "evidence_ids",
+    "assumptions",
+    "falsification"
+  ],
+  "title": "Hypothesis",
+  "type": "object"
+}

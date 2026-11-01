@@ -1,0 +1,289 @@
+{
+  "$defs": {
+    "DateRange": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "start": {
+          "format": "date",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "format": "date",
+          "title": "End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "DateRange",
+      "type": "object"
+    },
+    "FactorProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "conceptual_expression": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Conceptual Expression",
+          "type": "string"
+        },
+        "required_fields": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Required Fields",
+          "type": "array"
+        },
+        "lookback_days": {
+          "exclusiveMinimum": 0,
+          "title": "Lookback Days",
+          "type": "integer"
+        },
+        "direction": {
+          "enum": [
+            "positive",
+            "negative"
+          ],
+          "title": "Direction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "conceptual_expression",
+        "required_fields",
+        "lookback_days",
+        "direction"
+      ],
+      "title": "FactorProposal",
+      "type": "object"
+    },
+    "PlannedTest": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "test_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Test Id",
+          "type": "string"
+        },
+        "purpose": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Purpose",
+          "type": "string"
+        },
+        "procedure": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Procedure",
+          "type": "string"
+        },
+        "addresses_issue_ids": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+            "type": "string"
+          },
+          "title": "Addresses Issue Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "test_id",
+        "purpose",
+        "procedure",
+        "addresses_issue_ids"
+      ],
+      "title": "PlannedTest",
+      "type": "object"
+    },
+    "TimeSplits": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "train": {
+          "$ref": "#/$defs/DateRange"
+        },
+        "validation": {
+          "$ref": "#/$defs/DateRange"
+        },
+        "holdout": {
+          "$ref": "#/$defs/DateRange"
+        }
+      },
+      "required": [
+        "train",
+        "validation",
+        "holdout"
+      ],
+      "title": "TimeSplits",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "plan_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "research_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Research Id",
+      "type": "string"
+    },
+    "hypothesis_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Hypothesis Id",
+      "type": "string"
+    },
+    "revision": {
+      "exclusiveMinimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "snapshot_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "universe": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Universe",
+      "type": "string"
+    },
+    "factor": {
+      "$ref": "#/$defs/FactorProposal"
+    },
+    "splits": {
+      "$ref": "#/$defs/TimeSplits"
+    },
+    "holding_period_days": {
+      "exclusiveMinimum": 0,
+      "title": "Holding Period Days",
+      "type": "integer"
+    },
+    "signal_lag_days": {
+      "exclusiveMinimum": 0,
+      "title": "Signal Lag Days",
+      "type": "integer"
+    },
+    "rebalance_every_days": {
+      "exclusiveMinimum": 0,
+      "title": "Rebalance Every Days",
+      "type": "integer"
+    },
+    "purge_calendar_days": {
+      "exclusiveMinimum": 0,
+      "title": "Purge Calendar Days",
+      "type": "integer"
+    },
+    "costs_bps": {
+      "items": {
+        "minimum": 0,
+        "type": "number"
+      },
+      "minItems": 2,
+      "title": "Costs Bps",
+      "type": "array"
+    },
+    "metrics": {
+      "items": {
+        "enum": [
+          "rank_ic",
+          "ic_ir",
+          "sharpe",
+          "max_drawdown",
+          "turnover"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Metrics",
+      "type": "array"
+    },
+    "tests": {
+      "items": {
+        "$ref": "#/$defs/PlannedTest"
+      },
+      "minItems": 1,
+      "title": "Tests",
+      "type": "array"
+    },
+    "point_in_time_membership": {
+      "const": true,
+      "title": "Point In Time Membership",
+      "type": "boolean"
+    },
+    "holdout_policy": {
+      "const": "locked_until_spec_and_parameters_frozen",
+      "title": "Holdout Policy",
+      "type": "string"
+    },
+    "rejection_criteria": {
+      "items": {
+        "maxLength": 12000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Rejection Criteria",
+      "type": "array"
+    }
+  },
+  "required": [
+    "plan_id",
+    "research_id",
+    "hypothesis_id",
+    "revision",
+    "snapshot_id",
+    "universe",
+    "factor",
+    "splits",
+    "holding_period_days",
+    "signal_lag_days",
+    "rebalance_every_days",
+    "purge_calendar_days",
+    "costs_bps",
+    "metrics",
+    "tests",
+    "point_in_time_membership",
+    "holdout_policy",
+    "rejection_criteria"
+  ],
+  "title": "ExperimentPlan",
+  "type": "object"
+}

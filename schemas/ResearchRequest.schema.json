@@ -1,0 +1,111 @@
+{
+  "$defs": {
+    "DateRange": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "start": {
+          "format": "date",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "format": "date",
+          "title": "End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "DateRange",
+      "type": "object"
+    },
+    "TimeSplits": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "train": {
+          "$ref": "#/$defs/DateRange"
+        },
+        "validation": {
+          "$ref": "#/$defs/DateRange"
+        },
+        "holdout": {
+          "$ref": "#/$defs/DateRange"
+        }
+      },
+      "required": [
+        "train",
+        "validation",
+        "holdout"
+      ],
+      "title": "TimeSplits",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "research_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Research Id",
+      "type": "string"
+    },
+    "question": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+    },
+    "universe": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Universe",
+      "type": "string"
+    },
+    "research_as_of": {
+      "format": "date",
+      "title": "Research As Of",
+      "type": "string"
+    },
+    "splits": {
+      "$ref": "#/$defs/TimeSplits"
+    },
+    "constraints": {
+      "default": [],
+      "items": {
+        "maxLength": 12000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Constraints",
+      "type": "array"
+    }
+  },
+  "required": [
+    "research_id",
+    "question",
+    "universe",
+    "research_as_of",
+    "splits"
+  ],
+  "title": "ResearchRequest",
+  "type": "object"
+}

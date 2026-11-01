@@ -1,0 +1,305 @@
+"""Versioned A/B contracts. JSON is the boundary; never execute model-generated expressions."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Annotated, Literal, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Text = Annotated[str, Field(min_length=1, max_length=12000)]
+Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$")]
+PositiveInt = Annotated[int, Field(gt=0)]
+NonNegative = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+    schema_version: Literal["0.1.0"] = "0.1.0"
+
+
+class DateRange(Contract):
+    start: date
+    end: date
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.start > self.end:
+            raise ValueError("start must not exceed end")
+        return self
+
+
+class TimeSplits(Contract):
+    train: DateRange
+    validation: DateRange
+    holdout: DateRange
+
+    @model_validator(mode="after")
+    def disjoint(self) -> Self:
+        if not self.train.end < self.validation.start <= self.validation.end < self.holdout.start:
+            raise ValueError("train, validation and holdout must be chronological and disjoint")
+        return self
+
+
+class ResearchRequest(Contract):
+    research_id: Identifier
+    question: Text
+    universe: Text
+    research_as_of: date
+    splits: TimeSplits
+    constraints: tuple[Text, ...] = ()
+
+    @model_validator(mode="after")
+    def cutoff(self) -> Self:
+        if not self.splits.validation.end <= self.research_as_of < self.splits.holdout.start:
+            raise ValueError("research_as_of must include validation and precede locked holdout")
+        return self
+
+
+class EvidenceItem(Contract):
+    evidence_id: Identifier
+    source: Text
+    summary: Text
+    available_at: date
+    kind: Literal["metadata", "observation"]
+
+
+class EvidencePacket(Contract):
+    snapshot_id: Identifier
+    available_fields: tuple[Identifier, ...]
+    items: tuple[EvidenceItem, ...]
+    limitations: tuple[Text, ...]
+
+
+class ResearchBrief(Contract):
+    brief_id: Identifier
+    research_id: Identifier
+    objective: Text
+    universe: Text
+    research_as_of: date
+    constraints: tuple[Text, ...]
+    success_criteria: tuple[Text, ...] = Field(min_length=1)
+
+
+class EvidenceClaim(Contract):
+    claim: Text
+    evidence_ids: tuple[Identifier, ...] = Field(min_length=1)
+
+
+class EvidenceAssessment(Contract):
+    brief_id: Identifier
+    claims: tuple[EvidenceClaim, ...] = Field(min_length=1)
+    limitations: tuple[Text, ...] = Field(min_length=1)
+
+
+class Hypothesis(Contract):
+    hypothesis_id: Identifier
+    brief_id: Identifier
+    revision: PositiveInt
+    title: Text
+    mechanism: Text
+    prediction: Text
+    conceptual_expression: Text
+    required_fields: tuple[Identifier, ...] = Field(min_length=1)
+    lookback_days: PositiveInt
+    holding_period_days: PositiveInt
+    direction: Literal["positive", "negative"]
+    evidence_ids: tuple[Identifier, ...] = Field(min_length=1)
+    assumptions: tuple[Text, ...] = Field(min_length=1)
+    falsification: Text
+
+
+class HypothesisBatch(Contract):
+    hypotheses: tuple[Hypothesis, ...] = Field(min_length=1, max_length=8)
+
+
+class ChallengeIssue(Contract):
+    issue_id: Identifier
+    category: Literal["leakage", "selection", "economic", "statistical", "cost", "data"]
+    severity: Literal["blocking", "test_required", "advisory"]
+    concern: Text
+    required_test: Text
+
+
+class ChallengeReport(Contract):
+    challenge_id: Identifier
+    hypothesis_id: Identifier
+    revision: PositiveInt
+    verdict: Literal["pass", "revise", "reject"]
+    issues: tuple[ChallengeIssue, ...]
+    alternative_explanation: Text
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        ids = [x.issue_id for x in self.issues]
+        if len(set(ids)) != len(ids):
+            raise ValueError("duplicate challenge issue IDs")
+        if self.verdict == "pass" and any(x.severity == "blocking" for x in self.issues):
+            raise ValueError("blocking issues cannot pass")
+        return self
+
+
+class HypothesisDecision(Contract):
+    hypothesis_id: Identifier
+    revision: PositiveInt
+    action: Literal["advance", "revise", "reject"]
+    rationale: Text
+
+
+class RoundDecision(Contract):
+    decisions: tuple[HypothesisDecision, ...] = Field(min_length=1)
+
+
+class PlannedTest(Contract):
+    test_id: Identifier
+    purpose: Text
+    procedure: Text
+    addresses_issue_ids: tuple[Identifier, ...]
+
+
+class FactorProposal(Contract):
+    conceptual_expression: Text
+    required_fields: tuple[Identifier, ...] = Field(min_length=1)
+    lookback_days: PositiveInt
+    direction: Literal["positive", "negative"]
+
+
+class ExperimentPlan(Contract):
+    plan_id: Identifier
+    research_id: Identifier
+    hypothesis_id: Identifier
+    revision: PositiveInt
+    snapshot_id: Identifier
+    universe: Text
+    factor: FactorProposal
+    splits: TimeSplits
+    holding_period_days: PositiveInt
+    signal_lag_days: PositiveInt
+    rebalance_every_days: PositiveInt
+    purge_calendar_days: PositiveInt
+    costs_bps: tuple[NonNegative, ...] = Field(min_length=2)
+    metrics: tuple[Literal["rank_ic", "ic_ir", "sharpe", "max_drawdown", "turnover"], ...] = Field(
+        min_length=1
+    )
+    tests: tuple[PlannedTest, ...] = Field(min_length=1)
+    point_in_time_membership: Literal[True]
+    holdout_policy: Literal["locked_until_spec_and_parameters_frozen"]
+    rejection_criteria: tuple[Text, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def leakage_guards(self) -> Self:
+        if self.purge_calendar_days < self.holding_period_days:
+            raise ValueError("purge gap cannot be shorter than the holding period")
+        # Gap is specified in calendar days; B must additionally purge overlapping label intervals.
+        for left, right in (
+            (self.splits.train, self.splits.validation),
+            (self.splits.validation, self.splits.holdout),
+        ):
+            if (right.start - left.end).days <= self.purge_calendar_days:
+                raise ValueError("split gap must exceed purge_calendar_days")
+        if len(set(self.costs_bps)) < 2:
+            raise ValueError("at least two distinct transaction cost scenarios are required")
+        test_ids = [t.test_id for t in self.tests]
+        if len(set(test_ids)) != len(test_ids):
+            raise ValueError("duplicate test IDs")
+        return self
+
+
+# Member B's initial boundary proposal. A never evaluates expressions or calculates these metrics.
+class FactorSpec(Contract):
+    factor_id: Identifier
+    plan_id: Identifier
+    expression: Text
+    dsl_version: Identifier
+    factor_version: Identifier
+    data_version: Identifier
+    parameters_frozen: Literal[True]
+    signal_lag_days: PositiveInt
+
+
+class MetricValue(Contract):
+    name: Text
+    value: float | None
+    unit: Text
+
+
+class BacktestResult(Contract):
+    result_id: Identifier
+    plan_id: Identifier
+    factor_id: Identifier
+    factor_version: Identifier
+    data_version: Identifier
+    split: Literal["train", "validation", "holdout"]
+    period: DateRange
+    status: Literal["succeeded", "failed"]
+    metrics: tuple[MetricValue, ...]
+    warnings: tuple[Text, ...]
+    failure_reason: Text | None
+    is_mock: bool
+
+    @model_validator(mode="after")
+    def status_fields(self) -> Self:
+        if self.status == "failed" and self.failure_reason is None:
+            raise ValueError("failed backtests require a failure_reason")
+        if self.status == "succeeded" and self.failure_reason is not None:
+            raise ValueError("successful backtests cannot have a failure_reason")
+        return self
+
+
+class ValidationCheck(Contract):
+    name: Text
+    passed: bool
+    detail: Text
+
+
+class ValidationReport(Contract):
+    validation_id: Identifier
+    result_id: Identifier
+    decision: Literal["pass", "fail", "inconclusive"]
+    checks: tuple[ValidationCheck, ...] = Field(min_length=1)
+    limitations: tuple[Text, ...]
+    is_mock: bool
+
+    @model_validator(mode="after")
+    def pass_requires_checks(self) -> Self:
+        if self.decision == "pass" and not all(x.passed for x in self.checks):
+            raise ValueError("a passing validation cannot contain failed checks")
+        return self
+
+
+class KnowledgeRecord(Contract):
+    record_id: Identifier
+    research_id: Identifier
+    plan_id: Identifier
+    result_id: Identifier
+    validation_id: Identifier
+    disposition: Literal["accepted", "rejected", "inconclusive"]
+    artifact_uri: Text
+
+
+class ExecutionBundle(Contract):
+    factor: FactorSpec
+    result: BacktestResult
+    validation: ValidationReport
+    knowledge: KnowledgeRecord
+
+    @model_validator(mode="after")
+    def references(self) -> Self:
+        f, r, v, k = self.factor, self.result, self.validation, self.knowledge
+        if not f.plan_id == r.plan_id == k.plan_id:
+            raise ValueError("execution plan references do not match")
+        if (r.factor_id, r.factor_version, r.data_version) != (
+            f.factor_id,
+            f.factor_version,
+            f.data_version,
+        ):
+            raise ValueError("factor/data version mismatch")
+        if v.result_id != r.result_id or k.result_id != r.result_id:
+            raise ValueError("result references do not match")
+        if k.validation_id != v.validation_id or r.is_mock != v.is_mock:
+            raise ValueError("validation reference/mock flag mismatch")
+        if k.disposition == "accepted" and (
+            r.is_mock or r.status != "succeeded" or v.decision != "pass"
+        ):
+            raise ValueError("acceptance requires successful non-mock validated evidence")
+        return self

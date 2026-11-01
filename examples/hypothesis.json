@@ -1,0 +1,23 @@
+{
+  "schema_version": "0.1.0",
+  "hypothesis_id": "h-1",
+  "brief_id": "brief-demo-reversal",
+  "revision": 1,
+  "title": "Short-horizon reversal",
+  "mechanism": "Temporary liquidity demand may reverse.",
+  "prediction": "Prespecified signed rank IC should remain positive after controls.",
+  "conceptual_expression": "-return(close, 5)",
+  "required_fields": [
+    "close"
+  ],
+  "lookback_days": 5,
+  "holding_period_days": 5,
+  "direction": "positive",
+  "evidence_ids": [
+    "synthetic-schema"
+  ],
+  "assumptions": [
+    "Economic mechanism is untested; transaction costs may erase it."
+  ],
+  "falsification": "Reject if validation rank IC is nonpositive or costs erase alpha."
+}

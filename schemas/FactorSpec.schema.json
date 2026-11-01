@@ -1,0 +1,64 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "factor_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Factor Id",
+      "type": "string"
+    },
+    "plan_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "expression": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Expression",
+      "type": "string"
+    },
+    "dsl_version": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Dsl Version",
+      "type": "string"
+    },
+    "factor_version": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Factor Version",
+      "type": "string"
+    },
+    "data_version": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Data Version",
+      "type": "string"
+    },
+    "parameters_frozen": {
+      "const": true,
+      "title": "Parameters Frozen",
+      "type": "boolean"
+    },
+    "signal_lag_days": {
+      "exclusiveMinimum": 0,
+      "title": "Signal Lag Days",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "factor_id",
+    "plan_id",
+    "expression",
+    "dsl_version",
+    "factor_version",
+    "data_version",
+    "parameters_frozen",
+    "signal_lag_days"
+  ],
+  "title": "FactorSpec",
+  "type": "object"
+}

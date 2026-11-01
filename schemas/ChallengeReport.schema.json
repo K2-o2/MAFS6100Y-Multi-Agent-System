@@ -1,0 +1,118 @@
+{
+  "$defs": {
+    "ChallengeIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "issue_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "leakage",
+            "selection",
+            "economic",
+            "statistical",
+            "cost",
+            "data"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "blocking",
+            "test_required",
+            "advisory"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "concern": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Concern",
+          "type": "string"
+        },
+        "required_test": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Required Test",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issue_id",
+        "category",
+        "severity",
+        "concern",
+        "required_test"
+      ],
+      "title": "ChallengeIssue",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "challenge_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Challenge Id",
+      "type": "string"
+    },
+    "hypothesis_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Hypothesis Id",
+      "type": "string"
+    },
+    "revision": {
+      "exclusiveMinimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "verdict": {
+      "enum": [
+        "pass",
+        "revise",
+        "reject"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/ChallengeIssue"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "alternative_explanation": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Alternative Explanation",
+      "type": "string"
+    }
+  },
+  "required": [
+    "challenge_id",
+    "hypothesis_id",
+    "revision",
+    "verdict",
+    "issues",
+    "alternative_explanation"
+  ],
+  "title": "ChallengeReport",
+  "type": "object"
+}

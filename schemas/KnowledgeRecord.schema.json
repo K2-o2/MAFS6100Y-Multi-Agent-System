@@ -1,0 +1,62 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "record_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Record Id",
+      "type": "string"
+    },
+    "research_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Research Id",
+      "type": "string"
+    },
+    "plan_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Plan Id",
+      "type": "string"
+    },
+    "result_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Result Id",
+      "type": "string"
+    },
+    "validation_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Validation Id",
+      "type": "string"
+    },
+    "disposition": {
+      "enum": [
+        "accepted",
+        "rejected",
+        "inconclusive"
+      ],
+      "title": "Disposition",
+      "type": "string"
+    },
+    "artifact_uri": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Artifact Uri",
+      "type": "string"
+    }
+  },
+  "required": [
+    "record_id",
+    "research_id",
+    "plan_id",
+    "result_id",
+    "validation_id",
+    "disposition",
+    "artifact_uri"
+  ],
+  "title": "KnowledgeRecord",
+  "type": "object"
+}
