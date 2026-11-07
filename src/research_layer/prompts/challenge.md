@@ -29,3 +29,19 @@ Rules:
   categories you checked and why each is not a concern.
 - A pass only permits experimental design; it never establishes a profitable factor.
 - Preserve hypothesis_id and revision exactly as supplied.
+
+Before raising an issue that requires unavailable data, check the packet's available fields and
+limitations. If the data cannot exist, say the hypothesis is untestable under this packet and
+recommend narrowing the claim or rejection, instead of demanding an impossible audit. Do not
+re-raise the same demand under a new issue_id unless you have distinct new reasoning.
+
+Keep each issue concise: at most 150 words for the concern and 120 words for the required test.
+Raise at most four issues per round; combine overlapping concerns instead of listing variants.
+
+Closing prior issues:
+- `prior_blocking_issues` lists every sustained blocking defect from earlier rounds. Return
+  exactly one `prior_issue_verdicts` entry for each: `resolved` only if the current hypothesis and
+  `revision_delta` actually remove the defect, otherwise `still_open` with a rationale.
+- If still_open, either re-raise it in `issues` (reuse its issue_id) or explain why it remains.
+  The chair is not allowed to resolve a still_open issue.
+- Omitting a verdict is a protocol violation. Do not rely on silence to close an old defect.

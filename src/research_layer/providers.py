@@ -1,14 +1,12 @@
 """Model adapters. A is provider-agnostic; these are the concrete transports used for live runs.
 
-DeepSeek exposes an OpenAI-compatible Chat Completions endpoint. Its JSON mode guarantees valid
-JSON but does not enforce a schema, so the schema is sent in the system prompt and the runtime's
-bounded retry repairs an invalid object. Thinking mode is explicit per role: the challenger and
-chair reason, the extraction roles run without it.
+Both adapters use the Responses API with schema-enforced JSON output. DeepSeek also supports
+`reasoning.effort`, so the challenger and chair can think while extraction roles run without
+thinking. A schema-invalid or incomplete response is a failure, never a partial object.
 """
 
 from __future__ import annotations
 
-import json
 import os
 from typing import Any
 
@@ -26,15 +24,27 @@ DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 DEFAULT_DEEPSEEK_MODEL = "deepseek-flash"
 DEFAULT_DEEPSEEK_REASONING_MODEL = "deepseek-v4-pro"
 
+# DeepSeek's strict JSON schema accepts only these `format` values (no "date"/"date-time") and
+# requires every object property to be listed in `required`. Normalise Pydantic's schema before
+# sending it; the local Pydantic model still performs the authoritative validation.
+_ALLOWED_FORMATS = {"email", "hostname", "ipv4", "ipv6", "uuid"}
 
-def _schema_instruction(request: ModelRequest) -> str:
-    schema = json.dumps(request.response_type.model_json_schema(), ensure_ascii=False)
-    return (
-        f"{request.system}\n\n"
-        "Return exactly one JSON object and nothing else: no markdown fences, no commentary, "
-        "no trailing text. The object must validate against this JSON Schema:\n"
-        f"{schema}"
-    )
+
+def _normalize_schema(value: Any) -> Any:
+    if isinstance(value, dict):
+        cleaned = {
+            key: _normalize_schema(item)
+            for key, item in value.items()
+            if not (key == "format" and item not in _ALLOWED_FORMATS)
+        }
+        properties = cleaned.get("properties")
+        if isinstance(properties, dict):
+            cleaned["required"] = list(properties)
+            cleaned["additionalProperties"] = False
+        return cleaned
+    if isinstance(value, list):
+        return [_normalize_schema(item) for item in value]
+    return value
 
 
 class OpenAIProvider:
@@ -82,6 +92,7 @@ class OpenAIProvider:
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
             request_id=response.id,
+            model=getattr(response, "model", None),
         )
 
     async def aclose(self) -> None:
@@ -89,7 +100,7 @@ class OpenAIProvider:
 
 
 class DeepSeekProvider:
-    """Chat Completions adapter with per-role model and thinking-mode routing."""
+    """Responses API adapter with per-role model and thinking-effort routing."""
 
     name = "deepseek"
 
@@ -120,49 +131,55 @@ class DeepSeekProvider:
     def model_for(self, role: str) -> str:
         return self.role_models.get(role, self.model)
 
+    @property
+    def model_summary(self) -> str:
+        return " + ".join(sorted({self.model, *self.role_models.values()}))
+
     async def generate(self, request: ModelRequest) -> ModelResponse:
         from openai import APIConnectionError, APIStatusError
 
-        effort = self.role_effort.get(request.role)
-        extra_body: dict[str, Any] = {"thinking": {"type": "enabled" if effort else "disabled"}}
-        parameters: dict[str, Any] = {
-            "model": self.model_for(request.role),
-            "messages": [
-                {"role": "system", "content": _schema_instruction(request)},
-                {"role": "user", "content": request.payload_json},
-            ],
-            "response_format": {"type": "json_object"},
-            "max_tokens": request.max_output_tokens,
-            "extra_body": extra_body,
+        effort = self.role_effort.get(request.role, "none")
+        schema = {
+            "type": "json_schema",
+            "name": request.response_type.__name__,
+            "schema": _normalize_schema(request.response_type.model_json_schema()),
+            "strict": True,
         }
-        if effort:
-            parameters["reasoning_effort"] = effort
         try:
-            response = await self.client.chat.completions.create(**parameters)
+            response = await self.client.responses.create(
+                model=self.model_for(request.role),
+                input=[
+                    {"role": "system", "content": request.system},
+                    {"role": "user", "content": request.payload_json},
+                ],
+                text={"format": schema},
+                max_output_tokens=request.max_output_tokens,
+                reasoning={"effort": effort},
+                store=False,
+            )
         except APIConnectionError as exc:
             raise TransientProviderError("model connection failed") from exc
         except APIStatusError as exc:
             if exc.status_code in (408, 409, 429) or exc.status_code >= 500:
                 raise TransientProviderError(f"transient HTTP {exc.status_code}") from exc
             raise ProviderError(f"model request failed with HTTP {exc.status_code}") from exc
-        except ValidationError as exc:
-            raise InvalidResponse("model structured output failed validation") from exc
-        if not response.choices:
-            raise ProviderError("model returned no completion choice")
-        choice = response.choices[0]
-        content = choice.message.content
-        # DeepSeek documents that unparseable JSON mode output can arrive as blank content.
-        if content is None or not content.strip():
-            raise InvalidResponse("model returned empty JSON content")
-        if choice.finish_reason == "length":
-            raise ProviderError("model output was truncated; raise max_output_tokens")
+        if response.status != "completed":
+            raise ProviderError(
+                f"model returned an incomplete response ({response.status}); "
+                "raise max_output_tokens or shorten the task"
+            )
         if response.usage is None:
             raise ProviderError("provider omitted usage; cannot account for run budget")
+        try:
+            parsed = request.response_type.model_validate_json(response.output_text)
+        except ValidationError as exc:
+            raise InvalidResponse("model structured output failed validation") from exc
         return ModelResponse(
-            content=content,
-            input_tokens=response.usage.prompt_tokens,
-            output_tokens=response.usage.completion_tokens,
+            content=parsed.model_dump_json(),
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
             request_id=response.id,
+            model=getattr(response, "model", None),
         )
 
     async def aclose(self) -> None:

@@ -1,4 +1,4 @@
-"""DeepSeek transport tests using the real OpenAI SDK against an httpx MockTransport."""
+"""DeepSeek Responses API tests using the real OpenAI SDK against an httpx MockTransport."""
 
 import json
 
@@ -26,40 +26,33 @@ from research_layer.runtime import (  # noqa: E402
 )
 
 ROUTES = {
-    "convert the request into a focused ResearchBrief": (
-        "chair_brief",
-        "C1",
-        "ResearchBrief",
-        ResearchBrief,
-    ),
-    "C2 Evidence Analyst": ("evidence", "C2", "EvidenceAssessment", EvidenceAssessment),
-    "C3 Hypothesis Proposer": ("hypotheses", "C3", "HypothesisBatch", HypothesisBatch),
-    "C3 Hypothesis Defender": ("defense", "C3", "DefenseReport", DefenseReport),
-    "C4 Independent Challenger": ("challenge", "C4", "ChallengeReport", ChallengeReport),
-    "C1 Research Chair: adjudicate": (
-        "chair_decision",
-        "C1",
-        "RoundDecision",
-        RoundDecision,
-    ),
-    "C5 Experiment Designer": ("design", "C5", "ExperimentPlan", ExperimentPlan),
+    "ResearchBrief": ("chair_brief", "C1", ResearchBrief),
+    "EvidenceAssessment": ("evidence", "C2", EvidenceAssessment),
+    "HypothesisBatch": ("hypotheses", "C3", HypothesisBatch),
+    "DefenseReport": ("defense", "C3", DefenseReport),
+    "ChallengeReport": ("challenge", "C4", ChallengeReport),
+    "RoundDecision": ("chair_decision", "C1", RoundDecision),
+    "ExperimentPlan": ("design", "C5", ExperimentPlan),
 }
 
 
-def completion(content: str, model: str = "deepseek-flash", finish: str = "stop") -> dict:
+def response(content: str, model: str = "deepseek-flash", status: str = "completed") -> dict:
     return {
-        "id": "chatcmpl-fixture",
-        "object": "chat.completion",
-        "created": 0,
+        "id": "resp_fixture",
+        "object": "response",
+        "created_at": 0,
         "model": model,
-        "choices": [
+        "status": status,
+        "output": [
             {
-                "index": 0,
-                "message": {"role": "assistant", "content": content},
-                "finish_reason": finish,
+                "id": "msg_fixture",
+                "type": "message",
+                "role": "assistant",
+                "status": "completed",
+                "content": [{"type": "output_text", "text": content, "annotations": []}],
             }
         ],
-        "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150},
+        "usage": {"input_tokens": 100, "output_tokens": 50, "total_tokens": 150},
     }
 
 
@@ -73,7 +66,7 @@ def make_provider(handler, **kwargs):
     return DeepSeekProvider(client=client, **kwargs), client
 
 
-async def test_payload_routing_thinking_and_usage():
+async def test_responses_payload_routing_thinking_and_usage():
     from research_layer.sample import sample_evidence
 
     payload = {
@@ -96,14 +89,15 @@ async def test_payload_routing_thinking_and_usage():
         "evidence": sample_evidence().model_dump(mode="json"),
         "round": 1,
     }
+    payload_json = json.dumps(payload)
     fixture = await MockProvider().generate(
-        ModelRequest("C4", "challenge", "system", json.dumps(payload), ChallengeReport, 2048)
+        ModelRequest("C4", "challenge", "system", payload_json, ChallengeReport, 2048)
     )
     sent = []
 
     def handler(req):
         sent.append(json.loads(req.content))
-        return httpx.Response(200, json=completion(fixture.content, "deepseek-v4-pro"))
+        return httpx.Response(200, json=response(fixture.content, "deepseek-v4-pro"))
 
     provider, _ = make_provider(
         handler,
@@ -111,21 +105,25 @@ async def test_payload_routing_thinking_and_usage():
         role_models={"C4": "deepseek-v4-pro"},
         role_effort={"C4": "high"},
     )
-    response = await provider.generate(
-        ModelRequest("C4", "challenge", "system", json.dumps(payload), ChallengeReport, 2048)
+    result = await provider.generate(
+        ModelRequest("C4", "challenge", "system", payload_json, ChallengeReport, 2048)
     )
     body = sent[0]
     assert body["model"] == "deepseek-v4-pro"
-    assert body["response_format"] == {"type": "json_object"}
-    assert body["max_tokens"] == 2048
-    assert body["thinking"] == {"type": "enabled"}
-    assert body["reasoning_effort"] == "high"
-    assert "JSON Schema" in body["messages"][0]["content"]
-    assert body["messages"][1]["content"] == json.dumps(payload)
-    assert (response.input_tokens, response.output_tokens) == (100, 50)
+    assert body["reasoning"]["effort"] == "high"
+    assert body["max_output_tokens"] == 2048
+    assert body["store"] is False
+    schema = body["text"]["format"]
+    assert schema["type"] == "json_schema"
+    assert schema["name"] == "ChallengeReport"
+    assert schema["strict"] is True
+    assert body["input"][0]["role"] == "system"
+    assert body["input"][1]["content"] == payload_json
+    assert (result.input_tokens, result.output_tokens) == (100, 50)
+    assert result.model == "deepseek-v4-pro"
 
 
-async def test_default_role_disables_thinking_and_uses_default_model():
+async def test_default_role_uses_no_thinking():
     from research_layer.sample import sample_evidence
 
     payload = {
@@ -133,38 +131,31 @@ async def test_default_role_disables_thinking_and_uses_default_model():
         "evidence": sample_evidence().model_dump(mode="json"),
         "max_hypotheses": 2,
     }
+    payload_json = json.dumps(payload)
     fixture = await MockProvider().generate(
-        ModelRequest("C3", "hypotheses", "system", json.dumps(payload), HypothesisBatch, 2048)
+        ModelRequest("C3", "hypotheses", "system", payload_json, HypothesisBatch, 2048)
     )
     sent = []
 
     def handler(req):
         sent.append(json.loads(req.content))
-        return httpx.Response(200, json=completion(fixture.content))
+        return httpx.Response(200, json=response(fixture.content))
 
     provider, _ = make_provider(handler, model="deepseek-flash")
     await provider.generate(
-        ModelRequest("C3", "hypotheses", "system", json.dumps(payload), HypothesisBatch, 2048)
+        ModelRequest("C3", "hypotheses", "system", payload_json, HypothesisBatch, 2048)
     )
     body = sent[0]
     assert body["model"] == "deepseek-flash"
-    assert body["thinking"] == {"type": "disabled"}
-    assert "reasoning_effort" not in body
+    assert body["reasoning"]["effort"] == "none"
 
 
-@pytest.mark.parametrize(
-    "content,finish,expected",
-    [
-        ("   ", "stop", InvalidResponse),
-        ("{}", "length", ProviderError),
-    ],
-)
-async def test_degenerate_completion_is_rejected(content, finish, expected):
+async def test_invalid_structured_output_is_rejected():
     def handler(req):
-        return httpx.Response(200, json=completion(content, finish=finish))
+        return httpx.Response(200, json=response("not json at all"))
 
     provider, _ = make_provider(handler)
-    with pytest.raises(expected):
+    with pytest.raises(InvalidResponse):
         await provider.generate(
             ModelRequest("C4", "challenge", "system", "{}", ChallengeReport, 2048)
         )
@@ -195,6 +186,7 @@ async def test_environment_configuration_routes_reasoning_roles(monkeypatch):
         assert provider.model_for("C4") == "deepseek-v4-pro"
         assert provider.model_for("C1") == "deepseek-v4-pro"
         assert provider.role_effort == {"C1": "high", "C4": "high"}
+        assert provider.model_summary == "deepseek-flash + deepseek-v4-pro"
     finally:
         await provider.aclose()
 
@@ -207,22 +199,20 @@ async def test_full_debate_through_deepseek_transport(runtime_factory):
 
     async def handler(req):
         payload = json.loads(req.content)
-        system = payload["messages"][0]["content"]
-        operation, role, _, response_type = next(
-            route for marker, route in ROUTES.items() if marker in system
-        )
+        name = payload["text"]["format"]["name"]
+        operation, role, response_type = ROUTES[name]
         seen_models.append((role, payload["model"]))
         raw = await MockProvider("revise_once").generate(
             ModelRequest(
                 role,
                 operation,
-                system,
-                payload["messages"][1]["content"],
+                payload["input"][0]["content"],
+                payload["input"][1]["content"],
                 response_type,
-                payload["max_tokens"],
+                payload["max_output_tokens"],
             )
         )
-        return httpx.Response(200, json=completion(raw.content, payload["model"]))
+        return httpx.Response(200, json=response(raw.content, payload["model"]))
 
     provider, _ = make_provider(
         handler,
@@ -234,6 +224,16 @@ async def test_full_debate_through_deepseek_transport(runtime_factory):
     result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
     assert result.status == "plans_ready"
     assert result.calls == 16
-    assert result.model == "deepseek-flash"
+    assert result.model == "deepseek-flash + deepseek-v4-pro"
     assert ("C4", "deepseek-v4-pro") in seen_models
     assert ("C3", "deepseek-flash") in seen_models
+
+
+def test_schema_normalization_for_deepseek_strict_mode():
+    from research_layer.contracts import ResearchBrief
+    from research_layer.providers import _normalize_schema
+
+    schema = _normalize_schema(ResearchBrief.model_json_schema())
+    assert '"format": "date"' not in json.dumps(schema)
+    assert schema["required"] == list(schema["properties"])
+    assert schema["additionalProperties"] is False

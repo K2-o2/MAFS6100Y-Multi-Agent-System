@@ -146,6 +146,13 @@ class IssueLedger:
     def sustained_ids(self) -> tuple[str, ...]:
         return tuple(e.issue.issue_id for e in self._entries if e.status == "sustained")
 
+    def sustained_blocking_ids(self) -> tuple[str, ...]:
+        return tuple(
+            e.issue.issue_id
+            for e in self._entries
+            if e.status == "sustained" and e.issue.severity == "blocking"
+        )
+
     def blocking_sustained(self) -> bool:
         return any(
             e.status == "sustained" and e.issue.severity == "blocking" for e in self._entries

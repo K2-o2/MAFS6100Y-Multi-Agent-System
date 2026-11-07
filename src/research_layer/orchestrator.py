@@ -63,6 +63,28 @@ class ResearchResult(Contract):
     charged_tokens: int
 
 
+def _scope_key(value: str) -> str:
+    """Compare scope text without punishing punctuation or whitespace normalization."""
+    return " ".join(value.split()).strip().rstrip(".;,").lower()
+
+
+def _revision_delta(previous: Hypothesis | None, current: Hypothesis) -> dict[str, Any] | None:
+    """A compact diff so C4 and C1 can see whether a revision actually changed anything."""
+    if previous is None:
+        return None
+    return {
+        "previous_expression": previous.conceptual_expression,
+        "expression_changed": previous.conceptual_expression != current.conceptual_expression,
+        "mechanism_changed": previous.mechanism != current.mechanism,
+        "prediction_changed": previous.prediction != current.prediction,
+        "assumptions_changed": previous.assumptions != current.assumptions,
+        "falsification_changed": previous.falsification != current.falsification,
+        "lookback_changed": previous.lookback_days != current.lookback_days,
+        "holding_changed": previous.holding_period_days != current.holding_period_days,
+        "direction_changed": previous.direction != current.direction,
+    }
+
+
 def dump(value: Contract) -> dict[str, Any]:
     return value.model_dump(mode="json")
 
@@ -123,11 +145,15 @@ class ResearchOrchestrator:
         brief = await self.agents.invoke("chair_brief", {"request": dump(request)}, ResearchBrief)
         require(
             brief.research_id == request.research_id
-            and brief.universe == request.universe
+            and _scope_key(brief.universe) == _scope_key(request.universe)
             and brief.research_as_of == request.research_as_of,
             "C1 changed the research scope",
         )
-        require(set(request.constraints) <= set(brief.constraints), "C1 dropped constraints")
+        require(
+            {_scope_key(item) for item in request.constraints}
+            <= {_scope_key(item) for item in brief.constraints},
+            "C1 dropped constraints",
+        )
         assessment = await self.agents.invoke(
             "evidence", {"brief": dump(brief), "evidence": dump(evidence)}, EvidenceAssessment
         )
@@ -137,9 +163,16 @@ class ResearchOrchestrator:
             all(set(claim.evidence_ids) <= allowed_evidence for claim in assessment.claims),
             "C2 cited unknown evidence",
         )
-        require(
-            set(evidence.limitations) <= set(assessment.limitations), "C2 omitted data limitations"
-        )
+        # The packet owns its limitations. A model may rephrase them, but it may not delete one;
+        # restore anything omitted and audit the omission instead of trusting a string match.
+        missing = tuple(item for item in evidence.limitations if item not in assessment.limitations)
+        if missing:
+            self.runtime.audit.emit("evidence_limitations_restored", count=len(missing))
+            assessment = EvidenceAssessment(
+                brief_id=assessment.brief_id,
+                claims=assessment.claims,
+                limitations=(*assessment.limitations, *missing),
+            )
         base = {
             "brief": dump(brief),
             "evidence": dump(evidence),
@@ -162,6 +195,7 @@ class ResearchOrchestrator:
         plans: list[ExperimentPlan] = []
         unresolved: tuple[str, ...] = ()
         stop_reason: StopReason = "converged"
+        previous_versions: dict[str, Hypothesis] = {}
 
         for round_number in range(1, self.runtime.limits.max_rounds + 1):
             # C4 sees one hypothesis plus the compact ledger, never C3's chat history.
@@ -175,6 +209,14 @@ class ResearchOrchestrator:
                             "assessment": dump(assessment),
                             "hypothesis": dump(h),
                             "prior_issues": list(ledgers[h.hypothesis_id].view()),
+                            "prior_blocking_issues": [
+                                row
+                                for row in ledgers[h.hypothesis_id].view()
+                                if row["severity"] == "blocking" and row["status"] == "sustained"
+                            ],
+                            "revision_delta": _revision_delta(
+                                previous_versions.get(h.hypothesis_id), h
+                            ),
                             "round": round_number,
                         },
                         ChallengeReport,
@@ -192,6 +234,12 @@ class ResearchOrchestrator:
                 require(
                     all(set(issue.evidence_ids) <= allowed_evidence for issue in challenge.issues),
                     "C4 cited unknown evidence",
+                )
+                prior_blocking = set(ledgers[h.hypothesis_id].sustained_blocking_ids())
+                stated = {verdict.issue_id for verdict in challenge.prior_issue_verdicts}
+                require(
+                    stated == prior_blocking,
+                    "C4 must state resolved/still_open for every sustained blocking issue",
                 )
                 canonical_report, fresh = ledgers[h.hypothesis_id].add_challenge(
                     challenge, round_number
@@ -241,6 +289,12 @@ class ResearchOrchestrator:
                             "challenge": dump(canonical[h.hypothesis_id]),
                             "new_issue_ids": list(new_ids[h.hypothesis_id]),
                             "issue_ledger": list(ledgers[h.hypothesis_id].view()),
+                            "prior_issue_verdicts": [
+                                dump(v) for v in canonical[h.hypothesis_id].prior_issue_verdicts
+                            ],
+                            "revision_delta": _revision_delta(
+                                previous_versions.get(h.hypothesis_id), h
+                            ),
                             "defense": dump(defense_by_id[h.hypothesis_id])
                             if h.hypothesis_id in defense_by_id
                             else None,
@@ -266,6 +320,15 @@ class ResearchOrchestrator:
                 d = decisions[hid]
                 ledger = ledgers[hid]
                 ledger.apply_rulings(d.rulings, new_ids[hid])
+                still_open = {
+                    v.issue_id
+                    for v in canonical[hid].prior_issue_verdicts
+                    if v.status == "still_open"
+                }
+                require(
+                    not (set(d.resolved_issue_ids) & still_open),
+                    "C1 cannot resolve an issue the challenger still considers open",
+                )
                 if d.resolved_issue_ids:
                     require(
                         hypothesis.revision > 1,
@@ -381,6 +444,7 @@ class ResearchOrchestrator:
                 all(h.revision == old_revisions[h.hypothesis_id] + 1 for h in revised.hypotheses),
                 "revision must increment exactly once",
             )
+            previous_versions = {h.hypothesis_id: h for h in active}
             active = list(revised.hypotheses)
 
         status = (
@@ -393,7 +457,8 @@ class ResearchOrchestrator:
         )
         return ResearchResult(
             provider_name=self.runtime.provider.name,
-            model=getattr(self.runtime.provider, "model", None),
+            model=getattr(self.runtime.provider, "model_summary", None)
+            or getattr(self.runtime.provider, "model", None),
             research_id=request.research_id,
             status=status,
             stop_reason=stop_reason,
@@ -443,15 +508,22 @@ class ResearchOrchestrator:
         ledger: IssueLedger,
     ) -> None:
         require(
-            (plan.research_id, plan.hypothesis_id, plan.revision, plan.snapshot_id, plan.universe)
+            (
+                plan.research_id,
+                plan.hypothesis_id,
+                plan.revision,
+                plan.snapshot_id,
+                _scope_key(plan.universe),
+            )
             == (
                 request.research_id,
                 hypothesis.hypothesis_id,
                 hypothesis.revision,
                 evidence.snapshot_id,
-                request.universe,
+                _scope_key(request.universe),
             ),
-            "C5 plan references or universe mismatch",
+            f"C5 plan references or universe mismatch: expected revision "
+            f"{hypothesis.revision}, got {plan.revision}",
         )
         require(plan.splits == request.splits, "C5 changed locked time splits")
         factor = plan.factor

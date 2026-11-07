@@ -46,13 +46,13 @@ flowchart TD
 2. 账本按 `(category, normalized concern)` 的指纹去重：重复质疑不新增行，只累计 `repeats`，因此“换一个 ID 再问一遍”不会撑大上下文。
 3. C3 只对仍 `open` 的 issue 逐条 `accept`（必须给出修改方案）或 `contest`（必须给出理由和证据）。不接受静默丢弃。
 4. C1 只裁定本轮**新增**的 issue，逐条 `sustained`/`overruled`，并给出理由；历史裁定不可被重开。
-5. 修订后，C4 未再提出的既有 sustained issue 可由 C1 列入 `resolved_issue_ids`；账本保留 `resolved` 历史。
+5. 每轮 C4 必须对全部既有 sustained blocking issue 给出 `PriorIssueVerdict`（`resolved`/`still_open`），不能靠沉默关闭；C1 只能把 C4 明确标为 `resolved` 的 issue 列入 `resolved_issue_ids`，并同时看到 `revision_delta`（公式/机制/预测是否真的改变）。账本保留 `resolved` 历史。
 
 状态只有 `open → answered → sustained|overruled → resolved` 这些合法迁移；非法迁移直接判为接口违约，不猜测模型意图。
 
 ### 上下文与 token 治理
 
-- 角色只拿到 brief、证据摘要、当前假设、账本视图和本轮需要回答的 issue；**没有任何聊天历史**。
+- 角色只拿到 brief、证据摘要、当前假设、账本视图、必要的 `revision_delta` 和本轮需要回答的 issue；**没有任何聊天历史**。真实运行中 3 候选 × 8 issue 的 C1 输入约 81 KB，已接近 120 KB 的实用上限。
 - 账本视图有界：open/answered 保留全文（≤600 字符），overruled 压缩到 ≤240 字符并去掉 required_test，sustained 保留测试要求供 C5 使用。
 - 每候选每轮新增 issue ≤6，累计账本 ≤16；超过即判失败，不静默截断。
 - 固定前缀（角色 Prompt + JSON Schema + 公共规则）在同一操作内稳定，便于供应商的自动 KV cache；变化内容只放 user message。

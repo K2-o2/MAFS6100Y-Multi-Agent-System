@@ -29,6 +29,7 @@ from .contracts import (
     HypothesisDecision,
     IssueRuling,
     PlannedTest,
+    PriorIssueVerdict,
     ResearchBrief,
     ResearchRequest,
     RoundDecision,
@@ -248,6 +249,18 @@ class MockProvider:
             verdict = "revise"
         else:
             raise ValueError(f"unknown mock scenario: {self.scenario}")
+        verdicts = tuple(
+            PriorIssueVerdict(
+                issue_id=row["issue_id"],
+                status="still_open" if self.scenario == "stable" else "resolved",
+                rationale=(
+                    "The defect is unchanged."
+                    if self.scenario == "stable"
+                    else "The revision changed the design that caused this defect."
+                ),
+            )
+            for row in p.get("prior_blocking_issues", [])
+        )
         return ChallengeReport(
             challenge_id=f"c-{h.hypothesis_id}-r{h.revision}",
             hypothesis_id=h.hypothesis_id,
@@ -255,6 +268,7 @@ class MockProvider:
             verdict=verdict,
             issues=issues,
             alternative_explanation="A known risk exposure may explain any observed effect.",
+            prior_issue_verdicts=verdicts,
         )
 
     def _defense(self, p: dict) -> DefenseReport:
@@ -306,17 +320,18 @@ class MockProvider:
                         ),
                     )
                 )
-            # A revision fixes prior defects unless the challenger re-raised them this round.
-            prior_sustained = {
-                row["issue_id"] for row in case["issue_ledger"] if row["status"] == "sustained"
-            }
-            re_raised = {issue.issue_id for issue in challenge.issues} & prior_sustained
-            resolved = tuple(sorted(prior_sustained - re_raised)) if h.revision > 1 else ()
+            # The challenger must say whether each prior blocking issue was fixed; C1 follows it.
+            verdicts = case.get("prior_issue_verdicts") or []
+            resolved = (
+                tuple(v["issue_id"] for v in verdicts if v["status"] == "resolved")
+                if h.revision > 1
+                else ()
+            )
             maintained = {
                 row["issue_id"]: row["status"] == "sustained" for row in case["issue_ledger"]
             }
-            for issue_id in resolved:
-                maintained[issue_id] = False
+            for verdict in verdicts:
+                maintained[verdict["issue_id"]] = verdict["status"] == "still_open"
             for ruling in rulings:
                 maintained[ruling.issue_id] = ruling.ruling == "sustained"
             blocking = any(

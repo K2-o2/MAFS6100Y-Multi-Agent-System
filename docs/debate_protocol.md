@@ -21,8 +21,10 @@ C3 的辩护与修订是两次独立调用：先对**现有**假设逐条回应�
 ```text
 ChallengeIssue   issue_id, category(6 类), severity(blocking|test_required|advisory),
                  concern, required_test, evidence_ids
+PriorIssueVerdict issue_id, status(resolved|still_open), rationale
 ChallengeReport  challenge_id, hypothesis_id, revision, verdict(pass|revise|reject),
-                 issues, alternative_explanation, no_issue_justification
+                 issues, alternative_explanation, no_issue_justification,
+                 prior_issue_verdicts
 DefenseStatement issue_id, stance(accept|contest), argument, evidence_ids, proposed_change
 DefenseReport    hypothesis_id, revision, defenses
 IssueRuling      issue_id, ruling(sustained|overruled), rationale
@@ -33,6 +35,10 @@ HypothesisLedger hypothesis_id, issues
 ```
 
 `ChallengeIssue.evidence_ids` 只能引用输入证据包里的 ID；未引用的质疑按“推测”措辞处理，不能包装成观测结果。`no_issue_justification` 在质疑者一条 issue 都不提时必填。
+
+`conceptual_expression` 约束为**单行、≤300 字符、≤24 个词**的紧凑公式（`Formula` 类型），不能把方法学段落写进公式；C6 仍负责语法与语义校验。
+
+`prior_issue_verdicts` 是 v2 新增的闭环机制：C4 必须对每条上轮仍 sustained 的 blocking issue 明确表态 `resolved` 或 `still_open`，不能靠“本轮没提”来关闭旧缺陷。编排器检查覆盖集合完全匹配，缺失即违约。
 
 ## 3. 状态机
 
@@ -57,7 +63,7 @@ HypothesisLedger hypothesis_id, issues
 | 新建 → open | C4 提出且指纹未出现 | 超出每轮/累计上限 → InvalidResponse |
 | open → answered | C3 覆盖**全部** open issue 各一次 | 缺失、多余、重复 → InvalidResponse |
 | answered → sustained/overruled | C1 裁定**本轮新增** issue 各一次 | 漏裁、多裁、重裁 → InvalidResponse |
-| sustained → resolved | C1 在修订后标记修复 | 非 sustained、未知 ID → InvalidResponse |
+| sustained → resolved | C1 在修订后标记修复，且 C4 必须对该 issue 给出 `resolved` verdict | 非 sustained、未知 ID、C4 仍 `still_open` → InvalidResponse |
 
 ## 4. 每轮校验
 
@@ -72,6 +78,9 @@ HypothesisLedger hypothesis_id, issues
 7. `revise` 要求至少存在一条 sustained issue 可修。
 8. `resolved_issue_ids` 不能与 `rulings` 重叠，且只能用于 revision > 1。
 9. C5 的 `tests[].addresses_issue_ids` 必须覆盖全部 sustained issue，且不得引用未知 issue。
+10. C4 的 `prior_issue_verdicts` 必须精确覆盖上轮全部 sustained blocking issue；无旧 issue 时不得凭空给出。
+11. 若 C4 将某旧 issue 标为 `still_open`，C1 不得把它放进 `resolved_issue_ids`。
+12. C1 会看到 `revision_delta`（公式/机制/预测/假设是否真的改变）；公式未变时，不能仅凭文字承诺解决针对公式的 blocking 问题。
 
 ## 5. 停止规则
 
@@ -136,9 +145,20 @@ HypothesisLedger hypothesis_id, issues
 - **消融**：有/无辩护环节、1 轮/2 轮、同模型/异构模型的对比。
 - **人工复核**：对真实 DeepSeek 运行的 issue 质量做小样本评分，记录在 `runs/` 审计目录之外。
 
-## 10. 已知限制
+## 10. 真实运行发现（2026-11-07，`runs/live-deepseek-07`）
 
-- 尚未用真实 DeepSeek API 做付费端到端验证；当前证据来自 Mock 和 HTTP MockTransport 测试。
-- 辩论默认只使用 `EvidencePacket` 中的元数据。可选的 `sandbox/` 参考评价器能把 validation 上的 Rank IC 导出为 `kind="observation"` 证据，供第二轮研究使用；这不等于 B 的实证裁决，且有 validation snooping 风险。
-- `resolved` 依赖“C4 未再提出”这一信号，可能低估沉默型缺陷；报告保留完整账本供人审。
+- 3 候选 × 3 轮：25 次调用、319,771 charged tokens、估算 **$0.248**、约 22 分钟；C4 单次 200–260 秒，C1 裁决 115–244 秒。
+- H3 成功收敛：公式从 `rank(-return(close,21)) * rank(volume/mean(volume,21))` 收窄为 `rank(-return(close,21))`，C4 明确把旧 blocking issue 标为 `resolved`，C1 推进，C5 生成 revision=2、覆盖 7 条 sustained issue 的计划。
+- H1/H2 未收敛：三轮里公式始终未变，C4 每轮新增 data/membership/cost blocker，C1 持续要求修订，最终 `round_limit`。这是“数据无法支撑 claim”的典型案例，理想结果应是 C1 更早裁决为不可检验或强制收窄。
+- 讨论质量：C4 抓到 rank-difference 不等于残差化、`delay(market_cap,1)` 仍混入 5 日收益、regime 预测与公式不一致、成分区间端点、成本模型缺失、重叠标签推断等真实缺陷；C3 几乎全部 accept 并给出具体修改。没有观察到重复质疑撑爆账本；问题主要是“新 blocker 不断出现”。
+- 规模：第 2 轮 C1 输入约 81 KB；3 候选 × 8 issue 已接近单次 120 KB 上限的舒适区。常规使用建议 2 候选 × 2 轮。
+- 传输：早期 Chat Completions JSON mode 出现过空 content；切到 Responses API 后，strict schema 需要去掉 `format: date` 并把所有属性加入 `required`，归一化后稳定。
+
+## 11. 已知限制
+
+- 真实 API 只在该账号、该模型版本上验证过；价格与限流按官方文档估算，不是账单。
+- 同一模型家族扮演正反方仍有相关盲点；真实运行中 C3 很少 contest，C1 也很少 overrule，辩论偏“严格但单向”。
+- 数据型 blocker 目前仍靠 prompt 引导 C1 收窄/拒绝，没有确定性规则；可能撞到 `round_limit`。
+- C1 的上下文随候选数 × issue 数增长；3 × 3 接近实用上限。
+- `sandbox/` 只是开发用参考评价器，不是 B 的 C6/C7，不构成正式实证结论。
 - 没有自动从失败节点恢复；每次研究重新开新目录。

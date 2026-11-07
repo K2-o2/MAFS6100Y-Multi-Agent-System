@@ -29,3 +29,23 @@ Action rules:
 
 Never advance because the idea sounds plausible. Never reject a candidate merely to look strict.
 The orchestrator caps rounds and marks unfinished revisions inconclusive.
+
+Data blockers and loop control:
+- If a sustained blocking issue requires data absent from the packet, require the hypothesis to
+  narrow its claim to what is testable, or reject it as untestable. Do not request another
+  revision that repeats the same impossible audit.
+- If a blocking category recurs with essentially the same demand after a revision, stop the loop:
+  reject as untestable, or accept an explicit scope reduction that removes the dependence.
+- Resolve a prior issue only when the revision actually removes its cause, not when it merely
+  restates the audit in new words.
+
+Keep each rationale under 120 words; one or two sentences per issue is enough.
+
+Revision reality check:
+- `revision_delta` shows what actually changed. If `expression_changed` is false, a blocking issue
+  that demanded a different signal is not fixed by new prose in assumptions or prediction. Keep it
+  sustained unless the challenger explicitly shows the existing formula already met the requirement.
+- A prior blocking issue may be resolved only when the challenger marks it `resolved`; never
+  resolve an issue the challenger marks `still_open`.
+- If the revision only redefines the estimand in words while the formula is unchanged, treat that
+  as no fix and require a real change or reject the claim as untestable.

@@ -47,6 +47,8 @@ async def test_critic_context_is_isolated(runtime_factory):
             "assessment",
             "hypothesis",
             "prior_issues",
+            "prior_blocking_issues",
+            "revision_delta",
             "round",
         }
         assert "revisions" not in context and "challenges" not in context
@@ -119,7 +121,6 @@ def mutate_coverage(op, obj):
     [
         (mutate_chair_scope, "scope"),
         (mutate_unknown_evidence, "unknown evidence"),
-        (mutate_dropped_limits, "limitations"),
         (mutate_unknown_field, "unavailable fields"),
         (mutate_duplicate_hypothesis, "duplicate hypothesis"),
         (mutate_challenge_reference, "C4 hypothesis"),
@@ -133,6 +134,16 @@ async def test_semantically_invalid_outputs_fail_closed(runtime_factory, mutatio
     runtime = runtime_factory(RecordingProvider(mutate=mutation))
     with pytest.raises(InvalidResponse, match=message):
         await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+
+
+async def test_omitted_limitations_are_restored_from_the_packet(runtime_factory):
+    provider = RecordingProvider(mutate=mutate_dropped_limits)
+    runtime = runtime_factory(provider)
+    result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    assert set(sample_evidence().limitations) <= set(result.evidence_assessment.limitations)
+    assert "everything is fine" in result.evidence_assessment.limitations
+    events = (runtime.audit.directory / "events.jsonl").read_text(encoding="utf-8")
+    assert "evidence_limitations_restored" in events
 
 
 async def test_chair_cannot_override_blocking_challenge(runtime_factory):
@@ -231,3 +242,51 @@ async def test_stable_debate_stops_without_new_issues(runtime_factory):
     issue = ledgers["h-1"].issues[0]
     assert issue.repeats == 1
     assert issue.first_round == 1 and issue.last_round == 2
+
+
+async def test_c4_must_close_prior_blocking_issues(runtime_factory):
+    def drop_verdicts(op, obj):
+        if op == "challenge":
+            obj["prior_issue_verdicts"] = []
+
+    runtime = runtime_factory(RecordingProvider("revise_once", drop_verdicts))
+    with pytest.raises(InvalidResponse, match="resolved/still_open"):
+        await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+
+
+async def test_chair_cannot_resolve_issue_challenger_still_considers_open(runtime_factory):
+    def force_resolve(op, obj):
+        if op == "chair_decision":
+            for decision in obj["decisions"]:
+                if decision["revision"] > 1:
+                    decision["resolved_issue_ids"] = ["liquidity-confounding"]
+
+    runtime = runtime_factory(RecordingProvider("stable", force_resolve))
+    with pytest.raises(InvalidResponse, match="still considers open"):
+        await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+
+
+async def test_revision_delta_exposes_a_no_op_expression_change(runtime_factory):
+    provider = RecordingProvider("revise_once")
+    runtime = runtime_factory(provider)
+    await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    round_two = [
+        json.loads(call.payload_json)
+        for call in provider.requests
+        if call.role == "C4" and json.loads(call.payload_json)["round"] == 2
+    ]
+    assert round_two
+    delta = round_two[0]["revision_delta"]
+    assert delta["expression_changed"] is False
+    assert delta["previous_expression"] == "-return(close, 5)"
+    assert round_two[0]["prior_blocking_issues"][0]["issue_id"] == "liquidity-confounding"
+
+
+async def test_scope_punctuation_is_tolerated_but_scope_changes_are_not(runtime_factory):
+    def add_period(op, obj):
+        if op == "chair_brief":
+            obj["universe"] += "."
+
+    runtime = runtime_factory(RecordingProvider(mutate=add_period))
+    result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    assert result.status == "plans_ready"

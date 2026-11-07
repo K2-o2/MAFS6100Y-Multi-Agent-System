@@ -40,13 +40,29 @@
 
 - [x] `docs/debate_protocol.md`：对象、状态机、校验、停止规则、预算、失败语义、评估计划。
 - [x] README、architecture、interface_contract、`sandbox/README.md` 同步；`.env.example` 增加 DeepSeek 变量。
-- [x] 93 项测试；新增 ledger 单测、辩论场景、DeepSeek 传输、美股证据和 sandbox 数学测试。
+- [x] 98 项测试；新增 ledger 单测、辩论场景、DeepSeek Responses 传输、美股证据和 sandbox 数学测试。
+
+### 6. 真实 API 运行与修复
+
+用同一把 DeepSeek key 做了 7 轮真实运行，失败与修复如下：
+
+| 现象 | 原因 | 修复 |
+| --- | --- | --- |
+| C2 省略 limitations | 模型改写 9 条限制，字符串比较失败 | 编排器从证据包确定性补齐缺失项并审计；prompt 要求逐条保留 |
+| C4 空 content | Chat Completions JSON mode 的已知失败模式 | 切换到 Responses API + strict JSON Schema |
+| Responses API 400 | Pydantic 生成 `format: date`，DeepSeek 不接受；strict 还要求所有属性在 `required` | 发送前归一化 schema，本地 Pydantic 仍做权威校验 |
+| C4 截断 | 成功一次输出 7,926 / 8,192 token | live limits 提到 16,384，prompt 要求 issue 精简 |
+| C1 误判修复 | 假设文本声称做了 per-date regression，公式却没变；C1 据此 resolved 了 blocking issue | 新增 `prior_issue_verdicts`（C4 必须逐条结案）与 `revision_delta`（公式是否真的变了）；C1 不得 resolve `still_open` |
+| C1 因句号报错 | universe 末尾多一个句点导致严格相等失败 | scope 文本归一化（空白/大小写/尾标点），真实 scope 变更仍拒绝 |
+| C5 revision 错位 | 计划写 revision 1，假设已是 2 | prompt 明确复制 revision；错误信息打印 expected/got |
+
+`runs/live-deepseek-07` 的最终结果：3 候选、3 轮、25 次调用、319,771 token、估算 $0.248、22 分钟；H3 收敛并生成 revision=2 的计划（8 个测试覆盖 7 条 sustained issue），H1/H2 撞到轮数上限，状态 `inconclusive`。
 
 ## 验证记录
 
 | 检查 | 结果 |
 | --- | --- |
-| `pytest -q` | 93 passed |
+| `pytest -q` | 98 passed |
 | `ruff check .` | All checks passed |
 | `ruff format --check .` | 通过 |
 | 离线 Demo `pass` | 2 plans / 10 calls / `plans_ready` |
@@ -58,16 +74,18 @@
 | 真实目录 `inspect-data --as-of 2021-12-01` | 0.16 s，无价格行进入 JSON |
 | Sandbox `-return(close,5)`，2018–2021，30 只 | Rank IC 0.0197 / ICIR 0.072 / 987 信号日 / 覆盖率 99.95% |
 | Sandbox 证据回灌 | `sandbox --evidence-out` → `research run --evidence` 成功 |
-| 真实 DeepSeek 调用 | **尚未执行**，缺少 API key；当前证据来自 MockTransport |
+| 真实 DeepSeek 调用 | 已完成 `runs/live-deepseek-07`：25 次调用、319,771 token、约 $0.248、1 份计划、`inconclusive` |
+| Sandbox 评价该计划 | Rank IC 0.0286、ICIR 0.129、15 bps 净价差 0.64%、2020 年 IC −0.0396 |
 
 ## 未完成 / 限制
 
-- 未做付费 DeepSeek 端到端运行；`deepseek-chat` 之外的错误码和限流行为只按官方文档实现。
+- 真实运行只覆盖 DeepSeek 一个账号/模型版本；错误码与限流行为仍以官方文档为准。
 - 辩论默认只吃元数据证据；sandbox 的 validation 观测是可选回灌，存在 snooping 风险，正式实证裁决仍需 B 的 C7。
 - `resolved` 依赖“C4 未再提出”的信号，存在沉默型缺陷风险；账本保留全部历史供人审。
 - `content-*` 快照只对参考文件做内容哈希；个股文件内容变化但大小不变时无法察觉。正式快照仍由 B 的 `DataService` 提供。
 - 没有自动断点恢复；失败后重新开新目录。
 - 前端回放页未做（已确认为后续可选项）。
+- H1/H2 在真实运行中撞到轮数上限；数据型 blocker 目前只靠 prompt 引导，缺少确定性的“不可检验”裁决。
 
 ## 交给成员 B
 

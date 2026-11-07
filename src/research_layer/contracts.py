@@ -5,12 +5,28 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 Text = Annotated[str, Field(min_length=1, max_length=12000)]
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$")]
 PositiveInt = Annotated[int, Field(gt=0)]
 NonNegative = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
+def _compact_formula(value: str) -> str:
+    """A conceptual factor formula, not a methodology paragraph.
+
+    C6 owns DSL semantics; A only enforces that the expression stays a single compact line so
+    preconditions and controls do not get smuggled into the formula.
+    """
+    if "\n" in value or "\r" in value:
+        raise ValueError("conceptual expression must be a single line")
+    if len(value.split()) > 24:
+        raise ValueError("conceptual expression must be a compact formula, not prose")
+    return value
+
+
+Formula = Annotated[str, Field(min_length=1, max_length=300), AfterValidator(_compact_formula)]
 
 
 class Contract(BaseModel):
@@ -99,7 +115,7 @@ class Hypothesis(Contract):
     title: Text
     mechanism: Text
     prediction: Text
-    conceptual_expression: Text
+    conceptual_expression: Formula
     required_fields: tuple[Identifier, ...] = Field(min_length=1)
     lookback_days: PositiveInt
     holding_period_days: PositiveInt
@@ -123,6 +139,14 @@ class ChallengeIssue(Contract):
     evidence_ids: tuple[Identifier, ...] = ()
 
 
+class PriorIssueVerdict(Contract):
+    """C4 must close the loop on every prior sustained blocking issue, explicitly."""
+
+    issue_id: Identifier
+    status: Literal["resolved", "still_open"]
+    rationale: Text
+
+
 class ChallengeReport(Contract):
     challenge_id: Identifier
     hypothesis_id: Identifier
@@ -132,12 +156,16 @@ class ChallengeReport(Contract):
     alternative_explanation: Text
     # Required when the challenger reports no issue; an unexplained pass is not auditable.
     no_issue_justification: Text | None = None
+    prior_issue_verdicts: tuple[PriorIssueVerdict, ...] = ()
 
     @model_validator(mode="after")
     def consistent(self) -> Self:
         ids = [x.issue_id for x in self.issues]
         if len(set(ids)) != len(ids):
             raise ValueError("duplicate challenge issue IDs")
+        verdict_ids = [x.issue_id for x in self.prior_issue_verdicts]
+        if len(set(verdict_ids)) != len(verdict_ids):
+            raise ValueError("duplicate prior issue verdicts")
         if self.verdict == "pass" and any(x.severity == "blocking" for x in self.issues):
             raise ValueError("blocking issues cannot pass")
         if self.verdict != "pass" and not self.issues:
@@ -236,7 +264,7 @@ class PlannedTest(Contract):
 
 
 class FactorProposal(Contract):
-    conceptual_expression: Text
+    conceptual_expression: Formula
     required_fields: tuple[Identifier, ...] = Field(min_length=1)
     lookback_days: PositiveInt
     direction: Literal["positive", "negative"]

@@ -66,6 +66,44 @@
       ],
       "title": "ChallengeIssue",
       "type": "object"
+    },
+    "PriorIssueVerdict": {
+      "additionalProperties": false,
+      "description": "C4 must close the loop on every prior sustained blocking issue, explicitly.",
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "issue_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "resolved",
+            "still_open"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issue_id",
+        "status",
+        "rationale"
+      ],
+      "title": "PriorIssueVerdict",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -126,6 +164,14 @@
       ],
       "default": null,
       "title": "No Issue Justification"
+    },
+    "prior_issue_verdicts": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PriorIssueVerdict"
+      },
+      "title": "Prior Issue Verdicts",
+      "type": "array"
     }
   },
   "required": [

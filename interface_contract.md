@@ -24,10 +24,13 @@
 | 对象 | 关键字段 | 说明 |
 | --- | --- | --- |
 | DefenseStatement | issue_id、stance(accept/contest)、argument、evidence_ids、proposed_change | C3 逐条回应；accept 必须给出修改方案 |
+| PriorIssueVerdict | issue_id、status(resolved/still_open)、rationale | C4 必须逐条结案上轮 sustained blocking issue |
 | DefenseReport | hypothesis_id、revision、defenses | 必须覆盖当前全部 open issue |
 | IssueRuling | issue_id、ruling(sustained/overruled)、rationale | C1 逐条裁定，只针对本轮新增 issue |
 | HypothesisDecision | hypothesis_id、revision、action、rationale、rulings、resolved_issue_ids | 修订后可将既有 sustained issue 标为 resolved |
 | HypothesisLedger | hypothesis_id、issues(IssueRecord) | 完整账本，随 `result.json` 保存 |
+
+`conceptual_expression` 现在是 `Formula`：单行、≤300 字符、≤24 词，禁止把方法学段落写进公式；C6 仍负责 DSL 语义。
 
 `sustained_issue_ids` 通过 C5 的 `PlannedTest.addresses_issue_ids` 连接到执行层：B 不需要理解辩论，只需要确认每条计划测试都指向一个有效 issue，并保留 `plan_digest`。
 

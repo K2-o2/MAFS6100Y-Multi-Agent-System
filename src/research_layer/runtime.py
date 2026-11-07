@@ -71,6 +71,7 @@ class ModelResponse:
     input_tokens: int
     output_tokens: int
     request_id: str | None = None
+    model: str | None = None
 
 
 class ModelProvider(Protocol):
@@ -154,7 +155,7 @@ class AgentRuntime:
                     prompt_sha256=digest,
                     reservation_tokens=reservation,
                     provider=self.provider.name,
-                    model=getattr(self.provider, "model", None),
+                    model=self._model_for(role),
                 )
                 call_dir = self.audit.directory / "calls"
                 (call_dir / f"{call_id:04d}-input.json").write_text(
@@ -194,6 +195,7 @@ class AgentRuntime:
                                 "input_tokens": response.input_tokens,
                                 "output_tokens": response.output_tokens,
                                 "request_id": response.request_id,
+                                "model": response.model,
                             },
                             ensure_ascii=False,
                         ),
@@ -233,6 +235,7 @@ class AgentRuntime:
                         charged_tokens=charged,
                         observed_tokens=observed,
                         request_id=response.request_id if response else None,
+                        model=response.model if response else self._model_for(role),
                     )
                 if self.charged_tokens > self.limits.max_total_tokens:
                     raise BudgetExceeded("reported usage exceeded reserved budget")
@@ -243,3 +246,9 @@ class AgentRuntime:
             # Release the semaphore before backing off so unrelated agents can progress.
             await asyncio.sleep(self.limits.retry_backoff_seconds * (2**attempt))
         raise AssertionError("unreachable")
+
+    def _model_for(self, role: str) -> str | None:
+        selector = getattr(self.provider, "model_for", None)
+        if callable(selector):
+            return selector(role)
+        return getattr(self.provider, "model", None)

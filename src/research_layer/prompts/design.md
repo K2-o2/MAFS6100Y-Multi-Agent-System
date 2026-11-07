@@ -10,3 +10,10 @@ Include independent robustness and falsification tests, cost sensitivity, point-
 membership, positive signal lag and label-overlap purging. Prespecify rejection criteria and
 metrics. Use at least two distinct costs_bps. Keep holdout locked until C6 freezes the spec and
 parameters and a human approves use. The plan must not contain computed backtest results.
+
+Copy `conceptual_expression` exactly from the hypothesis. It must stay the same compact formula;
+do not expand it into a methodology description, and do not change it to fix a test gap. Design
+defects are addressed through tests and rejection criteria, not by rewriting the formula.
+
+Copy `revision` exactly from the supplied hypothesis: a plan for revision 2 must say revision 2,
+and the plan's hypothesis_id, revision, snapshot_id and universe must match the input verbatim.

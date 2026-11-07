@@ -82,7 +82,15 @@ uv run research run \
 | `DEEPSEEK_REASONING_MODEL` | `deepseek-v4-pro` | C1/C4 使用的推理模型 |
 | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | OpenAI 兼容端点 |
 
-适配器使用 Chat Completions + `response_format={"type":"json_object"}`，并把 JSON Schema 放进 system prompt；schema 校验失败由 runtime 有界重试。thinking 模式按角色显式开关：C1/C4 开启并设 `reasoning_effort=high`，其余关闭。单次运行（3 候选、2 轮）的预算上限约为 40 次调用、25 万 token；按 2026-11 的 flash 价格估算约 $0.05–0.15，开启 pro 路由约 $0.1–0.3。Mock 与 HTTP MockTransport 测试不产生费用。
+适配器使用 **Responses API + `text.format` JSON Schema**（DeepSeek 的 strict schema 只接受少数字符串 format，`date` 字段在发送前会归一化；本地 Pydantic 仍做最终校验）。thinking 按角色显式开关：C1/C4 用 `reasoning.effort=high`，其余用 `none`。真实 3 候选、3 轮运行实测 25 次调用、约 32 万 token、**约 $0.25**、20 分钟出头；2 候选、2 轮约减半。Mock 与 HTTP MockTransport 测试不产生费用。
+
+### 真实运行观察（`runs/live-deepseek-07`）
+
+- 3 个候选、3 轮、25 次调用、319,771 token、估算 $0.248，状态 `inconclusive`（H1/H2 未收敛），但 H3 成功推进并生成一份计划。
+- 讨论质量：C4 抓到了 rank-difference 不等于残差化、`delay(market_cap,1)` 仍混入 5 日收益、regime 预测与公式不一致、成分区间端点、成本模型缺失、重叠标签推断等真实问题；C3 基本全部 accept 并给出具体修改。
+- 收敛：H3 把公式从 `rank(-return(close,21)) * rank(volume/mean(volume,21))` 收窄为 `rank(-return(close,21))`，C4 明确把旧的 blocking issue 标为 resolved，C1 才推进；C5 生成的计划 revision=2、覆盖全部 7 条 sustained issue。
+- 卡住：H1/H2 三轮里公式未变，但 C4 每轮都提出新的 data/membership/cost blocker，C1 持续要求修订，最终撞到轮数上限。这类“数据无法支撑的 claim”应由 C1 更早裁决为不可检验，或收窄 claim，而不是继续修订。
+- Sandbox 评价该计划：2018–2021、100 只样本、H=21，Rank IC 0.0286、ICIR 0.129、15 bps 净价差 0.64%，但 2020 年 IC 为 −0.0396，正好对应 C4 提出的子期稳定性问题。
 
 OpenAI 适配器仍保留（Responses API + Structured Outputs），供通用性对照。
 

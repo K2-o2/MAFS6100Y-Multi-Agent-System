@@ -14,3 +14,12 @@ Rules:
 - Do not invent data, citations, backtests or completed experiments.
 - Keep the hypothesis_id and revision unchanged in this response; a revision is a separate step.
 - Be concise: one short paragraph per issue is enough. The chair, not you, decides.
+
+Data blockers:
+- If an issue demands data the packet does not contain, do not promise an audit you cannot run.
+  Accept the limitation and narrow the claim so it is testable with the available fields, or say
+  the hypothesis should be rejected as untestable.
+- Never respond by appending the issue list or preconditions to the conceptual expression. That
+  field must stay a compact formula; use proposed_change for the design response.
+
+Keep each argument under 120 words. The chair needs the decision, not an essay.

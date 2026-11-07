@@ -1,0 +1,32 @@
+{
+  "schema_version": "0.1.0",
+  "research_id": "us-reversal-simple",
+  "question": "Is there a short-horizon reversal signal in historical S&P 500 constituents that survives explicit transaction costs and remains stable across subperiods?",
+  "universe": "Historical S&P 500 members selected by point-in-time membership intervals on each signal date; CRSP PERMNO identifiers",
+  "research_as_of": "2021-12-01",
+  "splits": {
+    "schema_version": "0.1.0",
+    "train": {
+      "schema_version": "0.1.0",
+      "start": "2000-01-01",
+      "end": "2017-12-01"
+    },
+    "validation": {
+      "schema_version": "0.1.0",
+      "start": "2018-01-01",
+      "end": "2021-12-01"
+    },
+    "holdout": {
+      "schema_version": "0.1.0",
+      "start": "2022-01-01",
+      "end": "2026-09-30"
+    }
+  },
+  "constraints": [
+    "Use only OHLCV and market-cap fields available at the signal date; no fundamentals or news data.",
+    "Do not inspect or tune against holdout data.",
+    "Require point-in-time membership and explicit transaction costs.",
+    "The conceptual expression must be writable in C6's first-version DSL; rank-based combinations are allowed.",
+    "Treat the proposed conceptual expression as a proposal for C6, not an executed or validated factor."
+  ]
+}
