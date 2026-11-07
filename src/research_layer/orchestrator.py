@@ -1,4 +1,9 @@
-"""Deterministic research state machine. Member B's execution is a separate explicit boundary."""
+"""Bounded adversarial research state machine: propose, attack, defend, adjudicate.
+
+Each round is attack (C4) -> defense (C3) -> per-issue adjudication (C1). Only the compact issue
+ledger crosses role boundaries, so context grows with the number of distinct defects, not with
+conversation length. Member B's execution remains a separate explicit boundary.
+"""
 
 from __future__ import annotations
 
@@ -14,24 +19,31 @@ from .agents import ResearchAgents
 from .contracts import (
     ChallengeReport,
     Contract,
+    DefenseReport,
     EvidenceAssessment,
     EvidencePacket,
     ExperimentPlan,
     Hypothesis,
     HypothesisBatch,
     HypothesisDecision,
+    HypothesisLedger,
     ResearchBrief,
     ResearchRequest,
     RoundDecision,
 )
+from .ledger import IssueLedger
 from .runtime import AgentRuntime, InvalidResponse
+
+StopReason = Literal["converged", "stable", "round_limit"]
 
 
 class Review(Contract):
     round_number: int = Field(ge=1)
     hypothesis: Hypothesis
     challenge: ChallengeReport
+    defense: DefenseReport | None = None
     decision: HypothesisDecision
+    new_issue_ids: tuple[str, ...] = ()
 
 
 class ResearchResult(Contract):
@@ -39,9 +51,11 @@ class ResearchResult(Contract):
     model: str | None
     research_id: str
     status: Literal["plans_ready", "no_viable_hypothesis", "inconclusive"]
+    stop_reason: StopReason
     brief: ResearchBrief
     evidence_assessment: EvidenceAssessment
     reviews: tuple[Review, ...]
+    ledgers: tuple[HypothesisLedger, ...]
     plans: tuple[ExperimentPlan, ...]
     unresolved_hypothesis_ids: tuple[str, ...]
     calls: int
@@ -98,6 +112,7 @@ class ResearchOrchestrator:
         self.runtime.audit.emit(
             "research_finished",
             status=result.status,
+            stop_reason=result.stop_reason,
             plans=len(result.plans),
             calls=result.calls,
             charged_tokens=result.charged_tokens,
@@ -135,12 +150,21 @@ class ResearchOrchestrator:
         self._check_batch(batch, brief, evidence)
         require(all(h.revision == 1 for h in batch.hypotheses), "initial revisions must be 1")
         active = list(batch.hypotheses)
+        ledgers = {
+            h.hypothesis_id: IssueLedger(
+                h.hypothesis_id,
+                self.runtime.limits.max_total_issues,
+                self.runtime.limits.max_issues_per_candidate,
+            )
+            for h in active
+        }
         history: list[Review] = []
         plans: list[ExperimentPlan] = []
         unresolved: tuple[str, ...] = ()
+        stop_reason: StopReason = "converged"
+
         for round_number in range(1, self.runtime.limits.max_rounds + 1):
-            # Each C4 call sees one hypothesis and source material, with no C3 chat history,
-            # other candidates' critiques, previous verdicts or chair's preferred outcome.
+            # C4 sees one hypothesis plus the compact ledger, never C3's chat history.
             challenges = await parallel(
                 [
                     self.agents.invoke(
@@ -150,23 +174,79 @@ class ResearchOrchestrator:
                             "evidence": dump(evidence),
                             "assessment": dump(assessment),
                             "hypothesis": dump(h),
+                            "prior_issues": list(ledgers[h.hypothesis_id].view()),
+                            "round": round_number,
                         },
                         ChallengeReport,
                     )
                     for h in active
                 ]
             )
+            canonical: dict[str, ChallengeReport] = {}
+            new_ids: dict[str, tuple[str, ...]] = {}
             for h, challenge in zip(active, challenges, strict=True):
                 require(
                     (challenge.hypothesis_id, challenge.revision) == (h.hypothesis_id, h.revision),
                     "C4 hypothesis reference mismatch",
                 )
-            decision = await self.agents.invoke(
+                require(
+                    all(set(issue.evidence_ids) <= allowed_evidence for issue in challenge.issues),
+                    "C4 cited unknown evidence",
+                )
+                canonical_report, fresh = ledgers[h.hypothesis_id].add_challenge(
+                    challenge, round_number
+                )
+                canonical[h.hypothesis_id] = canonical_report
+                new_ids[h.hypothesis_id] = fresh
+
+            # C3 may defend only the issues still open; repeats of adjudicated issues are skipped.
+            defend = [h for h in active if ledgers[h.hypothesis_id].open_issues()]
+            defenses = (
+                await parallel(
+                    [
+                        self.agents.invoke(
+                            "defense",
+                            {
+                                "brief": dump(brief),
+                                "evidence": dump(evidence),
+                                "hypothesis": dump(h),
+                                "issues": [
+                                    dump(issue) for issue in ledgers[h.hypothesis_id].open_issues()
+                                ],
+                            },
+                            DefenseReport,
+                        )
+                        for h in defend
+                    ]
+                )
+                if defend
+                else []
+            )
+            defense_by_id: dict[str, DefenseReport] = {}
+            for h, defense in zip(defend, defenses, strict=True):
+                require(
+                    (defense.hypothesis_id, defense.revision) == (h.hypothesis_id, h.revision),
+                    "C3 defense references another hypothesis version",
+                )
+                ledgers[h.hypothesis_id].apply_defense(defense)
+                defense_by_id[h.hypothesis_id] = defense
+
+            decision: RoundDecision = await self.agents.invoke(
                 "chair_decision",
                 {
                     "brief": dump(brief),
-                    "hypotheses": [dump(h) for h in active],
-                    "challenges": [dump(c) for c in challenges],
+                    "cases": [
+                        {
+                            "hypothesis": dump(h),
+                            "challenge": dump(canonical[h.hypothesis_id]),
+                            "new_issue_ids": list(new_ids[h.hypothesis_id]),
+                            "issue_ledger": list(ledgers[h.hypothesis_id].view()),
+                            "defense": dump(defense_by_id[h.hypothesis_id])
+                            if h.hypothesis_id in defense_by_id
+                            else None,
+                        }
+                        for h in active
+                    ],
                 },
                 RoundDecision,
             )
@@ -177,28 +257,54 @@ class ResearchOrchestrator:
                 "C1 decisions must cover each current hypothesis exactly once",
             )
             decisions = {d.hypothesis_id: d for d in decision.decisions}
-            accepted: list[tuple[Hypothesis, ChallengeReport]] = []
+
+            accepted: list[Hypothesis] = []
             revise: list[Review] = []
-            for hypothesis, challenge in zip(active, challenges, strict=True):
-                d = decisions[hypothesis.hypothesis_id]
+            rejected = 0
+            for hypothesis in active:
+                hid = hypothesis.hypothesis_id
+                d = decisions[hid]
+                ledger = ledgers[hid]
+                ledger.apply_rulings(d.rulings, new_ids[hid])
+                if d.resolved_issue_ids:
+                    require(
+                        hypothesis.revision > 1,
+                        "C1 cannot resolve prior issues without a revision",
+                    )
+                    ledger.apply_resolutions(d.resolved_issue_ids)
+                challenge = canonical[hid]
                 if challenge.verdict == "reject":
                     require(d.action == "reject", "C1 cannot override C4 rejection")
                 if d.action == "advance":
                     require(
-                        challenge.verdict == "pass"
-                        and not any(i.severity == "blocking" for i in challenge.issues),
+                        challenge.verdict != "reject",
+                        "C1 cannot advance a rejected hypothesis",
+                    )
+                    require(
+                        not ledger.blocking_sustained(),
                         "C1 cannot advance unresolved blocking challenges",
                     )
-                    accepted.append((hypothesis, challenge))
+                if d.action == "revise":
+                    require(
+                        bool(ledger.sustained()),
+                        "C1 cannot request revision without a sustained issue",
+                    )
                 review = Review(
                     round_number=round_number,
                     hypothesis=hypothesis,
                     challenge=challenge,
+                    defense=defense_by_id.get(hid),
                     decision=d,
+                    new_issue_ids=new_ids[hid],
                 )
                 history.append(review)
-                if d.action == "revise":
+                if d.action == "advance":
+                    accepted.append(hypothesis)
+                elif d.action == "revise":
                     revise.append(review)
+                else:
+                    rejected += 1
+
             designed = await parallel(
                 [
                     self.agents.invoke(
@@ -208,15 +314,21 @@ class ResearchOrchestrator:
                             "brief": dump(brief),
                             "evidence": dump(evidence),
                             "hypothesis": dump(h),
-                            "challenge": dump(c),
+                            "challenge": dump(canonical[h.hypothesis_id]),
+                            "sustained_issues": [
+                                row
+                                for row in ledgers[h.hypothesis_id].view()
+                                if row["status"] == "sustained"
+                            ],
                         },
                         ExperimentPlan,
                     )
-                    for h, c in accepted
+                    for h in accepted
                 ]
             )
-            for plan, (h, c) in zip(designed, accepted, strict=True):
-                self._check_plan(plan, request, evidence, h, c)
+            for plan, hypothesis in zip(designed, accepted, strict=True):
+                ledger = ledgers[hypothesis.hypothesis_id]
+                self._check_plan(plan, request, evidence, hypothesis, ledger)
                 require(plan.plan_id not in {p.plan_id for p in plans}, "duplicate plan ID")
                 plans.append(plan)
             self.runtime.audit.emit(
@@ -224,18 +336,37 @@ class ResearchOrchestrator:
                 round_number=round_number,
                 advanced=len(accepted),
                 revised=len(revise),
-                rejected=len(active) - len(accepted) - len(revise),
+                rejected=rejected,
+                issues={h.hypothesis_id: ledgers[h.hypothesis_id].summary() for h in active},
             )
             if not revise:
                 break
+            if all(not new_ids[r.hypothesis.hypothesis_id] for r in revise):
+                # No distinct defect was added this round: another round cannot add information.
+                unresolved = tuple(r.hypothesis.hypothesis_id for r in revise)
+                stop_reason = "stable"
+                break
             if round_number == self.runtime.limits.max_rounds:
                 unresolved = tuple(r.hypothesis.hypothesis_id for r in revise)
+                stop_reason = "round_limit"
                 break
             revised = await self.agents.invoke(
                 "hypotheses",
                 {
                     **base,
-                    "revisions": [dump(r) for r in revise],
+                    "revisions": [
+                        {
+                            "hypothesis": dump(r.hypothesis),
+                            "challenge": dump(r.challenge),
+                            "rulings": [dump(x) for x in r.decision.rulings],
+                            "sustained_issues": [
+                                row
+                                for row in ledgers[r.hypothesis.hypothesis_id].view()
+                                if row["status"] == "sustained"
+                            ],
+                        }
+                        for r in revise
+                    ],
                     "max_hypotheses": len(revise),
                 },
                 HypothesisBatch,
@@ -251,23 +382,39 @@ class ResearchOrchestrator:
                 "revision must increment exactly once",
             )
             active = list(revised.hypotheses)
+
         status = (
             "inconclusive" if unresolved else "plans_ready" if plans else "no_viable_hypothesis"
+        )
+        self.runtime.audit.emit(
+            "debate_stopped",
+            stop_reason=stop_reason,
+            unresolved=list(unresolved),
         )
         return ResearchResult(
             provider_name=self.runtime.provider.name,
             model=getattr(self.runtime.provider, "model", None),
             research_id=request.research_id,
             status=status,
+            stop_reason=stop_reason,
             brief=brief,
             evidence_assessment=assessment,
             reviews=tuple(history),
+            ledgers=tuple(ledgers[h.hypothesis_id].records() for h in self._all_seen(history)),
             plans=tuple(plans),
             unresolved_hypothesis_ids=unresolved,
             calls=self.runtime.calls,
             observed_tokens=self.runtime.observed_tokens,
             charged_tokens=self.runtime.charged_tokens,
         )
+
+    @staticmethod
+    def _all_seen(history: list[Review]) -> list[Hypothesis]:
+        """Stable candidate order for the exported ledgers, including rejected candidates."""
+        seen: dict[str, Hypothesis] = {}
+        for review in history:
+            seen.setdefault(review.hypothesis.hypothesis_id, review.hypothesis)
+        return list(seen.values())
 
     def _check_batch(
         self, batch: HypothesisBatch, brief: ResearchBrief, evidence: EvidencePacket
@@ -293,7 +440,7 @@ class ResearchOrchestrator:
         request: ResearchRequest,
         evidence: EvidencePacket,
         hypothesis: Hypothesis,
-        challenge: ChallengeReport,
+        ledger: IssueLedger,
     ) -> None:
         require(
             (plan.research_id, plan.hypothesis_id, plan.revision, plan.snapshot_id, plan.universe)
@@ -325,9 +472,11 @@ class ResearchOrchestrator:
             ),
             "C5 changed the hypothesis instead of designing its experiment",
         )
-        issues = {i.issue_id for i in challenge.issues}
+        known = {row["issue_id"] for row in ledger.view()}
+        sustained = set(ledger.sustained_ids())
         covered = {issue_id for t in plan.tests for issue_id in t.addresses_issue_ids}
-        require(covered == issues, "C5 must cover every challenge issue without unknown IDs")
+        require(covered <= known, "C5 addressed an unknown challenge issue")
+        require(covered >= sustained, "C5 must cover every sustained challenge issue")
 
 
 def save_json(path: Path, value: Contract | dict[str, Any]) -> None:

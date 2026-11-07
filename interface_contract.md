@@ -2,6 +2,8 @@
 
 当前版本 **0.1.0，待双方确认**。这是一份可运行、可校验的接口提案，不表示成员 B 已接受字段。定义以 `src/research_layer/contracts.py` 为准，`schemas/*.schema.json` 由代码导出，`examples/*.json` 可直接验证。双向通过 UTF-8 JSON 交换；不依赖 Python 类实例或隐式共享状态。
 
+本轮 A 新增的 `DefenseReport`、`IssueRuling`、`HypothesisLedger` 等**辩论内部对象不进入 A/B 线格式**：B 只消费 `ExperimentPlan`、`EvidencePacket` 和 B 自己的执行契约，这些对象的字段没有变化。因此公共版本仍为 0.1.0；等双方评审 B 的 ScenarioGateway 提案后再统一升级。
+
 ## 通用规则
 
 所有对象带 `schema_version: "0.1.0"`，拒绝未声明字段和非有限数字。日期为 ISO `YYYY-MM-DD`。ID 只允许字母、数字、点、下划线和连字符，最长 96 字符，避免被用作路径穿越。字段变更需要双方评审，并同步 Python、JSON Schema、示例和契约测试。破坏性修改必须升级版本，不就地改变已登记实验的含义。
@@ -14,8 +16,21 @@
 | --- | --- | --- |
 | ResearchBrief | brief_id、research_id、objective、universe、research_as_of、constraints、success_criteria | 保留请求的 universe、截止日和约束 |
 | Hypothesis | hypothesis_id、brief_id、revision、mechanism、prediction、conceptual_expression、required_fields、lookback_days、holding_period_days、direction、evidence_ids、assumptions、falsification | 同候选修改保持 ID；revision +1；字段和证据必须来自输入 |
-| ChallengeReport | challenge_id、hypothesis_id、revision、verdict、issues、alternative_explanation | verdict=pass/revise/reject；blocking 不能 pass |
-| ExperimentPlan | plan_id、research_id、hypothesis_id、revision、snapshot_id、universe、factor、splits、holding_period_days、signal_lag_days、rebalance_every_days、purge_calendar_days、costs_bps、metrics、tests、point_in_time_membership、holdout_policy、rejection_criteria | 不改假设与切分；覆盖所有质疑问题；留待 C6 编译 DSL |
+| ChallengeReport | challenge_id、hypothesis_id、revision、verdict、issues、alternative_explanation、no_issue_justification | verdict=pass/revise/reject；blocking 不能 pass；无 issue 必须解释 |
+| ExperimentPlan | plan_id、research_id、hypothesis_id、revision、snapshot_id、universe、factor、splits、holding_period_days、signal_lag_days、rebalance_every_days、purge_calendar_days、costs_bps、metrics、tests、point_in_time_membership、holdout_policy、rejection_criteria | 不改假设与切分；覆盖所有 **sustained** issue；留待 C6 编译 DSL |
+
+## A 内部辩论对象（不进入 A/B 线格式）
+
+| 对象 | 关键字段 | 说明 |
+| --- | --- | --- |
+| DefenseStatement | issue_id、stance(accept/contest)、argument、evidence_ids、proposed_change | C3 逐条回应；accept 必须给出修改方案 |
+| DefenseReport | hypothesis_id、revision、defenses | 必须覆盖当前全部 open issue |
+| IssueRuling | issue_id、ruling(sustained/overruled)、rationale | C1 逐条裁定，只针对本轮新增 issue |
+| HypothesisDecision | hypothesis_id、revision、action、rationale、rulings、resolved_issue_ids | 修订后可将既有 sustained issue 标为 resolved |
+| HypothesisLedger | hypothesis_id、issues(IssueRecord) | 完整账本，随 `result.json` 保存 |
+
+`sustained_issue_ids` 通过 C5 的 `PlannedTest.addresses_issue_ids` 连接到执行层：B 不需要理解辩论，只需要确认每条计划测试都指向一个有效 issue，并保留 `plan_digest`。
+
 
 辅助对象：`ResearchRequest` 确定问题、历史成分 universe、截止日和三个不重叠区间；`EvidenceAssessment` 保存 C2 的带证据 ID 判断；`HypothesisBatch` 和 `RoundDecision` 是内部批处理对象。
 
@@ -27,7 +42,7 @@
 
 B 的真实 observation 应由确定性数据服务产生，经过截止日过滤并记录来源；A 校验 available_at，不自行计算数值。packet 不能包含 holdout 观察结果、未过滤的大型 DataFrame 或无限量文本。CLI 的简易本地 inventory 只有元数据且所有关键金融口径待审。
 
-正式接入时建议 B 使用内容校验和、调整规则及数据版本联合生成 snapshot_id；A 的 `metadata-*` 指纹只供开发，不可当作数据审计已通过。
+正式接入时建议 B 使用内容校验和、调整规则及数据版本联合生成 snapshot_id；A 的 `content-*` 快照只对 5 份参考文件做内容哈希、个股文件按路径和大小登记，只供开发，不可当作数据审计已通过。
 
 ## B 输出
 

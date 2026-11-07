@@ -11,19 +11,22 @@ from research_layer.sample import sample_evidence, sample_request
 
 
 @pytest.mark.parametrize(
-    "scenario,status,count,calls",
+    "scenario,status,count,calls,stop,unresolved",
     [
-        ("pass", "plans_ready", 2, 8),
-        ("revise_once", "plans_ready", 2, 12),
-        ("reject", "no_viable_hypothesis", 0, 6),
-        ("always_revise", "inconclusive", 0, 10),
+        ("pass", "plans_ready", 2, 10, "converged", 0),
+        ("revise_once", "plans_ready", 2, 16, "converged", 0),
+        ("reject", "no_viable_hypothesis", 0, 8, "converged", 0),
+        ("always_revise", "inconclusive", 0, 14, "round_limit", 2),
+        ("stable", "inconclusive", 0, 12, "stable", 2),
+        ("defense_wins", "plans_ready", 2, 10, "converged", 0),
     ],
 )
-async def test_workflow_branches(runtime_factory, scenario, status, count, calls):
+async def test_workflow_branches(runtime_factory, scenario, status, count, calls, stop, unresolved):
     runtime = runtime_factory(MockProvider(scenario))
     result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
     assert (result.status, len(result.plans), result.calls) == (status, count, calls)
-    assert len(result.unresolved_hypothesis_ids) == (2 if scenario == "always_revise" else 0)
+    assert result.stop_reason == stop
+    assert len(result.unresolved_hypothesis_ids) == unresolved
     assert "No backtest has been run" in render_report(result)
     assert result.observed_tokens == calls * 300
     if result.plans:
@@ -38,7 +41,14 @@ async def test_critic_context_is_isolated(runtime_factory):
     assert len(critics) == 4
     for call in critics:
         context = json.loads(call.payload_json)
-        assert set(context) == {"brief", "evidence", "assessment", "hypothesis"}
+        assert set(context) == {
+            "brief",
+            "evidence",
+            "assessment",
+            "hypothesis",
+            "prior_issues",
+            "round",
+        }
         assert "revisions" not in context and "challenges" not in context
         assert "fresh context" in call.system
 
@@ -116,7 +126,7 @@ def mutate_coverage(op, obj):
         (mutate_decisions, "exactly once"),
         (mutate_plan_split, "time splits"),
         (mutate_plan_expression, "changed the hypothesis"),
-        (mutate_coverage, "every challenge"),
+        (mutate_coverage, "every sustained"),
     ],
 )
 async def test_semantically_invalid_outputs_fail_closed(runtime_factory, mutation, message):
@@ -151,4 +161,73 @@ async def test_single_candidate_budget(runtime_factory):
     runtime = runtime_factory(max_hypotheses=1)
     result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
     assert len(result.plans) == 1
-    assert result.calls == 6
+    assert result.calls == 7
+
+
+async def test_defense_must_answer_every_open_issue(runtime_factory):
+    def drop_defense(op, obj):
+        if op == "defense":
+            obj["defenses"] = obj["defenses"][:0]
+
+    runtime = runtime_factory(RecordingProvider(mutate=drop_defense))
+    with pytest.raises(InvalidResponse, match="defense must address"):
+        await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+
+
+async def test_chair_must_rule_every_new_issue(runtime_factory):
+    def drop_rulings(op, obj):
+        if op == "chair_decision":
+            for d in obj["decisions"]:
+                d["rulings"] = []
+
+    runtime = runtime_factory(RecordingProvider(mutate=drop_rulings))
+    with pytest.raises(InvalidResponse, match="rule every new issue"):
+        await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+
+
+async def test_chair_cannot_resolve_unknown_issue(runtime_factory):
+    def unknown_resolution(op, obj):
+        if op == "chair_decision":
+            for d in obj["decisions"]:
+                if d["revision"] > 1:
+                    d["resolved_issue_ids"] = ["not-in-the-ledger"]
+
+    runtime = runtime_factory(RecordingProvider("revise_once", mutate=unknown_resolution))
+    with pytest.raises(InvalidResponse, match="unknown issue"):
+        await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+
+
+async def test_revision_resolution_clears_a_blocking_issue(runtime_factory):
+    runtime = runtime_factory(MockProvider("revise_once"))
+    result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    assert result.status == "plans_ready"
+    statuses = {
+        row.issue.issue_id: row.status for ledger in result.ledgers for row in ledger.issues
+    }
+    assert statuses["liquidity-confounding"] == "resolved"
+    assert statuses["cost-sensitivity"] == "sustained"
+
+
+async def test_defense_overruling_allows_advancement(runtime_factory):
+    runtime = runtime_factory(MockProvider("defense_wins"))
+    result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    assert result.status == "plans_ready"
+    row = next(
+        row
+        for ledger in result.ledgers
+        for row in ledger.issues
+        if row.issue.issue_id == "size-exposure"
+    )
+    assert row.status == "overruled"
+    assert row.defense is not None and row.defense.stance == "contest"
+
+
+async def test_stable_debate_stops_without_new_issues(runtime_factory):
+    runtime = runtime_factory(MockProvider("stable"))
+    result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    assert result.status == "inconclusive"
+    assert result.stop_reason == "stable"
+    ledgers = {ledger.hypothesis_id: ledger for ledger in result.ledgers}
+    issue = ledgers["h-1"].issues[0]
+    assert issue.repeats == 1
+    assert issue.first_round == 1 and issue.last_round == 2

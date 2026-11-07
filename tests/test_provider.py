@@ -104,6 +104,7 @@ async def test_provider_http_failure_classification(status, expected):
 async def test_all_five_roles_through_real_sdk_with_mock_transport(runtime_factory):
     from research_layer.contracts import (
         ChallengeReport,
+        DefenseReport,
         EvidenceAssessment,
         ExperimentPlan,
         HypothesisBatch,
@@ -116,6 +117,7 @@ async def test_all_five_roles_through_real_sdk_with_mock_transport(runtime_facto
         "ResearchBrief": ("chair_brief", "C1", ResearchBrief),
         "EvidenceAssessment": ("evidence", "C2", EvidenceAssessment),
         "HypothesisBatch": ("hypotheses", "C3", HypothesisBatch),
+        "DefenseReport": ("defense", "C3", DefenseReport),
         "ChallengeReport": ("challenge", "C4", ChallengeReport),
         "RoundDecision": ("chair_decision", "C1", RoundDecision),
         "ExperimentPlan": ("design", "C5", ExperimentPlan),
@@ -170,5 +172,5 @@ async def test_all_five_roles_through_real_sdk_with_mock_transport(runtime_facto
     finally:
         await provider.aclose()
     assert len(result.plans) == 2
-    assert result.calls == 12
+    assert result.calls == 16
     assert result.model == "test-model"

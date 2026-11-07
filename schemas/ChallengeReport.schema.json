@@ -46,6 +46,15 @@
           "minLength": 1,
           "title": "Required Test",
           "type": "string"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
         }
       },
       "required": [
@@ -103,6 +112,20 @@
       "minLength": 1,
       "title": "Alternative Explanation",
       "type": "string"
+    },
+    "no_issue_justification": {
+      "anyOf": [
+        {
+          "maxLength": 12000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "No Issue Justification"
     }
   },
   "required": [

@@ -30,6 +30,9 @@ def export_schemas(output: Path) -> None:
         "EvidenceAssessment",
         "Hypothesis",
         "ChallengeReport",
+        "DefenseReport",
+        "RoundDecision",
+        "HypothesisLedger",
         "ExperimentPlan",
         "FactorSpec",
         "BacktestResult",
@@ -105,11 +108,18 @@ def parser() -> argparse.ArgumentParser:
             run.add_argument(
                 "--evidence", type=Path, help="EvidencePacket JSON instead of local inventory"
             )
-            run.add_argument("--provider", choices=("mock", "openai"), default="mock")
+            run.add_argument("--provider", choices=("mock", "openai", "deepseek"), default="mock")
         else:
             run.add_argument(
                 "--scenario",
-                choices=("pass", "revise_once", "reject", "always_revise"),
+                choices=(
+                    "pass",
+                    "revise_once",
+                    "reject",
+                    "always_revise",
+                    "stable",
+                    "defense_wins",
+                ),
                 default="pass",
             )
     inspect = sub.add_parser("inspect-data")
@@ -159,6 +169,10 @@ def main() -> int:
             if not os.environ.get("OPENAI_API_KEY") or not os.environ.get("OPENAI_MODEL"):
                 raise ValueError("export OPENAI_API_KEY and OPENAI_MODEL before using OpenAI")
             provider = OpenAIProvider(os.environ["OPENAI_MODEL"])
+        elif args.command == "run" and args.provider == "deepseek":
+            from .providers import deepseek_from_env
+
+            provider = deepseek_from_env()
         else:
             provider = MockProvider(getattr(args, "scenario", "pass"))
         asyncio.run(_run_and_close(request, evidence, provider, limits, args.output))

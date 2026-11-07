@@ -13,6 +13,7 @@ OPERATIONS = {
     "chair_brief": "C1",
     "evidence": "C2",
     "hypotheses": "C3",
+    "defense": "C3",
     "challenge": "C4",
     "chair_decision": "C1",
     "design": "C5",

@@ -50,6 +50,9 @@ class RunLimits(Contract):
     run_timeout_seconds: float = Field(default=900, gt=0, le=7200)
     max_retries: int = Field(default=1, ge=0, le=3)
     retry_backoff_seconds: float = Field(default=0.5, ge=0, le=30)
+    # Debate bounds: per-challenger issue budget and a cumulative ledger ceiling per candidate.
+    max_issues_per_candidate: int = Field(default=6, ge=1, le=12)
+    max_total_issues: int = Field(default=16, ge=1, le=32)
 
 
 @dataclass(frozen=True)

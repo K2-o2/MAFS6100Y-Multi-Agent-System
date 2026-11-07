@@ -119,6 +119,8 @@ class ChallengeIssue(Contract):
     severity: Literal["blocking", "test_required", "advisory"]
     concern: Text
     required_test: Text
+    # Optional grounding: an attack that cites no evidence stays a conjecture, not an observation.
+    evidence_ids: tuple[Identifier, ...] = ()
 
 
 class ChallengeReport(Contract):
@@ -128,6 +130,8 @@ class ChallengeReport(Contract):
     verdict: Literal["pass", "revise", "reject"]
     issues: tuple[ChallengeIssue, ...]
     alternative_explanation: Text
+    # Required when the challenger reports no issue; an unexplained pass is not auditable.
+    no_issue_justification: Text | None = None
 
     @model_validator(mode="after")
     def consistent(self) -> Self:
@@ -136,7 +140,65 @@ class ChallengeReport(Contract):
             raise ValueError("duplicate challenge issue IDs")
         if self.verdict == "pass" and any(x.severity == "blocking" for x in self.issues):
             raise ValueError("blocking issues cannot pass")
+        if self.verdict != "pass" and not self.issues:
+            raise ValueError("revise or reject requires at least one issue")
+        if not self.issues and self.no_issue_justification is None:
+            raise ValueError("a challenge without issues needs no_issue_justification")
         return self
+
+
+class DefenseStatement(Contract):
+    """C3's response to one issue. Accepting a defect and contesting it are both auditable."""
+
+    issue_id: Identifier
+    stance: Literal["accept", "contest"]
+    argument: Text
+    evidence_ids: tuple[Identifier, ...] = ()
+    proposed_change: Text | None = None
+
+    @model_validator(mode="after")
+    def change_for_accept(self) -> Self:
+        if self.stance == "accept" and self.proposed_change is None:
+            raise ValueError("an accepted issue must state the proposed change")
+        return self
+
+
+class DefenseReport(Contract):
+    hypothesis_id: Identifier
+    revision: PositiveInt
+    defenses: tuple[DefenseStatement, ...]
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        ids = [d.issue_id for d in self.defenses]
+        if len(set(ids)) != len(ids):
+            raise ValueError("duplicate defended issue IDs")
+        return self
+
+
+class IssueRuling(Contract):
+    """C1's per-issue adjudication. A sustained defect blocks; an overruled one does not."""
+
+    issue_id: Identifier
+    ruling: Literal["sustained", "overruled"]
+    rationale: Text
+
+
+class IssueRecord(Contract):
+    """One row of the debate ledger: the issue, its state, C3's defense and C1's ruling."""
+
+    issue: ChallengeIssue
+    status: Literal["open", "answered", "sustained", "overruled", "resolved"]
+    defense: DefenseStatement | None = None
+    ruling: IssueRuling | None = None
+    first_round: PositiveInt
+    last_round: PositiveInt
+    repeats: int = 0
+
+
+class HypothesisLedger(Contract):
+    hypothesis_id: Identifier
+    issues: tuple[IssueRecord, ...]
 
 
 class HypothesisDecision(Contract):
@@ -144,6 +206,22 @@ class HypothesisDecision(Contract):
     revision: PositiveInt
     action: Literal["advance", "revise", "reject"]
     rationale: Text
+    # Only issues newly raised in this round are ruled here; earlier rulings stay in the ledger.
+    rulings: tuple[IssueRuling, ...] = ()
+    # Prior sustained issues the chair considers repaired by this revision.
+    resolved_issue_ids: tuple[Identifier, ...] = ()
+
+    @model_validator(mode="after")
+    def unique_rulings(self) -> Self:
+        ids = [r.issue_id for r in self.rulings]
+        if len(set(ids)) != len(ids):
+            raise ValueError("duplicate issue rulings")
+        resolved = list(self.resolved_issue_ids)
+        if len(set(resolved)) != len(resolved):
+            raise ValueError("duplicate resolved issues")
+        if set(resolved) & set(ids):
+            raise ValueError("an issue cannot be both ruled and resolved in one decision")
+        return self
 
 
 class RoundDecision(Contract):

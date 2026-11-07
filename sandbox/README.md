@@ -1,0 +1,63 @@
+# Sandbox 参考执行器（开发用，非交付件）
+
+这个目录**不是**成员 B 的执行层，不进 wheel、不进 A/B 契约、不产生正式实证结论。它存在的唯一目的：
+
+1. 让研究层的辩论能用真实美股数据算出一个 Rank IC，而不是只谈机制；
+2. 在 B 的 C6/C7 完成前，能独立演示“假设 → 辩论 → 计划 → 单因子评价”的闭环；
+3. 用纯标准库实现，方便对照 B 的正式定义，不引入 A 不需要的数值依赖。
+
+正式实现、口径冻结、成本/组合/统计检验一律以 B 的 `ExecutionGateway` 和 `daily-open-v1-draft` 为准。
+
+## 用法
+
+```bash
+# 评价一份研究计划（自动使用计划里的 validation 区间）
+python -m sandbox.run --data-root data \
+  --plan runs/debate-pass/plans/plan-h-1-r1.json \
+  --max-assets 30 --output runs/sandbox-plan
+
+# 直接评价一个概念公式
+python -m sandbox.run --data-root data \
+  --expression "-return(close, 5)" \
+  --start 2018-01-01 --end 2021-12-01 \
+  --lag 1 --holding 5 --cost-bps 10 \
+  --max-assets 50 --output runs/sandbox-formula
+```
+
+输出 `sandbox_report.json` 与 `report.md`。`runs/` 已被 Git 忽略。
+
+## DSL
+
+首版与 B 的提案一致：
+
+```
+常量、字段 (open/high/low/close/volume/market_cap)、+ - * /、一元负号
+return(field, n)   p[t]/p[t-n] - 1
+delay(field, n)    p[t-n]
+mean(field, n)     最近 n 期均值
+std(field, n)      最近 n 期总体标准差 (ddof=0)
+rank(expr)         当日截面百分位，(平均名次)/(N-1)，单只股票为 0.5
+```
+
+窗口 1–252 个交易日；节点 ≤64、深度 ≤12；禁止属性访问、下标、导入、条件表达式和任意函数。`return` 是 Python 关键字，解析前会规范化为内部名。
+
+## 指标口径
+
+| 指标 | 实现 |
+| --- | --- |
+| 前向收益 | `open[t+lag+H] / open[t+lag] - 1` |
+| Rank IC | 每个信号日，因子（按 direction 取一次符号）与 H 日前向收益在 PIT 成员交集上的 Spearman 相关；再取时间均值 |
+| ICIR | 日度 IC 均值 / 样本标准差（ddof=1），不年化 |
+| 分层 | 当日因子排序后分 5 组，组内等权，取 H 日收益均值 |
+| 分位价差 | 最高组减最低组；净价差再扣一次往返成本 `2 × bps`（简化） |
+| 单调性 | 分层序号与组均值的 Spearman |
+| 覆盖 | 每个信号日有效配对数 / PIT 成员数 |
+
+## 边界与已知偏差
+
+- 只评价 **validation** 区间；`--plan` 会拒绝超过 validation 的结束日，holdout 不可访问。
+- `--max-assets` 取按 PERMNO 排序的前 N 只，**不是随机样本**，会偏向老股票/大盘股；默认 150。
+- 分层是重叠持有的非重叠抽样，不做逐日持仓漂移、借券费、整手和停牌撮合；成本只做一次往返近似。
+- 缺失值不填补；历史窗口不足或除零返回空值。
+- 不校验复权、市值单位、退市和成分区间端点，这些仍需 B 审计。
+- 报告中的数字只用于研究讨论，不构成因子有效性结论。
