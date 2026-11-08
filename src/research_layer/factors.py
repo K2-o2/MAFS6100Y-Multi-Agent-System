@@ -74,6 +74,20 @@ def _metrics_from_run(run_dir: Path, plan_id: str) -> tuple[dict, dict, str, dic
     return metrics, provenance, bundle.get("validation", {}).get("decision"), report
 
 
+def _diagnostics(report: dict) -> dict:
+    return {
+        "daily_ic": report.get("daily_ic") or [],
+        "monthly_ic": report.get("monthly_ic") or [],
+        "monthly_stability": report.get("monthly_stability") or [],
+        "quantile_summary": report.get("quantile_summary") or [],
+        "acf": report.get("acf") or [],
+        "phases": report.get("phases") or [],
+        "hac": report.get("hac") or [],
+        "coverage_series": report.get("coverage_series") or [],
+        "positive_ratio": report.get("positive_ratio"),
+    }
+
+
 def _window_summary(report: dict) -> dict:
     metrics = report.get("metrics") or {}
     return {
@@ -84,6 +98,19 @@ def _window_summary(report: dict) -> dict:
         "quantile_spread": metrics.get("quantile_spread"),
         "signal_dates": report.get("n_signal_dates"),
     }
+
+
+def _yearly_history(report: dict, run_dir: Path, plan_id: str) -> list[dict]:
+    windows = {"validation": report}
+    for name in ("train", "holdout", "decay"):
+        extra = _read_json(run_dir / "sandbox" / f"{plan_id}.{name}.json", {})
+        if extra:
+            windows[name] = extra
+    rows = []
+    for name, window_report in windows.items():
+        for year, value in (window_report.get("yearly_rank_ic") or {}).items():
+            rows.append({"year": int(year), "ic": value, "window": name})
+    return sorted(rows, key=lambda row: row["year"])
 
 
 def from_run(
@@ -129,13 +156,19 @@ def from_run(
         "created": datetime.now(UTC).isoformat(),
         "validation": validation,
         "metrics": metrics,
+        "quantiles": report.get("quantiles") or len(report.get("quantile_mean_returns") or []),
         "quantile_mean_returns": report.get("quantile_mean_returns"),
+        "quantile_mean_excess": report.get("quantile_mean_excess"),
+        "quantile_mean_return_percentile": report.get("quantile_mean_return_percentile"),
+        "quantile_median_return_percentile": report.get("quantile_median_return_percentile"),
         "yearly_rank_ic": report.get("yearly_rank_ic"),
+        "yearly_history": _yearly_history(report, run_dir, plan_id),
+        "diagnostics": _diagnostics(report),
         "windows": {
             "validation": _window_summary(report),
             **{
                 name: _window_summary(extra)
-                for name in ("holdout", "decay")
+                for name in ("train", "holdout", "decay")
                 if (extra := _read_json(run_dir / "sandbox" / f"{plan_id}.{name}.json", {}))
             },
         },

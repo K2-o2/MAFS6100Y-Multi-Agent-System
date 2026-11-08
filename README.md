@@ -164,7 +164,7 @@ python -m research_layer factor add --run runs/live-deepseek-07 \
 python -m research_layer factor list
 ```
 
-因子存在仓库根目录的 `factor_library.json`（小型、可入库），每条记录保留表达式、方向、horizon/tier、指标、来源 run/plan、validation/holdout/decay 窗口和图表数据；不依赖 `runs/` 仍然存在。前端 **Factors** 页是列表 + 报告：年度 IC、分层收益、validation/OOS/decay 对比；在有评估结果的 Factor 面板里可以直接 `save to library`。指标来自 sandbox 参考引擎（`engine=sandbox-reference`），不是 B 的 C7 结论。
+因子存在仓库根目录的 `factor_library.json`（约 0.5 MB、可入库），每条记录保留表达式、方向、horizon/tier、10 层指标、来源 run/plan、validation/OOS/decay 窗口和图表数据；不依赖 `runs/` 仍然存在。前端 **Factors** 页是列表 + 全宽报告：左侧目录可折叠（`?collapsed=1`），年度 Rank IC 按 train/validation/OOS/decay 着色并覆盖 2000–2024；另有每日 IC/20 日均值、HAC t/95% CI、正 IC 占比、10 层收益与超额、收益百分位、IC 分布、IC 自相关、非重叠 phase、月度 IC、月度分层稳定性、覆盖率。年度/分层配色沿用 Factor Lab 的 10 层方案。指标来自 sandbox 参考引擎（`engine=sandbox-reference`），不是 B 的 C7 结论。
 
 20 年窗口实测 `live-flash-20y-02`：15 次调用、188,712 token、约 **$0.050**、1 份计划；计划用 `neutralize(..., market_cap)` 和 medium 10 日。validation（2018–2019）IC 0.0204，OOS（2020–2022）0.0013，decay（2023–2024）0.0056，净价差为负——报告把 decay 直接暴露出来，不把“validation 看起来还行”当成有效因子。
 
@@ -188,6 +188,7 @@ python -m research_layer factor list
 | `src/research_layer/factors.py` | 因子库的读写、去重与 provenance |
 | `src/research_layer/preflight.py` | C4/C1 共享的 data readiness flags |
 | `sandbox/polars_engine.py` | Polars 评价器（可选，Python 引擎回退） |
+| `sandbox/diagnostics.py` | 因子报告的日度 IC、10 层、ACF、phase、HAC、月度与覆盖诊断 |
 | `docs/debate_optimization.md` | benchmark 共同 issue 分析与框架改进 |
 | `factor_library.json` | 本地因子库（小型、可入库） |
 | `web/` | React + Plotly 研究前端（esbuild 构建） |

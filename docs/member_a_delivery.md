@@ -40,7 +40,7 @@
 
 - [x] `docs/debate_protocol.md`：对象、状态机、校验、停止规则、预算、失败语义、评估计划。
 - [x] README、architecture、interface_contract、`sandbox/README.md` 同步；`.env.example` 增加 DeepSeek 变量。
-- [x] 132 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、Polars 对齐、gateway 契约与 workbench API 测试。
+- [x] 134 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、Polars 对齐、gateway 契约与 workbench API 测试。
 
 ### 6. 真实 API 运行与修复
 
@@ -99,13 +99,13 @@
 - [x] C5 闸门：计划必须包含 overlapping-label/序列相关检验；C4 对重叠标签的质疑有确定性测试要求。
 - [x] Polars 引擎 `sandbox/polars_engine.py`：默认在安装 `polars` 时启用，Python 引擎回退；与参考引擎逐项对齐，真实数据约 2.4–5×。
 - [x] `live-flash-20y-02`：15 calls、188,712 token、约 $0.050、**1 plan**、`converged`；计划使用 `neutralize(..., market_cap)`、medium 10 日；validation IC 0.0204、OOS 0.0013、decay 0.0056，净价差为负。
-- [x] 因子报告：年度 IC、分层收益、validation/OOS/decay 窗口表；`docs/debate_optimization.md` + `tools/benchmark_common.py`。
+- [x] 因子报告：全宽可折叠目录、10 层 + Factor Lab 配色、年度 IC（2000–2024，按窗口着色）、每日 IC/20 日均值、HAC t/95% CI、正 IC 占比、分层超额、收益百分位、IC 分布/ACF、phase、月度 IC/分层稳定性、覆盖率；`docs/debate_optimization.md` + `tools/benchmark_common.py`。
 
 ## 验证记录
 
 | 检查 | 结果 |
 | --- | --- |
-| `pytest -q` | 132 passed |
+| `pytest -q` | 134 passed |
 | `ruff check .` | All checks passed |
 | `ruff format --check .` | 通过 |
 | 离线 Demo `pass` | 2 plans / 10 calls / `plans_ready` |

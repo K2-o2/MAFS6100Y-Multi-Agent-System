@@ -356,3 +356,40 @@ main { margin-left: 218px; }
 .fw-row span:first-child { text-align: left; }
 .fw-head { font-size: 8px; letter-spacing: 0.6px; text-transform: uppercase; color: #9aa697; }
 .fw-label { text-transform: none; letter-spacing: 0; color: #7b8c7d; }
+.factor-workbench { grid-template-columns: 300px minmax(0, 1fr); gap: 18px; }
+.factor-workbench.collapsed { grid-template-columns: 0 minmax(0, 1fr); }
+.factor-workbench.collapsed .factor-list { display: none; }
+.factor-list { position: sticky; top: 78px; max-height: calc(100vh - 110px); overflow: auto; padding-right: 2px; }
+.factor-report { padding: 22px 24px; gap: 16px; }
+.factor-report-title h2 { font-size: 19px; }
+.factor-report-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.factor-report .fmetric { padding: 11px 12px; }
+.factor-report .fmetric strong { font-size: 20px; }
+.factor-report .fmetric strong.small { font-size: 13px; padding-top: 4px; }
+.factor-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.factor-chart { padding: 12px 12px 5px; }
+.factor-chart.wide { grid-column: 1 / -1; }
+.factor-chart h3 { font-size: 8.5px; margin-bottom: 2px; }
+.factor-windows { padding: 9px 12px; }
+@media (max-width: 1250px) {
+  .factor-workbench { grid-template-columns: 250px minmax(0, 1fr); }
+  .factor-report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1000px) {
+  .factor-workbench, .factor-workbench.collapsed { grid-template-columns: 1fr; }
+  .factor-list { position: static; max-height: none; }
+  .factor-charts { grid-template-columns: 1fr; }
+}
+.chart-legend { display: flex; gap: 10px; flex-wrap: wrap; margin: 2px 0 4px; font-size: 8px; color: #8b9a8f; text-transform: uppercase; letter-spacing: 0.4px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.chart-legend i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
+.factor-workbench.collapsed .factor-report { grid-column: 2; }
+@media (max-width: 1000px) {
+  .factor-workbench.collapsed .factor-report { grid-column: 1; }
+}
+.content-wide { max-width: 1900px; }
+.factor-hac { border: 1px solid #edf1e8; border-radius: 7px; background: #fbfcf9; padding: 8px 12px; font-size: 9.5px; color: #5f7466; }
+.factor-hac summary { cursor: pointer; font-size: 8px; letter-spacing: 0.6px; text-transform: uppercase; color: #8b9a8f; }
+.factor-hac table { width: 100%; margin-top: 8px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.factor-hac th { text-align: left; font-weight: 500; color: #9aa697; font-size: 8px; padding: 4px 8px 4px 0; }
+.factor-hac td { padding: 4px 8px 4px 0; border-top: 1px solid #eef2ea; }

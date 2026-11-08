@@ -128,7 +128,9 @@ class SandboxGateway:
         self.data_root = data_root
         self.max_assets = max_assets
 
-    def evaluate_report(self, plan: ExperimentPlan, window: str = "validation") -> dict:
+    def evaluate_report(
+        self, plan: ExperimentPlan, window: str = "validation", *, diagnostics: bool = False
+    ) -> dict:
         period = getattr(plan.splits, window, None)
         if period is None:
             raise ValueError(f"plan has no {window} window")
@@ -143,6 +145,19 @@ class SandboxGateway:
             lag=plan.signal_lag_days,
             max_assets=self.max_assets,
         )
+        if diagnostics:
+            from .diagnostics import build_report
+
+            return build_report(
+                panel,
+                expression,
+                start=period.start,
+                end=period.end,
+                direction=plan.factor.direction,
+                lag=plan.signal_lag_days,
+                holding=plan.holding_period_days,
+                cost_bps=max(plan.costs_bps),
+            )
         return evaluate_window(
             panel,
             expression,

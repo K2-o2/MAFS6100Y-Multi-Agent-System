@@ -1,31 +1,93 @@
 import { useEffect, useState } from 'react';
-import type { Data } from 'plotly.js';
+import type { Data, Layout } from 'plotly.js';
 import { Chart } from './Chart';
 import { listFactors, removeFactor } from './api';
 import type { FactorEntry } from './types';
 
-const GREEN = '#2f7d68';
-const RUST = '#c07a5e';
+const QUANTILE_STOPS = ['#50759a', '#348c8d', '#72935c', '#b79449', '#b66955'];
+const WINDOW_ORDER = ['train', 'validation', 'holdout', 'decay'] as const;
 const WINDOW_LABEL: Record<string, string> = {
+  train: 'train',
   validation: 'validation',
   holdout: 'OOS',
   decay: 'decay',
 };
+const WINDOW_COLOR: Record<string, string> = {
+  train: '#7a93a8',
+  validation: '#2f7d68',
+  holdout: '#b79449',
+  decay: '#b66955',
+};
+
+function quantilePalette(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => {
+    const position = count === 1 ? 2 : (index / (count - 1)) * (QUANTILE_STOPS.length - 1);
+    const left = Math.floor(position);
+    const right = Math.min(left + 1, QUANTILE_STOPS.length - 1);
+    const mix = position - left;
+    const channel = (color: string, offset: number) =>
+      parseInt(color.slice(offset, offset + 2), 16);
+    return (
+      '#' +
+      [1, 3, 5]
+        .map((offset) =>
+          Math.round(
+            channel(QUANTILE_STOPS[left], offset) * (1 - mix) +
+              channel(QUANTILE_STOPS[right], offset) * mix,
+          )
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('')
+    );
+  });
+}
 
 function num(value: number | null | undefined, digits = 3): string {
-  return value == null ? '—' : value.toFixed(digits);
+  return value == null || !Number.isFinite(value) ? '—' : value.toFixed(digits);
 }
 
 function pct(value: number | null | undefined, digits = 2): string {
-  return value == null ? '—' : `${(value * 100).toFixed(digits)}%`;
+  return value == null || !Number.isFinite(value) ? '—' : `${(value * 100).toFixed(digits)}%`;
 }
 
 function shortDate(value: string): string {
   return value.slice(0, 10);
 }
 
-function statusClass(status: string): string {
-  return `chip ${status}`;
+function rollingMean(values: number[], window = 20): number[] {
+  return values.map((_, index) => {
+    if (index + 1 < window) return NaN;
+    let total = 0;
+    for (let offset = index + 1 - window; offset <= index; offset++) total += values[offset];
+    return total / window;
+  });
+}
+
+function histogram(values: number[], bins = 20) {
+  if (!values.length) return { x: [] as number[], y: [] as number[], width: [] as number[] };
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const count = high > low ? bins : 1;
+  const width = high > low ? (high - low) / count : 0.05;
+  const start = high > low ? low : low - width / 2;
+  const counts = Array<number>(count).fill(0);
+  for (const value of values) {
+    counts[Math.min(count - 1, Math.floor((value - start) / width))]++;
+  }
+  return {
+    x: counts.map((_, index) => start + (index + 0.5) * width),
+    y: counts,
+    width: counts.map(() => width),
+  };
+}
+
+function yearlyRows(factor: FactorEntry) {
+  const history = factor.yearly_history ?? [];
+  if (history.length) return [...history].sort((a, b) => a.year - b.year);
+  return Object.entries(factor.yearly_rank_ic ?? {})
+    .map(([year, ic]) => ({ year: Number(year), ic, window: 'validation' }))
+    .sort((a, b) => a.year - b.year);
 }
 
 function FactorReport({
@@ -37,28 +99,187 @@ function FactorReport({
   onOpenRun?: (runId: string) => void;
   onRemove: () => void;
 }) {
-  const yearly = factor.yearly_rank_ic ?? {};
-  const years = Object.keys(yearly).sort();
+  const diagnostics = factor.diagnostics;
+  const daily = diagnostics?.daily_ic ?? [];
+  const yearly = yearlyRows(factor);
+  const quantileMeans = factor.quantile_mean_returns ?? [];
+  const palette = quantilePalette(
+    factor.quantiles || quantileMeans.length || 10,
+  );
+  const labels = quantileMeans.map((_, index) => `Q${index + 1}`);
+  const excess = factor.quantile_mean_excess ?? [];
+  const meanPercentile = factor.quantile_mean_return_percentile ?? [];
+  const medianPercentile = factor.quantile_median_return_percentile ?? [];
+  const hac = diagnostics?.hac?.[0];
+  const windowNames = WINDOW_ORDER.filter((name) => factor.windows?.[name]);
+  const window = factor.provenance?.validation as
+    | { start?: string; end?: string }
+    | undefined;
+
   const yearlyData: Data[] = [
     {
       type: 'bar',
-      x: years,
-      y: years.map((year) => yearly[year]),
-      marker: { color: years.map((year) => (yearly[year] >= 0 ? GREEN : RUST)) },
-      hovertemplate: '%{x}: %{y:.3f}<extra></extra>',
+      x: yearly.map((row) => String(row.year)),
+      y: yearly.map((row) => row.ic ?? NaN),
+      marker: { color: yearly.map((row) => WINDOW_COLOR[row.window] ?? '#2f7d68') },
+      customdata: yearly.map((row) => WINDOW_LABEL[row.window] ?? row.window),
+      hovertemplate: '%{x} · %{customdata}<br>Rank IC %{y:.4f}<extra></extra>',
     },
   ];
-  const quantiles = factor.quantile_mean_returns ?? [];
+  const dailyData: Data[] = [
+    {
+      type: 'scatter',
+      mode: 'lines',
+      x: daily.map((row) => row.date),
+      y: daily.map((row) => row.rank_ic),
+      name: 'daily',
+      line: { color: '#b5c8c1', width: 1 },
+      hovertemplate: '%{x}<br>Rank IC %{y:.4f}<extra></extra>',
+    },
+    {
+      type: 'scatter',
+      mode: 'lines',
+      x: daily.map((row) => row.date),
+      y: rollingMean(daily.map((row) => row.rank_ic), 20),
+      name: '20d',
+      line: { color: '#0e695b', width: 2 },
+      hovertemplate: '%{x}<br>20d mean %{y:.4f}<extra></extra>',
+    },
+  ];
   const quantileData: Data[] = [
     {
       type: 'bar',
-      x: quantiles.map((_, index) => `Q${index + 1}`),
-      y: quantiles,
-      marker: { color: quantiles.map((value) => (value >= 0 ? GREEN : RUST)) },
-      hovertemplate: '%{x}: %{y:.3%}<extra></extra>',
+      x: labels,
+      y: quantileMeans,
+      marker: { color: palette },
+      hovertemplate: '%{x}<br>forward return %{y:.3%}<extra></extra>',
     },
   ];
-  const window = factor.provenance?.validation as { start?: string; end?: string } | undefined;
+  const excessData: Data[] = [
+    {
+      type: 'bar',
+      x: labels,
+      y: excess.map((value) => value ?? NaN),
+      marker: { color: palette },
+      hovertemplate: '%{x}<br>excess %{y:.3%}<extra></extra>',
+    },
+  ];
+  const percentileData: Data[] = [
+    {
+      type: 'scatter',
+      mode: 'lines+markers',
+      x: labels,
+      y: meanPercentile.map((value) => value ?? NaN),
+      name: 'mean',
+      line: { color: '#0e695b', width: 2 },
+    },
+    {
+      type: 'scatter',
+      mode: 'lines+markers',
+      x: labels,
+      y: medianPercentile.map((value) => value ?? NaN),
+      name: 'median',
+      line: { color: '#b57840', width: 2, dash: 'dash' },
+    },
+  ];
+  const histogramData = histogram(daily.map((row) => row.rank_ic));
+  const distributionData: Data[] = [
+    {
+      type: 'bar',
+      x: histogramData.x,
+      y: histogramData.y,
+      width: histogramData.width,
+      marker: { color: '#719f98' },
+      hovertemplate: 'IC %{x:.4f}<br>days %{y}<extra></extra>',
+    },
+  ];
+  const acfData: Data[] = [
+    {
+      type: 'bar',
+      x: (diagnostics?.acf ?? []).map((row) => row.lag),
+      y: (diagnostics?.acf ?? []).map((row) => row.correlation),
+      marker: { color: '#83a89d' },
+      hovertemplate: 'lag %{x}<br>corr %{y:.3f}<extra></extra>',
+    },
+  ];
+  const phaseData: Data[] = [
+    {
+      type: 'bar',
+      x: (diagnostics?.phases ?? []).map((row) => row.phase),
+      y: (diagnostics?.phases ?? []).map((row) => row.mean),
+      marker: { color: '#719f98' },
+      hovertemplate: 'phase %{x}<br>mean IC %{y:.3f}<extra></extra>',
+    },
+  ];
+  const monthlyData: Data[] = [
+    {
+      type: 'bar',
+      x: (diagnostics?.monthly_ic ?? []).map((row) => row.month),
+      y: (diagnostics?.monthly_ic ?? []).map((row) => row.rank_ic),
+      marker: {
+        color: (diagnostics?.monthly_ic ?? []).map((row) =>
+          row.rank_ic >= 0 ? '#408780' : '#cc9a75',
+        ),
+      },
+      hovertemplate: '%{x}<br>Rank IC %{y:.4f}<extra></extra>',
+    },
+  ];
+  const stabilityData: Data[] = [
+    {
+      type: 'bar',
+      x: (diagnostics?.monthly_stability ?? []).map((row) => row.month),
+      y: (diagnostics?.monthly_stability ?? []).map((row) => row.monotonicity ?? NaN),
+      marker: {
+        color: (diagnostics?.monthly_stability ?? []).map((row) =>
+          row.monotonicity == null
+            ? '#c5cec7'
+            : row.monotonicity >= 0
+              ? '#408780'
+              : '#cc9a75',
+        ),
+      },
+      hovertemplate: '%{x}<br>monotonicity %{y:.2f}<extra></extra>',
+    },
+  ];
+  const coverageData: Data[] = [
+    {
+      type: 'scatter',
+      mode: 'lines',
+      x: (diagnostics?.coverage_series ?? []).map((row) => row.date),
+      y: (diagnostics?.coverage_series ?? []).map((row) => row.n_universe),
+      name: 'universe',
+      line: { color: '#b0bbb5', width: 1 },
+    },
+    {
+      type: 'scatter',
+      mode: 'lines',
+      x: (diagnostics?.coverage_series ?? []).map((row) => row.date),
+      y: (diagnostics?.coverage_series ?? []).map((row) => row.n_factor),
+      name: 'factor',
+      line: { color: '#408780', width: 1.5 },
+    },
+    {
+      type: 'scatter',
+      mode: 'lines',
+      x: (diagnostics?.coverage_series ?? []).map((row) => row.date),
+      y: (diagnostics?.coverage_series ?? []).map((row) => row.n_pairs),
+      name: 'pairs',
+      line: { color: '#b39776', width: 1.5 },
+    },
+  ];
+
+  const dateLayout: Partial<Layout> = {
+    xaxis: { type: 'date', tickformat: '%Y-%m', showgrid: false, zeroline: false },
+    margin: { l: 38, r: 8, t: 8, b: 26 },
+  };
+  const percentLayout: Partial<Layout> = {
+    yaxis: { tickformat: '.2%', gridcolor: '#edf0ed' },
+    margin: { l: 48, r: 8, t: 8, b: 26 },
+  };
+  const indexLayout: Partial<Layout> = {
+    yaxis: { tickformat: '.3f', gridcolor: '#edf0ed', zeroline: true, zerolinecolor: '#c5cec7' },
+    margin: { l: 38, r: 8, t: 8, b: 26 },
+  };
 
   return (
     <article className="factor-report">
@@ -66,11 +287,12 @@ function FactorReport({
         <div>
           <div className="factor-report-title">
             <h2>{factor.name}</h2>
-            <span className={statusClass(factor.status)}>{factor.status}</span>
+            <span className={`chip ${factor.status}`}>{factor.status}</span>
           </div>
           <div className="factor-report-sub">
             {factor.horizon_tier ? `${factor.horizon_tier} · ` : ''}H{factor.horizon_days} ·{' '}
-            {factor.direction} · {factor.provenance?.engine ?? 'sandbox'}
+            {factor.direction} · {factor.quantiles ?? quantileMeans.length} quantiles ·{' '}
+            {factor.provenance?.engine ?? 'sandbox'}
           </div>
         </div>
         <button className="button subtle" onClick={onRemove}>
@@ -92,12 +314,22 @@ function FactorReport({
           <strong>{num(factor.metrics.ic_ir, 3)}</strong>
         </div>
         <div className="fmetric">
-          <span>Net spread</span>
-          <strong>{pct(factor.metrics.net_quantile_spread)}</strong>
+          <span>HAC t</span>
+          <strong>{num(hac?.t, 2)}</strong>
         </div>
         <div className="fmetric">
-          <span>Quantile spread</span>
-          <strong>{pct(factor.metrics.quantile_spread)}</strong>
+          <span>95% CI</span>
+          <strong className="small">
+            {num(hac?.ci_low, 4)} ~ {num(hac?.ci_high, 4)}
+          </strong>
+        </div>
+        <div className="fmetric">
+          <span>Positive IC</span>
+          <strong>{pct(diagnostics?.positive_ratio, 1)}</strong>
+        </div>
+        <div className="fmetric">
+          <span>Net spread</span>
+          <strong>{pct(factor.metrics.net_quantile_spread)}</strong>
         </div>
         <div className="fmetric">
           <span>Monotonicity</span>
@@ -109,54 +341,191 @@ function FactorReport({
         </div>
       </div>
 
-      {factor.windows && Object.keys(factor.windows).length > 1 && (
+      {windowNames.length > 1 && (
         <div className="factor-windows">
           <div className="fw-row fw-head">
-            <span />
+            <span>window</span>
             <span>IC</span>
             <span>ICIR</span>
             <span>Net</span>
           </div>
-          {["validation", "holdout", "decay"]
-            .filter((name) => factor.windows?.[name])
-            .map((name) => {
-              const item = factor.windows![name];
-              return (
-                <div className="fw-row" key={name}>
-                  <span className="fw-label">{WINDOW_LABEL[name]}</span>
-                  <span>{num(item.rank_ic, 4)}</span>
-                  <span>{num(item.ic_ir, 2)}</span>
-                  <span>{pct(item.net_quantile_spread)}</span>
-                </div>
-              );
-            })}
+          {windowNames.map((name) => {
+            const item = factor.windows![name];
+            return (
+              <div className="fw-row" key={name}>
+                <span className="fw-label">{WINDOW_LABEL[name]}</span>
+                <span>{num(item.rank_ic, 4)}</span>
+                <span>{num(item.ic_ir, 2)}</span>
+                <span>{pct(item.net_quantile_spread)}</span>
+              </div>
+            );
+          })}
         </div>
       )}
 
+      {(diagnostics?.hac?.length ?? 0) > 0 && (
+        <details className="factor-hac">
+          <summary>HAC bandwidths</summary>
+          <table>
+            <thead>
+              <tr>
+                <th>lag</th>
+                <th>se</th>
+                <th>t</th>
+                <th>95% CI</th>
+              </tr>
+            </thead>
+            <tbody>
+              {diagnostics?.hac?.map((row) => (
+                <tr key={row.lag}>
+                  <td>{row.lag}</td>
+                  <td>{num(row.se, 5)}</td>
+                  <td>{num(row.t, 2)}</td>
+                  <td>
+                    {num(row.ci_low, 4)} ~ {num(row.ci_high, 4)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+
       <div className="factor-charts">
-        <div className="factor-chart">
+        <div className="factor-chart wide">
           <h3>Rank IC by year</h3>
-          {years.length ? (
+          <div className="chart-legend">
+            {windowNames.map((name) => (
+              <span key={name}>
+                <i style={{ background: WINDOW_COLOR[name] }} />
+                {WINDOW_LABEL[name]}
+              </span>
+            ))}
+          </div>
+          <Chart
+            data={yearlyData}
+            height={230}
+            layout={{
+              xaxis: { type: 'category', showgrid: false },
+              yaxis: { tickformat: '.3f', gridcolor: '#edf0ed', zeroline: true },
+              margin: { l: 42, r: 8, t: 8, b: 26 },
+            }}
+          />
+        </div>
+        {daily.length > 0 && (
+          <div className="factor-chart wide">
+            <h3>Rank IC · daily / 20d mean</h3>
+            <Chart data={dailyData} height={240} layout={dateLayout} />
+          </div>
+        )}
+        <div className="factor-chart">
+          <h3>Quantile forward returns · {factor.quantiles ?? quantileMeans.length}</h3>
+          <Chart data={quantileData} height={230} layout={percentLayout} />
+        </div>
+        {excess.some((value) => value != null) && (
+          <div className="factor-chart">
+            <h3>Layer excess vs universe</h3>
+            <Chart data={excessData} height={230} layout={percentLayout} />
+          </div>
+        )}
+        {meanPercentile.some((value) => value != null) && (
+          <div className="factor-chart">
+            <h3>Return percentile</h3>
             <Chart
-              data={yearlyData}
-              height={150}
+              data={percentileData}
+              height={230}
               layout={{
-                xaxis: { type: 'category' },
-                margin: { l: 36, r: 8, t: 8, b: 24 },
+                ...percentLayout,
+                yaxis: { tickformat: '.1%', gridcolor: '#edf0ed', range: [0, 1] },
+                shapes: [
+                  {
+                    type: 'line',
+                    xref: 'paper',
+                    x0: 0,
+                    x1: 1,
+                    yref: 'y',
+                    y0: 0.5,
+                    y1: 0.5,
+                    line: { color: '#899398', width: 1, dash: 'dot' },
+                  },
+                ],
               }}
             />
-          ) : (
-            <div className="muted">no series</div>
-          )}
-        </div>
-        <div className="factor-chart">
-          <h3>Quantile forward returns</h3>
-          {quantiles.length ? (
-            <Chart data={quantileData} height={150} />
-          ) : (
-            <div className="muted">no series</div>
-          )}
-        </div>
+          </div>
+        )}
+        {daily.length > 0 && (
+          <div className="factor-chart">
+            <h3>IC distribution</h3>
+            <Chart
+              data={distributionData}
+              height={230}
+              layout={{
+                bargap: 0.05,
+                xaxis: { showgrid: false, zeroline: true },
+                yaxis: { tickformat: ',d', gridcolor: '#edf0ed', rangemode: 'tozero' },
+                margin: { l: 42, r: 8, t: 8, b: 26 },
+              }}
+            />
+          </div>
+        )}
+        {(diagnostics?.acf.length ?? 0) > 0 && (
+          <div className="factor-chart">
+            <h3>IC autocorrelation</h3>
+            <Chart data={acfData} height={230} layout={indexLayout} />
+          </div>
+        )}
+        {(diagnostics?.phases.length ?? 0) > 0 && (
+          <div className="factor-chart">
+            <h3>Non-overlap phase test</h3>
+            <Chart
+              data={phaseData}
+              height={230}
+              layout={{
+                ...indexLayout,
+                xaxis: { title: { text: 'trading-day offset' }, showgrid: false },
+              }}
+            />
+          </div>
+        )}
+        {(diagnostics?.monthly_ic.length ?? 0) > 0 && (
+          <div className="factor-chart wide">
+            <h3>Monthly Rank IC</h3>
+            <Chart data={monthlyData} height={210} layout={dateLayout} />
+          </div>
+        )}
+        {(diagnostics?.monthly_stability.length ?? 0) > 0 && (
+          <div className="factor-chart wide">
+            <h3>Monthly layer stability</h3>
+            <Chart
+              data={stabilityData}
+              height={210}
+              layout={{
+                ...dateLayout,
+                yaxis: {
+                  range: [-1, 1],
+                  tickformat: '.2f',
+                  gridcolor: '#edf0ed',
+                  zeroline: true,
+                  zerolinecolor: '#899398',
+                },
+                bargap: 0.18,
+              }}
+            />
+          </div>
+        )}
+        {(diagnostics?.coverage_series.length ?? 0) > 0 && (
+          <div className="factor-chart wide">
+            <h3>Research coverage</h3>
+            <Chart
+              data={coverageData}
+              height={210}
+              layout={{
+                ...dateLayout,
+                yaxis: { tickformat: ',d', gridcolor: '#edf0ed', rangemode: 'tozero' },
+              }}
+            />
+          </div>
+        )}
       </div>
 
       <dl className="factor-provenance">
@@ -174,7 +543,7 @@ function FactorReport({
           </dd>
         </div>
         <div>
-          <dt>window</dt>
+          <dt>validation window</dt>
           <dd>
             {window?.start ?? '—'} → {window?.end ?? '—'}
           </dd>
@@ -197,6 +566,9 @@ function FactorReport({
 export function Factors({ onOpenRun }: { onOpenRun?: (runId: string) => void }) {
   const [factors, setFactors] = useState<FactorEntry[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(
+    () => new URLSearchParams(window.location.search).get('collapsed') === '1',
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -223,9 +595,8 @@ export function Factors({ onOpenRun }: { onOpenRun?: (runId: string) => void }) 
   };
 
   const current = factors.find((factor) => factor.factor_id === selected) ?? factors[0];
-
   return (
-    <div className="content">
+    <div className="content content-wide">
       {error && <div className="alert error">{error}</div>}
       <div className="run-head">
         <div className="eyebrow">factor library</div>
@@ -234,14 +605,16 @@ export function Factors({ onOpenRun }: { onOpenRun?: (runId: string) => void }) 
             {factors.length} {factors.length === 1 ? 'factor' : 'factors'}
           </h1>
           <div className="run-tags">
-            <span className="tag">curated</span>
+            <button className="button subtle" onClick={() => setCollapsed((value) => !value)}>
+              {collapsed ? 'show list' : 'hide list'}
+            </button>
           </div>
         </div>
       </div>
       {factors.length === 0 ? (
         <div className="empty">Evaluate a plan and save it from the factor panel.</div>
       ) : (
-        <div className="factor-workbench">
+        <div className={`factor-workbench ${collapsed ? 'collapsed' : ''}`}>
           <div className="factor-list">
             {factors.map((factor) => (
               <button
@@ -251,7 +624,7 @@ export function Factors({ onOpenRun }: { onOpenRun?: (runId: string) => void }) 
               >
                 <div className="factor-row-head">
                   <strong>{factor.name}</strong>
-                  <span className={statusClass(factor.status)}>{factor.status}</span>
+                  <span className={`chip ${factor.status}`}>{factor.status}</span>
                 </div>
                 <code>{factor.expression}</code>
                 <div className="factor-row-meta">
