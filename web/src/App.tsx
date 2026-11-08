@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Data } from 'plotly.js';
 import { Chart } from './Chart';
-import { evaluatePlan, getRun, listRuns } from './api';
+import { evaluatePlan, getRun, listRuns, saveFactor } from './api';
+import { Benchmarks } from './Benchmarks';
+import { Factors } from './Factors';
 import type { Entry, MatrixBlock, RunDetail, RunSummary } from './types';
+
+type View = 'runs' | 'benchmarks' | 'factors';
 
 const ROLE_NAME: Record<string, string> = {
   C1: 'chair',
@@ -77,14 +81,18 @@ function hypothesisIds(entry: Entry, blocks: MatrixBlock[]): string[] {
 }
 
 export function App() {
+  const params = new URLSearchParams(window.location.search);
   const [runs, setRuns] = useState<RunSummary[]>([]);
-  const [selected, setSelected] = useState<string | null>(
-    new URLSearchParams(window.location.search).get('run'),
-  );
+  const [view, setView] = useState<View>(() => {
+    const raw = params.get('view');
+    return raw === 'benchmarks' || raw === 'factors' ? raw : 'runs';
+  });
+  const [selected, setSelected] = useState<string | null>(params.get('run'));
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [planId, setPlanId] = useState<string | null>(null);
-  const [filter, setFilter] = useState<string | null>(null);
+  const [filter, setFilter] = useState<string | null>(params.get('filter'));
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -95,6 +103,10 @@ export function App() {
       })
       .catch((exc) => setError(String(exc)));
   }, []);
+
+  useEffect(() => {
+    setSaved(null);
+  }, [selected, planId]);
 
   useEffect(() => {
     if (!selected) return;
@@ -130,6 +142,24 @@ export function App() {
     [detail],
   );
 
+  const changeFilter = (value: string | null) => {
+    setFilter(value);
+    const query = new URLSearchParams(window.location.search);
+    if (value) query.set('filter', value);
+    else query.delete('filter');
+    history.replaceState(null, '', `?${query.toString()}`);
+  };
+
+  const navigate = (next: View, runId?: string) => {
+    setView(next);
+    if (runId) setSelected(runId);
+    const query = new URLSearchParams();
+    const run = runId ?? selected;
+    if (run && next === 'runs') query.set('run', run);
+    if (next !== 'runs') query.set('view', next);
+    history.replaceState(null, '', query.toString() ? `?${query}` : '');
+  };
+
   const evaluate = async () => {
     if (!selected || !plan) return;
     setBusy(true);
@@ -152,23 +182,39 @@ export function App() {
     }
   };
 
+  const save = async () => {
+    if (!selected || !plan) return;
+    setError(null);
+    try {
+      await saveFactor(selected, plan.plan_id, plan.plan_id);
+      setSaved(plan.plan_id);
+    } catch (exc) {
+      setError(String(exc));
+    }
+  };
+
   return (
     <div className="app">
       <Sidebar
+        view={view}
+        onView={navigate}
         runs={runs}
         selected={selected}
-        onSelect={(id) => {
-          setSelected(id);
-          history.replaceState(null, '', `?run=${encodeURIComponent(id)}`);
-        }}
+        onSelect={(id) => navigate('runs', id)}
       />
       <main>
         <div className="topbar">
           <div className="crumb">
-            runs<span>/</span>
-            {detail?.summary.research_id ?? '—'}
+            {view === 'runs' ? (
+              <>
+                runs<span>/</span>
+                {detail?.summary.research_id ?? '—'}
+              </>
+            ) : (
+              view
+            )}
           </div>
-          {detail && (
+          {view === 'runs' && detail && (
             <div className="connection">
               <i className={`dot ${statusClass(detail.summary.status)}`} />
               {detail.summary.status.replaceAll('_', ' ')}
@@ -176,7 +222,11 @@ export function App() {
             </div>
           )}
         </div>
-        {!detail ? (
+        {view === 'benchmarks' ? (
+          <Benchmarks />
+        ) : view === 'factors' ? (
+          <Factors onOpenRun={(runId) => navigate('runs', runId)} />
+        ) : !detail ? (
           <div className="content">
             <div className="empty">Loading runs…</div>
           </div>
@@ -185,7 +235,7 @@ export function App() {
             <RunHead detail={detail} />
             {error && <div className="alert error">{error}</div>}
             <MetricStrip detail={detail} candidates={candidates.size} />
-            <Matrix blocks={detail.matrix} />
+            <Matrix blocks={detail.matrix} filter={filter} />
             <div className="workbench">
               <section className="panel debate-panel">
                 <div className="panel-title">
@@ -193,7 +243,7 @@ export function App() {
                   <div className="filters">
                     <button
                       className={`filter ${filter == null ? 'active' : ''}`}
-                      onClick={() => setFilter(null)}
+                      onClick={() => changeFilter(null)}
                     >
                       all
                     </button>
@@ -201,7 +251,7 @@ export function App() {
                       <button
                         key={id}
                         className={`filter ${filter === id ? 'active' : ''}`}
-                        onClick={() => setFilter(id === filter ? null : id)}
+                        onClick={() => changeFilter(id === filter ? null : id)}
                         title={id}
                       >
                         {shortHypothesis(id)}
@@ -218,7 +268,9 @@ export function App() {
                   report={report}
                   bundle={bundle}
                   busy={busy}
+                  saved={saved === plan?.plan_id}
                   onEvaluate={evaluate}
+                  onSave={save}
                   onSelectPlan={setPlanId}
                 />
               </aside>
@@ -231,14 +283,23 @@ export function App() {
 }
 
 function Sidebar({
+  view,
+  onView,
   runs,
   selected,
   onSelect,
 }: {
+  view: View;
+  onView: (view: View) => void;
   runs: RunSummary[];
   selected: string | null;
   onSelect: (id: string) => void;
 }) {
+  const nav: { id: View; label: string }[] = [
+    { id: 'runs', label: 'Runs' },
+    { id: 'benchmarks', label: 'Benchmarks' },
+    { id: 'factors', label: 'Factors' },
+  ];
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -248,8 +309,19 @@ function Sidebar({
           <span>multi-agent</span>
         </div>
       </div>
-      <div className="navlabel">Runs</div>
-      <div className="runlist">
+      <nav className="nav">
+        {nav.map((item) => (
+          <button
+            key={item.id}
+            className={`navitem ${view === item.id ? 'active' : ''}`}
+            onClick={() => onView(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+      {view === 'runs' && <div className="navlabel">Recent</div>}
+      {view === 'runs' && <div className="runlist">
         {runs.map((run) => (
           <button
             key={run.id}
@@ -263,7 +335,7 @@ function Sidebar({
             <small>{run.plans}</small>
           </button>
         ))}
-      </div>
+      </div>}
       <div className="sidebar-foot">
         <span>{runs.length} runs</span>
         <span>icap-1</span>
@@ -338,7 +410,7 @@ function FilteredEntries({
           return ids.length === 0 || ids.includes(filter);
         })
         .map((entry) => (
-          <Turn key={entry.call_id} entry={entry} />
+          <Turn key={entry.call_id} entry={entry} filter={filter} />
         ))}
     </>
   );
@@ -377,7 +449,7 @@ function Feed({
   );
 }
 
-function Turn({ entry }: { entry: Entry }) {
+function Turn({ entry, filter }: { entry: Entry; filter?: string | null }) {
   const summary = entry.summary;
   const label = entry.kind === 'proposal' && summary.revision ? 'revision' : OP_LABEL[entry.kind] ?? entry.kind;
   return (
@@ -399,10 +471,10 @@ function Turn({ entry }: { entry: Entry }) {
         {entry.error && <div className="alert error">{entry.error}</div>}
         {entry.kind === 'brief' && <Brief summary={summary} />}
         {entry.kind === 'evidence' && <Evidence summary={summary} />}
-        {entry.kind === 'proposal' && <Proposal summary={summary} />}
+        {entry.kind === 'proposal' && <Proposal summary={summary} filter={filter} />}
         {entry.kind === 'challenge' && <Challenge summary={summary} />}
         {entry.kind === 'defense' && <Defense summary={summary} />}
-        {entry.kind === 'ruling' && <Ruling summary={summary} />}
+        {entry.kind === 'ruling' && <Ruling summary={summary} filter={filter} />}
         {entry.kind === 'plan' && <PlanTurn summary={summary} />}
       </div>
     </article>
@@ -468,8 +540,10 @@ function Formula({ value, small = false }: { value: string; small?: boolean }) {
   );
 }
 
-function Proposal({ summary }: { summary: Record<string, any> }) {
-  const hypotheses = summary.hypotheses ?? [];
+function Proposal({ summary, filter }: { summary: Record<string, any>; filter?: string | null }) {
+  const hypotheses = (summary.hypotheses ?? []).filter(
+    (hyp: Record<string, any>) => !filter || hyp.hypothesis_id === filter,
+  );
   return (
     <div className="hypo-grid">
       {hypotheses.map((hyp: Record<string, any>) => (
@@ -568,10 +642,13 @@ function Defense({ summary }: { summary: Record<string, any> }) {
   );
 }
 
-function Ruling({ summary }: { summary: Record<string, any> }) {
+function Ruling({ summary, filter }: { summary: Record<string, any>; filter?: string | null }) {
+  const decisions = (summary.decisions ?? []).filter(
+    (decision: Record<string, any>) => !filter || decision.hypothesis_id === filter,
+  );
   return (
     <div className="decisions">
-      {(summary.decisions ?? []).map((decision: Record<string, any>) => (
+      {decisions.map((decision: Record<string, any>) => (
         <div className="decision" key={decision.hypothesis_id}>
           <div className="decision-head">
             <span className={`action ${decision.action}`}>{decision.action}</span>
@@ -640,7 +717,9 @@ function FactorPanel({
   report,
   bundle,
   busy,
+  saved,
   onEvaluate,
+  onSave,
   onSelectPlan,
 }: {
   plans: Record<string, any>[];
@@ -648,7 +727,9 @@ function FactorPanel({
   report: Record<string, any> | undefined;
   bundle: Record<string, any> | undefined;
   busy: boolean;
+  saved: boolean;
   onEvaluate: () => void;
+  onSave: () => void;
   onSelectPlan: (id: string) => void;
 }) {
   const metrics = report?.metrics ?? {};
@@ -741,14 +822,19 @@ function FactorPanel({
                 <Chart data={quantileData} height={150} />
               </div>
             </div>
-          ) : (
-            <div className="evaluate-row">
+          ) : null}
+          <div className="evaluate-row">
+            {report ? (
+              <button className="button subtle" disabled={saved} onClick={onSave}>
+                {saved ? 'saved' : 'save to library'}
+              </button>
+            ) : (
               <button className="button primary" disabled={busy} onClick={onEvaluate}>
                 {busy ? 'evaluating…' : 'evaluate'}
               </button>
-              <span className="muted">sandbox reference</span>
-            </div>
-          )}
+            )}
+            <span className="muted">sandbox reference</span>
+          </div>
           <details className="more">
             <summary>{plan.tests.length} tests</summary>
             <ol className="tests">
@@ -771,7 +857,7 @@ function FactorPanel({
   );
 }
 
-function Matrix({ blocks }: { blocks: MatrixBlock[] }) {
+function Matrix({ blocks, filter }: { blocks: MatrixBlock[]; filter?: string | null }) {
   if (!blocks.length) return null;
   return (
     <section className="panel matrix-panel">
@@ -785,7 +871,10 @@ function Matrix({ blocks }: { blocks: MatrixBlock[] }) {
             return acc;
           }, {});
           return (
-            <div className="candidate" key={block.hypothesis_id}>
+            <div
+              className={`candidate ${filter && block.hypothesis_id !== filter ? 'dim' : ''}`}
+              key={block.hypothesis_id}
+            >
               <div className="candidate-head">
                 <strong>{block.hypothesis_id}</strong>
                 <span>

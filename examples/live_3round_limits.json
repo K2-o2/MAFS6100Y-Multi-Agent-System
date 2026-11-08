@@ -1,0 +1,16 @@
+{
+  "schema_version": "0.1.0",
+  "max_rounds": 3,
+  "max_hypotheses": 2,
+  "max_calls": 50,
+  "max_total_tokens": 600000,
+  "max_output_tokens": 32000,
+  "max_input_bytes": 200000,
+  "max_concurrency": 3,
+  "call_timeout_seconds": 300.0,
+  "run_timeout_seconds": 5400.0,
+  "max_retries": 1,
+  "retry_backoff_seconds": 1.0,
+  "max_issues_per_candidate": 6,
+  "max_total_issues": 16
+}

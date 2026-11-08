@@ -159,6 +159,23 @@ def parser() -> argparse.ArgumentParser:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument("--web-dist", type=Path, default=Path("web/dist"))
+    serve.add_argument("--factor-library", type=Path, default=Path("factor_library.json"))
+    factor = sub.add_parser("factor")
+    factor_sub = factor.add_subparsers(dest="factor_command", required=True)
+    factor_list = factor_sub.add_parser("list")
+    factor_list.add_argument("--library", type=Path, default=Path("factor_library.json"))
+    factor_add = factor_sub.add_parser("add")
+    factor_add.add_argument("--run", type=Path, required=True)
+    factor_add.add_argument("--plan-id", required=True)
+    factor_add.add_argument("--name")
+    factor_add.add_argument(
+        "--status", choices=("promising", "candidate", "archived"), default="candidate"
+    )
+    factor_add.add_argument("--notes", default="")
+    factor_add.add_argument("--library", type=Path, default=Path("factor_library.json"))
+    factor_remove = factor_sub.add_parser("remove")
+    factor_remove.add_argument("--id", required=True)
+    factor_remove.add_argument("--library", type=Path, default=Path("factor_library.json"))
     export = sub.add_parser("export-schemas")
     export.add_argument("--output", type=Path, default=Path("schemas"))
     return p
@@ -168,10 +185,38 @@ def main() -> int:
     args = parser().parse_args()
     provider = None
     try:
+        if args.command == "factor":
+            from . import factors
+
+            if args.factor_command == "list":
+                print(json.dumps(factors.load(args.library), ensure_ascii=False, indent=2))
+            elif args.factor_command == "add":
+                entry = factors.from_run(
+                    args.run,
+                    args.plan_id,
+                    name=args.name,
+                    status=args.status,
+                    notes=args.notes,
+                )
+                saved, created = factors.add(args.library, entry)
+                print("added" if created else "updated", saved["factor_id"], saved["name"])
+            else:
+                removed = factors.remove(args.library, args.id)
+                print("removed" if removed else "not found")
+                if not removed:
+                    return 1
+            return 0
         if args.command == "serve":
             from .web import serve
 
-            serve(args.runs, args.data_root, args.host, args.port, args.web_dist)
+            serve(
+                args.runs,
+                args.data_root,
+                args.host,
+                args.port,
+                args.web_dist,
+                args.factor_library,
+            )
             return 0
         if args.command == "execute":
             from sandbox.gateway import SandboxGateway

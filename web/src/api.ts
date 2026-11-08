@@ -27,3 +27,28 @@ export function evaluatePlan(
     body: JSON.stringify({ plan_id: planId }),
   });
 }
+
+export function listBenchmarks(): Promise<{ benchmarks: import('./types').BenchmarkRun[] }> {
+  return request('/api/benchmarks');
+}
+
+export function listFactors(): Promise<{ factors: import('./types').FactorEntry[] }> {
+  return request('/api/factors');
+}
+
+export function saveFactor(
+  runId: string,
+  planId: string,
+  name?: string,
+  status: string = 'candidate',
+): Promise<{ factor: import('./types').FactorEntry; created: boolean }> {
+  return request('/api/factors', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ run_id: runId, plan_id: planId, name, status }),
+  });
+}
+
+export function removeFactor(factorId: string): Promise<{ removed: boolean }> {
+  return request(`/api/factors/${encodeURIComponent(factorId)}`, { method: 'DELETE' });
+}

@@ -91,6 +91,7 @@ uv run research run \
 - 收敛：H3 把公式从 `rank(-return(close,21)) * rank(volume/mean(volume,21))` 收窄为 `rank(-return(close,21))`，C4 明确把旧的 blocking issue 标为 resolved，C1 才推进；C5 生成的计划 revision=2、覆盖全部 7 条 sustained issue。
 - 卡住：H1/H2 三轮里公式未变，但 C4 每轮都提出新的 data/membership/cost blocker，C1 持续要求修订，最终撞到轮数上限。这类“数据无法支撑的 claim”应由 C1 更早裁决为不可检验，或收窄 claim，而不是继续修订。
 - Sandbox 评价该计划：2018–2021、100 只样本、H=21，Rank IC 0.0286、ICIR 0.129、15 bps 净价差 0.64%，但 2020 年 IC 为 −0.0396，正好对应 C4 提出的子期稳定性问题。
+- **3 轮全 flash 对照**（`runs/live-flash-3r-02`）：18 次调用、189,787 token、约 $0.050、0 计划。H1 在第 2 轮被 C1 按数据 blocker 判为不可检验并 reject；H2 第 3 轮仍在修订，撞到轮数上限。多一轮没有强行产生计划，说明瓶颈是数据/claim 而不是轮数。
 
 OpenAI 适配器仍保留（Responses API + Structured Outputs），供通用性对照。
 
@@ -138,7 +139,21 @@ python -m research_layer serve --port 8765
 
 ![Research workbench](docs/assets/workbench.png)
 
-左侧选择 run；顶部是 issue 矩阵（每个候选 × 每轮的状态），中间是 C1–C5 的辩论时间线，右侧是因子公式、Rank IC/ICIR/净价差/覆盖率与年度 IC、分层收益图；没有评估时可直接点 evaluate 调用 sandbox。前端用 esbuild 构建（`web/build.mjs`），Vite 只用于 `npm run dev` 的 HMR；构建产物在 `web/dist`，被 Git 忽略。
+![Seed benchmark](docs/assets/benchmarks.png)
+
+![Factor library](docs/assets/factors.png)
+
+左侧三个视图：**Runs**（辩论与评估）、**Benchmarks**（种子缺陷基准）、**Factors**（因子库）。Runs 里选择 run；顶部是 issue 矩阵（每个候选 × 每轮的状态），中间是 C1–C5 的辩论时间线，右侧是因子公式、Rank IC/ICIR/净价差/覆盖率与年度 IC、分层收益图；没有评估时可直接点 evaluate 调用 sandbox。前端用 esbuild 构建（`web/build.mjs`），Vite 只用于 `npm run dev` 的 HMR；构建产物在 `web/dist`，被 Git 忽略。
+
+## 因子库
+
+```bash
+python -m research_layer factor add --run runs/live-deepseek-07 \
+  --plan-id us-reversal-debate-H3-r2-plan --name "21-day rank reversal" --status candidate
+python -m research_layer factor list
+```
+
+因子存在仓库根目录的 `factor_library.json`（小型、可入库），每条记录保留表达式、方向、horizon、指标、来源 run/plan 和 validation 窗口；不依赖 `runs/` 仍然存在。前端 **Factors** 页可浏览和移除；在有评估结果的 Factor 面板里可以直接 `save to library`。指标来自 sandbox 参考引擎（`engine=sandbox-reference`），不是 B 的 C7 结论。
 
 ## 代码与文档
 
@@ -157,6 +172,8 @@ python -m research_layer serve --port 8765
 | `src/research_layer/us_data.py` | 美股只读元数据与 PIT 成分证据 |
 | `sandbox/` | 开发用美股参考执行器与 `ExecutionGateway` 适配器 |
 | `benchmarks/seed_defects.py` | C4 种子缺陷基准 |
+| `src/research_layer/factors.py` | 因子库的读写、去重与 provenance |
+| `factor_library.json` | 本地因子库（小型、可入库） |
 | `web/` | React + Plotly 研究前端（esbuild 构建） |
 | `src/research_layer/web.py` | 只读 API 与静态站点 |
 | `tools/analyze_run.py` | 单次运行的成本、账本与修订分析 |

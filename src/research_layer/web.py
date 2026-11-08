@@ -428,6 +428,7 @@ class Handler(BaseHTTPRequestHandler):
     runs_root: Path
     data_root: Path
     web_dist: Path
+    factor_library: Path
 
     def log_message(self, format: str, *args) -> None:  # noqa: A002
         return
@@ -475,6 +476,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/benchmarks":
             self._send({"benchmarks": benchmarks(self.runs_root)})
             return
+        if path == "/api/factors":
+            from . import factors
+
+            self._send(factors.load(self.factor_library))
+            return
         if path.startswith("/api/runs/"):
             parts = path.split("/")
             run_dir = self._run_dir(parts[3]) if len(parts) >= 4 else None
@@ -490,9 +496,43 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._static(path)
 
+    def do_DELETE(self) -> None:  # noqa: N802
+        parts = unquote(urlparse(self.path).path).split("/")
+        if len(parts) == 4 and parts[1] == "api" and parts[2] == "factors":
+            from . import factors
+
+            removed = factors.remove(self.factor_library, parts[3])
+            self._send({"removed": removed}, 200 if removed else 404)
+            return
+        self._send({"error": "not found"}, 404)
+
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         parts = unquote(parsed.path).split("/")
+        if len(parts) == 3 and parts[1] == "api" and parts[2] == "factors":
+            from . import factors
+
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length) or b"{}")
+                run_dir = self._run_dir(body["run_id"])
+                if run_dir is None:
+                    self._send({"error": "unknown run"}, 404)
+                    return
+                entry = factors.from_run(
+                    run_dir,
+                    body["plan_id"],
+                    name=body.get("name"),
+                    status=body.get("status", "candidate"),
+                    notes=body.get("notes", ""),
+                )
+                saved, created = factors.add(self.factor_library, entry)
+                self._send({"factor": saved, "created": created})
+            except KeyError as exc:
+                self._send({"error": str(exc)}, 404)
+            except Exception as exc:  # noqa: BLE001
+                self._send({"error": f"{type(exc).__name__}: {exc}"}, 500)
+            return
         if len(parts) == 5 and parts[1] == "api" and parts[2] == "runs" and parts[4] == "evaluate":
             run_dir = self._run_dir(parts[3])
             if run_dir is None:
@@ -517,6 +557,7 @@ def serve(
     host: str = "127.0.0.1",
     port: int = 8765,
     web_dist: Path = Path("web/dist"),
+    factor_library: Path = Path("factor_library.json"),
 ) -> None:
     handler = type(
         "ResearchHandler",
@@ -525,6 +566,7 @@ def serve(
             "runs_root": runs_root.resolve(),
             "data_root": data_root.resolve(),
             "web_dist": web_dist.resolve(),
+            "factor_library": factor_library.resolve(),
         },
     )
     server = ThreadingHTTPServer((host, port), handler)

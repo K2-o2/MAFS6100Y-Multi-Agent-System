@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any, Literal
 
@@ -121,6 +122,32 @@ def _scope_key(value: str) -> str:
     return " ".join(value.split()).strip().rstrip(".;,").lower()
 
 
+def _tokens(value: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", _scope_key(value)))
+
+
+def _similar(left: str, right: str) -> float:
+    a, b = _tokens(left), _tokens(right)
+    if not a or not b:
+        return 1.0 if not a and not b else 0.0
+    return len(a & b) / len(a | b)
+
+
+def _same_scope(brief: str, request: str) -> bool:
+    """C1 may clarify or extend the wording, but may not replace the universe."""
+    left, right = _scope_key(brief), _scope_key(request)
+    if left == right or right in left or left in right:
+        return True
+    return _similar(brief, request) >= 0.6
+
+
+def _covers(original: str, candidate: str) -> bool:
+    base, other = _scope_key(original), _scope_key(candidate)
+    if base == other or base in other:
+        return True
+    return _similar(original, candidate) >= 0.6
+
+
 def _revision_delta(previous: Hypothesis | None, current: Hypothesis) -> dict[str, Any] | None:
     """A compact diff so C4 and C1 can see whether a revision actually changed anything."""
     if previous is None:
@@ -198,13 +225,15 @@ class ResearchOrchestrator:
         brief = await self.agents.invoke("chair_brief", {"request": dump(request)}, ResearchBrief)
         require(
             brief.research_id == request.research_id
-            and _scope_key(brief.universe) == _scope_key(request.universe)
+            and _same_scope(brief.universe, request.universe)
             and brief.research_as_of == request.research_as_of,
             "C1 changed the research scope",
         )
         require(
-            {_scope_key(item) for item in request.constraints}
-            <= {_scope_key(item) for item in brief.constraints},
+            all(
+                any(_covers(constraint, item) for item in brief.constraints)
+                for constraint in request.constraints
+            ),
             "C1 dropped constraints",
         )
         assessment = await self.agents.invoke(

@@ -4,7 +4,9 @@ React + TypeScript + Plotly，风格对齐 Factor Lab：米白背景、绿色强
 
 - **Issues**：每个候选 × 每轮的 issue 状态矩阵（sustained / overruled / resolved）。
 - **Debate**：C1–C5 的时间线，按轮次展示 brief、evidence、proposal/revision、challenge、defense、ruling、plan。
-- **Factor**：计划公式、Rank IC / ICIR / 净价差 / 覆盖率、年度 IC 与分层收益图、测试列表。没有评估时可直接调用 sandbox。
+- **Factor**：计划公式、Rank IC / ICIR / 净价差 / 覆盖率、年度 IC 与分层收益图、测试列表。没有评估时可直接调用 sandbox；有结果后可 save to library。
+- **Benchmarks**：C4 种子缺陷基准的命中率、每个种子的类别/blocking/耗时与展开的 issue。
+- **Factors**：因子库卡片，公式、指标、来源 run/plan，可移除。
 
 页面不展示 prompt，也不写操作说明；标签只保留数据本身需要的字段。
 
@@ -34,5 +36,8 @@ npm run dev
 | `GET /api/runs/<id>` | 完整 run：result、plans、executions、sandbox、transcript、matrix、cost |
 | `POST /api/runs/<id>/evaluate` | `{"plan_id": "..."}`，运行 sandbox 并把结果写回 run 目录 |
 | `GET /api/benchmarks` | 种子缺陷基准列表 |
+| `GET /api/factors` | 因子库 |
+| `POST /api/factors` | `{"run_id","plan_id","name?","status?"}`，把计划加入库 |
+| `DELETE /api/factors/<id>` | 移除因子 |
 
 服务只读 `runs/` 与 `data/`，不持有模型密钥。

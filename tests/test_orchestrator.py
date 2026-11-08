@@ -326,3 +326,13 @@ async def test_data_blocker_overrides_an_advance_attempt(runtime_factory):
     assert result.status == "no_viable_hypothesis"
     final = [review for review in result.reviews if review.round_number == 2]
     assert final and all(review.decision.action == "reject" for review in final)
+
+
+async def test_scope_extension_is_tolerated(runtime_factory):
+    def extend_scope(op, obj):
+        if op == "chair_brief":
+            obj["universe"] += " Each signal date must intersect membership with available data."
+
+    runtime = runtime_factory(RecordingProvider(mutate=extend_scope))
+    result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    assert result.status == "plans_ready"

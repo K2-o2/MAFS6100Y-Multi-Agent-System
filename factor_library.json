@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "factors": [
+    {
+      "factor_id": "f-8019be28d4d4",
+      "name": "21-day rank reversal",
+      "expression": "rank(-return(close, 21))",
+      "direction": "positive",
+      "horizon_days": 21,
+      "lookback_days": 21,
+      "universe": "Historical S&P 500 members selected by point-in-time membership intervals on each signal date; CRSP PERMNO identifiers",
+      "research_id": "us-reversal-debate",
+      "run_id": "live-deepseek-07",
+      "plan_id": "us-reversal-debate-H3-r2-plan",
+      "snapshot_id": "content-36091623e63e2eb9c34bd3a7",
+      "status": "candidate",
+      "notes": "",
+      "created": "2026-11-08T01:36:20.833652+00:00",
+      "validation": "inconclusive",
+      "metrics": {
+        "rank_ic": 0.023200084482046943,
+        "ic_ir": 0.11011524548548264,
+        "quantile_spread": 0.007665951637119218,
+        "net_quantile_spread": 0.004665951637119218,
+        "monotonicity": 0.9,
+        "coverage": 0.9972659487856654,
+        "signal_dates": 987
+      },
+      "provenance": {
+        "engine": "sandbox-reference",
+        "validation": {
+          "start": "2018-01-01",
+          "end": "2021-12-01"
+        },
+        "yearly_rank_ic": {
+          "2018": 0.033103537007418984,
+          "2019": 0.043209618154903734,
+          "2020": -0.050961108063717064,
+          "2021": 0.07183477125542358
+        }
+      }
+    }
+  ]
+}

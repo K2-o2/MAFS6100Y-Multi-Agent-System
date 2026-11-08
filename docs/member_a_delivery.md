@@ -40,7 +40,7 @@
 
 - [x] `docs/debate_protocol.md`：对象、状态机、校验、停止规则、预算、失败语义、评估计划。
 - [x] README、architecture、interface_contract、`sandbox/README.md` 同步；`.env.example` 增加 DeepSeek 变量。
-- [x] 111 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、gateway 契约与 workbench API 测试。
+- [x] 115 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、gateway 契约与 workbench API 测试。
 
 ### 6. 真实 API 运行与修复
 
@@ -86,12 +86,15 @@
 - [x] Factor 面板：公式、Rank IC/ICIR/净价差/覆盖率、年度 IC、分层收益；可一键调用 sandbox 评估。
 - [x] `research serve` 只读 API + 静态站点；`/api/runs`、`/api/runs/<id>`、`/evaluate`、`/api/benchmarks`。
 - [x] 截图 `docs/assets/workbench.png`；`web/README.md`。
+- [x] Benchmarks / Factors 视图；Runs 的 H1/H2 过滤器会高亮选中候选、淡化其余矩阵卡并过滤 proposal/ruling 内容。
+- [x] 因子库：`factors.py` + `factor_library.json` + `research factor add/list/remove` + `/api/factors`；Factor 面板 save。
+- [x] 3 轮全 flash 对照 `live-flash-3r-02`：18 calls、189,787 token、$0.050、0 计划；H1 被 C1 判为不可检验（数据 blocker），H2 到第 3 轮仍待修订。
 
 ## 验证记录
 
 | 检查 | 结果 |
 | --- | --- |
-| `pytest -q` | 111 passed |
+| `pytest -q` | 115 passed |
 | `ruff check .` | All checks passed |
 | `ruff format --check .` | 通过 |
 | 离线 Demo `pass` | 2 plans / 10 calls / `plans_ready` |
@@ -106,6 +109,7 @@
 | 真实 DeepSeek 调用 | 已完成 `runs/live-deepseek-07`：25 次调用、319,771 token、约 $0.248、1 份计划、`inconclusive` |
 | Sandbox 评价该计划 | Rank IC 0.0232（150 只）/ 0.0286（100 只）、2020 年 IC 为负 |
 | 全 flash `live-flash-09` | 15 calls / 223,094 token / 约 $0.059 / 0 plans / `inconclusive` |
+| 全 flash 3 轮 `live-flash-3r-02` | 18 calls / 189,787 token / 约 $0.050 / 0 plans；H1 判不可检验，H2 round_limit |
 | `run --execute sandbox` | 2 份计划全部生成 `ExecutionBundle`（`is_mock=True`） |
 | C4 种子缺陷基准（8k） | **8/8**，约 $0.023；sound control 0 blocking |
 | 前端构建 | `npm --prefix web run build`（esbuild）通过；`research serve` 托管 `/` 与 `/api` |
@@ -117,7 +121,7 @@
 - `resolved` 依赖 C4 显式 `resolved` + `revision_delta`；仍可能低估沉默型缺陷，账本保留完整历史供人审。
 - `content-*` 快照只对参考文件做内容哈希；个股文件内容变化但大小不变时无法察觉。正式快照仍由 B 的 `DataService` 提供。
 - 没有自动断点恢复；失败后重新开新目录。
-- 全 flash 的 2 候选 × 2 轮运行仍可能 0 计划（`live-flash-09`）；更少轮次更适合探索，正式结论需要 3 轮或更窄的问题。
+- 全 flash 的 2 候选 × 2 轮与 3 轮都可能 0 计划（`live-flash-09` / `live-flash-3r-02`）；瓶颈主要是数据 blocker 与 claim 范围，而不是轮数。正式计划需要更窄的问题或 B 审计过的数据。
 - 前端目前只读 run 目录；发起新 run、编辑公式和 benchmark 视图尚未接入。
 
 ## 交给成员 B

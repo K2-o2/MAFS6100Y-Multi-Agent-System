@@ -90,3 +90,69 @@ export type RunDetail = {
   cost: Cost;
   limits: Record<string, any> | null;
 };
+
+export type BenchmarkRow = {
+  seed_id: string;
+  label: string;
+  expected_categories: string[];
+  expected_keywords: string[];
+  expect_blocking: boolean;
+  elapsed_seconds: number;
+  input_tokens: number;
+  output_tokens: number;
+  error: string | null;
+  attempts: number;
+  score: {
+    pass: boolean;
+    blocking?: boolean;
+    categories?: string[];
+    category_hit?: boolean;
+    keyword_hit?: boolean;
+  };
+  report?: {
+    verdict: string;
+    issues: Issue[];
+    alternative_explanation?: string;
+  } | null;
+};
+
+export type BenchmarkRun = {
+  id: string;
+  provider: string;
+  seeds: number;
+  passed: number;
+  hit_rate: number;
+  estimated_usd: number;
+  created: string;
+  rows: BenchmarkRow[];
+};
+
+export type FactorMetrics = {
+  rank_ic: number | null;
+  ic_ir: number | null;
+  quantile_spread: number | null;
+  net_quantile_spread: number | null;
+  monotonicity: number | null;
+  coverage: number | null;
+  signal_dates: number | null;
+};
+
+export type FactorEntry = {
+  factor_id: string;
+  name: string;
+  expression: string;
+  direction: string;
+  horizon_days: number;
+  lookback_days: number | null;
+  universe: string;
+  research_id: string;
+  run_id: string;
+  plan_id: string;
+  snapshot_id: string;
+  status: 'promising' | 'candidate' | 'archived';
+  notes: string;
+  created: string;
+  validation: string | null;
+  metrics: FactorMetrics;
+  provenance: Record<string, any>;
+};
