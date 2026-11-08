@@ -19,6 +19,8 @@ from research_layer.sample import sample_evidence, sample_request
         ("always_revise", "inconclusive", 0, 14, "round_limit", 2),
         ("stable", "inconclusive", 0, 12, "stable", 2),
         ("defense_wins", "plans_ready", 2, 10, "converged", 0),
+        ("data_blocker", "no_viable_hypothesis", 0, 12, "converged", 0),
+        ("same_category", "inconclusive", 0, 14, "stable", 2),
     ],
 )
 async def test_workflow_branches(runtime_factory, scenario, status, count, calls, stop, unresolved):
@@ -290,3 +292,37 @@ async def test_scope_punctuation_is_tolerated_but_scope_changes_are_not(runtime_
     runtime = runtime_factory(RecordingProvider(mutate=add_period))
     result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
     assert result.status == "plans_ready"
+
+
+async def test_data_blocker_is_rejected_after_one_failed_revision(runtime_factory):
+    runtime = runtime_factory(MockProvider("data_blocker"))
+    result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    assert result.status == "no_viable_hypothesis"
+    final = [review for review in result.reviews if review.round_number == 2]
+    assert final and all(review.decision.action == "reject" for review in final)
+    assert all("Protocol:" in review.decision.rationale for review in final)
+    events = (runtime.audit.directory / "events.jsonl").read_text(encoding="utf-8")
+    assert "candidate_marked_untestable" in events
+
+
+async def test_same_category_revision_stops_before_another_round(runtime_factory):
+    runtime = runtime_factory(MockProvider("same_category"))
+    result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    assert result.status == "inconclusive"
+    assert result.stop_reason == "stable"
+    events = (runtime.audit.directory / "events.jsonl").read_text(encoding="utf-8")
+    assert '"reason": "same_category"' in events
+
+
+async def test_data_blocker_overrides_an_advance_attempt(runtime_factory):
+    def force_advance(op, obj):
+        if op == "chair_decision":
+            for decision in obj["decisions"]:
+                if decision["revision"] > 1:
+                    decision["action"] = "advance"
+
+    runtime = runtime_factory(RecordingProvider("data_blocker", force_advance))
+    result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    assert result.status == "no_viable_hypothesis"
+    final = [review for review in result.reviews if review.round_number == 2]
+    assert final and all(review.decision.action == "reject" for review in final)

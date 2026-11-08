@@ -20,7 +20,7 @@ C3 的辩护与修订是两次独立调用：先对**现有**假设逐条回应�
 
 ```text
 ChallengeIssue   issue_id, category(6 类), severity(blocking|test_required|advisory),
-                 concern, required_test, evidence_ids
+                 concern, required_test, evidence_ids, blocker_kind(formula|design|data)
 PriorIssueVerdict issue_id, status(resolved|still_open), rationale
 ChallengeReport  challenge_id, hypothesis_id, revision, verdict(pass|revise|reject),
                  issues, alternative_explanation, no_issue_justification,
@@ -162,3 +162,9 @@ HypothesisLedger hypothesis_id, issues
 - C1 的上下文随候选数 × issue 数增长；3 × 3 接近实用上限。
 - `sandbox/` 只是开发用参考评价器，不是 B 的 C6/C7，不构成正式实证结论。
 - 没有自动从失败节点恢复；每次研究重新开新目录。
+
+## 12. v3 规则（数据 blocker 与类别稳定）
+
+- `ChallengeIssue.blocker_kind`：`formula`（必须改公式）、`data`（需要证据包里没有的数据）、`design`（测试/成本/推断/股票池规则）。
+- **不可检验**：某条 `blocker_kind="data"` 的 blocking issue 在上一轮已 sustained、本轮仍被 C4 标为 `still_open`，且 `revision_delta.expression_changed=false` 时，编排器把候选的 `revise` 覆盖为 `reject`，审计事件 `candidate_marked_untestable`。候选不再进入下一轮。
+- **类别稳定**：若所有待修订候选本轮都没有改变公式，且新增 issue 的类别都已在更早轮次出现过，编排器提前 `stable` 停止并审计 `debate_stable(reason=same_category)`。它防的是“同类问题换个 ID 再来一轮”的棘轮，不是禁止新问题。

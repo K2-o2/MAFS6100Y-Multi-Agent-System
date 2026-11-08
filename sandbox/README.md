@@ -61,3 +61,16 @@ rank(expr)         当日截面百分位，(平均名次)/(N-1)，单只股票�
 - 缺失值不填补；历史窗口不足或除零返回空值。
 - 不校验复权、市值单位、退市和成分区间端点，这些仍需 B 审计。
 - 报告中的数字只用于研究讨论，不构成因子有效性结论。
+
+## ExecutionGateway 适配器
+
+`sandbox/gateway.py` 把同一套评价包装成 `ExecutionBundle`，走 B 的 `ExecutionGateway` 接缝：
+
+```bash
+python -m research_layer execute --plan runs/live-flash-09/plans/<plan>.json \
+  --data-root data --output runs/exec-01
+# 或在研究运行时直接执行所有计划
+python -m research_layer run ... --execute sandbox
+```
+
+产物 `result.is_mock=True`、`validation.decision=inconclusive`、`knowledge.disposition=inconclusive`，通过 `validate_execution`；因此它可以驱动 UI 和阶段 3 的接口演练，但**不能被 accepted**，正式数字仍必须由 B 的 C6/C7 产生。

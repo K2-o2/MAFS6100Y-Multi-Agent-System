@@ -177,16 +177,27 @@ async def test_http_failures_are_classified_without_leaking_bodies(status, expec
     assert "sensitive provider body" not in str(exc.value)
 
 
-async def test_environment_configuration_routes_reasoning_roles(monkeypatch):
+async def test_environment_configuration_uses_flash_for_every_role(monkeypatch):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "fake-key")
     monkeypatch.delenv("DEEPSEEK_BASE_URL", raising=False)
+    monkeypatch.delenv("DEEPSEEK_REASONING_MODEL", raising=False)
     provider = deepseek_from_env()
     try:
-        assert provider.model_for("C3") == "deepseek-flash"
-        assert provider.model_for("C4") == "deepseek-v4-pro"
-        assert provider.model_for("C1") == "deepseek-v4-pro"
+        for role in ("C1", "C2", "C3", "C4", "C5"):
+            assert provider.model_for(role) == "deepseek-flash"
         assert provider.role_effort == {"C1": "high", "C4": "high"}
-        assert provider.model_summary == "deepseek-flash + deepseek-v4-pro"
+        assert provider.model_summary == "deepseek-flash"
+    finally:
+        await provider.aclose()
+
+
+async def test_reasoning_model_can_still_be_opted_in(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "fake-key")
+    monkeypatch.setenv("DEEPSEEK_REASONING_MODEL", "deepseek-v4-pro")
+    provider = deepseek_from_env()
+    try:
+        assert provider.model_for("C4") == "deepseek-v4-pro"
+        assert provider.model_for("C3") == "deepseek-flash"
     finally:
         await provider.aclose()
 

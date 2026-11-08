@@ -47,6 +47,8 @@ flowchart TD
 3. C3 只对仍 `open` 的 issue 逐条 `accept`（必须给出修改方案）或 `contest`（必须给出理由和证据）。不接受静默丢弃。
 4. C1 只裁定本轮**新增**的 issue，逐条 `sustained`/`overruled`，并给出理由；历史裁定不可被重开。
 5. 每轮 C4 必须对全部既有 sustained blocking issue 给出 `PriorIssueVerdict`（`resolved`/`still_open`），不能靠沉默关闭；C1 只能把 C4 明确标为 `resolved` 的 issue 列入 `resolved_issue_ids`，并同时看到 `revision_delta`（公式/机制/预测是否真的改变）。账本保留 `resolved` 历史。
+6. 每条 issue 带 `blocker_kind`（`formula`/`design`/`data`）。数据型 blocking issue 在公式未变的修订后仍 `still_open` 时，编排器直接把候选标为不可检验并 reject，不再消耗第三轮。
+7. 若一轮只新增与既有 issue 同类别、且公式未变，系统提前以 `stable` 停止，不再付一轮修订成本。
 
 状态只有 `open → answered → sustained|overruled → resolved` 这些合法迁移；非法迁移直接判为接口违约，不猜测模型意图。
 
@@ -94,4 +96,8 @@ flowchart TD
 
 B 在当前分支提出了 `DataService`、`FactorEngineer`、`Evaluator`、`StatisticalValidator`、`KnowledgeStore` 五个 Protocol 和 ScenarioGateway；A 需在合并前评审其外层契约。C5 的 `tests[].addresses_issue_ids` 是辩论与执行层之间的关键连接：每条 sustained issue 必须有对应测试，sustained 之外的 overruled issue 不强制覆盖。
 
-`sandbox/` 是 A 的开发用参考评价器：纯标准库、只读美股面板、只评价 validation，实现 B 提案的首版 DSL 与 Rank IC/ICIR/分层指标，并可导出带 `kind="observation"` 的 EvidencePacket 供第二轮研究使用。它不进入 wheel 或 A/B 契约；正式数字必须由 B 的 C7 复算。把 validation 观测反馈进假设修订属于开发反馈，存在 snooping 风险，报告和 limitations 中显式标注。
+`sandbox/` 是 A 的开发用参考评价器：纯标准库、只读美股面板、只评价 validation，实现 B 提案的首版 DSL 与 Rank IC/ICIR/分层指标，并可导出带 `kind="observation"` 的 EvidencePacket 供第二轮研究使用。它不进入 wheel 或 A/B 契约；正式数字必须由 B 的 C7 复算。`sandbox/gateway.py` 把同一评价包装成合法的 `ExecutionBundle`（`is_mock=True`、`inconclusive`），通过 `research execute` 或 `research run --execute sandbox` 调用；它验证的只是 A/B 交接契约，不替代 B 的 C6/C7。
+
+## 工作台
+
+`src/research_layer/web.py` 是一个只读 API + 静态服务器：列出 run、把 `calls/` 与 `events.jsonl` 归一化成 C1–C5 辩论时间线、计算每个候选 × 每轮的 issue 矩阵、聚合 token 成本，并可在请求时调用 sandbox 评价一个计划（写入 `sandbox/` 与 `execution/`）。前端 `web/` 用 React + Plotly，esbuild 构建，`web/dist` 由 `research serve` 托管；它不持有模型密钥，也不发起模型调用。

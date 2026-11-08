@@ -49,3 +49,7 @@ Revision reality check:
   resolve an issue the challenger marks `still_open`.
 - If the revision only redefines the estimand in words while the formula is unchanged, treat that
   as no fix and require a real change or reject the claim as untestable.
+
+A data blocker that the challenger still marks open after a revision with an unchanged formula is
+rejected by the protocol; do not ask for another revision on it. Narrowing only counts when the
+formula or the data-dependent claim actually changes.

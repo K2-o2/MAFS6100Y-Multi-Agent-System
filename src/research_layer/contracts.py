@@ -137,6 +137,8 @@ class ChallengeIssue(Contract):
     required_test: Text
     # Optional grounding: an attack that cites no evidence stays a conjecture, not an observation.
     evidence_ids: tuple[Identifier, ...] = ()
+    # What would have to change to close this issue: the formula, the design, or the data.
+    blocker_kind: Literal["formula", "design", "data"] = "design"
 
 
 class PriorIssueVerdict(Contract):

@@ -21,8 +21,7 @@ from .runtime import (
 )
 
 DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com"
-DEFAULT_DEEPSEEK_MODEL = "deepseek-flash"
-DEFAULT_DEEPSEEK_REASONING_MODEL = "deepseek-v4-pro"
+DEFAULT_DEEPSEEK_MODEL = "deepseek-flash"  # serves DeepSeek-V4.1-Flash-1017
 
 # DeepSeek's strict JSON schema accepts only these `format` values (no "date"/"date-time") and
 # requires every object property to be listed in `required`. Normalise Pydantic's schema before
@@ -187,17 +186,17 @@ class DeepSeekProvider:
 
 
 def deepseek_from_env() -> DeepSeekProvider:
-    """Build the lab configuration: cheap model by default, reasoning model for C4/C1."""
+    """All discussion roles run DeepSeek-V4.1-Flash-1017 unless a role model is opted in."""
     key = os.environ.get("DEEPSEEK_API_KEY")
     if not key:
         raise ProviderError("export DEEPSEEK_API_KEY before using the DeepSeek provider")
     model = os.environ.get("DEEPSEEK_MODEL", DEFAULT_DEEPSEEK_MODEL)
-    reasoning = os.environ.get("DEEPSEEK_REASONING_MODEL", DEFAULT_DEEPSEEK_REASONING_MODEL)
+    reasoning = os.environ.get("DEEPSEEK_REASONING_MODEL", "").strip()
     base_url = os.environ.get("DEEPSEEK_BASE_URL", DEFAULT_DEEPSEEK_BASE_URL)
     return DeepSeekProvider(
         model,
         api_key=key,
         base_url=base_url,
-        role_models={"C1": reasoning, "C4": reasoning},
+        role_models={"C1": reasoning, "C4": reasoning} if reasoning else {},
         role_effort={"C1": "high", "C4": "high"},
     )

@@ -55,6 +55,16 @@
           },
           "title": "Evidence Ids",
           "type": "array"
+        },
+        "blocker_kind": {
+          "default": "design",
+          "enum": [
+            "formula",
+            "design",
+            "data"
+          ],
+          "title": "Blocker Kind",
+          "type": "string"
         }
       },
       "required": [

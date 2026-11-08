@@ -63,6 +63,59 @@ class ResearchResult(Contract):
     charged_tokens: int
 
 
+def _untestable_reason(
+    ledger: IssueLedger,
+    challenge: ChallengeReport,
+    round_number: int,
+    delta: dict[str, Any] | None,
+) -> str | None:
+    """A data blocker that survived a revision without a formula change is not testable here."""
+    if delta is None or delta.get("expression_changed"):
+        return None
+    still_open = {
+        verdict.issue_id
+        for verdict in challenge.prior_issue_verdicts
+        if verdict.status == "still_open"
+    }
+    records = {record.issue.issue_id: record for record in ledger.records().issues}
+    for issue_id in sorted(still_open):
+        record = records.get(issue_id)
+        if record is None:
+            continue
+        if (
+            record.issue.severity == "blocking"
+            and record.issue.blocker_kind == "data"
+            and record.first_round < round_number
+        ):
+            return (
+                f"data blocker {issue_id} is still open after a revision that did not change "
+                "the formula"
+            )
+    return None
+
+
+def _category_stable(
+    ledger: IssueLedger,
+    review: Review,
+    round_number: int,
+    previous: Hypothesis | None,
+) -> bool:
+    """No new defect category and no formula change means another round adds no information."""
+    delta = _revision_delta(previous, review.hypothesis)
+    if delta is None or delta["expression_changed"]:
+        return False
+    records = {record.issue.issue_id: record for record in ledger.records().issues}
+    fresh = {records[i].issue.category for i in review.new_issue_ids if i in records}
+    if not fresh:
+        return False
+    prior = {
+        record.issue.category
+        for record in ledger.records().issues
+        if record.first_round < round_number
+    }
+    return fresh <= prior
+
+
 def _scope_key(value: str) -> str:
     """Compare scope text without punishing punctuation or whitespace normalization."""
     return " ".join(value.split()).strip().rstrip(".;,").lower()
@@ -336,6 +389,23 @@ class ResearchOrchestrator:
                     )
                     ledger.apply_resolutions(d.resolved_issue_ids)
                 challenge = canonical[hid]
+                forced = _untestable_reason(
+                    ledger,
+                    challenge,
+                    round_number,
+                    _revision_delta(previous_versions.get(hid), hypothesis),
+                )
+                if forced is not None and d.action != "reject":
+                    self.runtime.audit.emit(
+                        "candidate_marked_untestable", hypothesis_id=hid, reason=forced
+                    )
+                    d = d.model_copy(
+                        update={
+                            "action": "reject",
+                            "rationale": f"Protocol: {forced}. No further revision; "
+                            "the claim must be rejected or narrowed in a new run.",
+                        }
+                    )
                 if challenge.verdict == "reject":
                     require(d.action == "reject", "C1 cannot override C4 rejection")
                 if d.action == "advance":
@@ -408,6 +478,22 @@ class ResearchOrchestrator:
                 # No distinct defect was added this round: another round cannot add information.
                 unresolved = tuple(r.hypothesis.hypothesis_id for r in revise)
                 stop_reason = "stable"
+                self.runtime.audit.emit("debate_stable", reason="no_new_issues")
+                break
+            if all(
+                _category_stable(
+                    ledgers[r.hypothesis.hypothesis_id],
+                    r,
+                    round_number,
+                    previous_versions.get(r.hypothesis.hypothesis_id),
+                )
+                for r in revise
+            ):
+                # Only same-category defects and an unchanged formula: stop before paying
+                # for another full revision round.
+                unresolved = tuple(r.hypothesis.hypothesis_id for r in revise)
+                stop_reason = "stable"
+                self.runtime.audit.emit("debate_stable", reason="same_category")
                 break
             if round_number == self.runtime.limits.max_rounds:
                 unresolved = tuple(r.hypothesis.hypothesis_id for r in revise)

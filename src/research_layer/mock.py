@@ -46,6 +46,7 @@ def _issue(
     concern: str,
     test: str,
     evidence_ids: tuple[str, ...] = (),
+    blocker_kind: str = "design",
 ) -> ChallengeIssue:
     return ChallengeIssue(
         issue_id=issue_id,
@@ -54,6 +55,7 @@ def _issue(
         concern=concern,
         required_test=test,
         evidence_ids=evidence_ids,
+        blocker_kind=blocker_kind,  # type: ignore[arg-type]
     )
 
 
@@ -213,13 +215,14 @@ class MockProvider:
             verdict = "reject"
         elif self.scenario == "always_revise":
             round_number = p["round"]
+            category = ("statistical", "cost", "data")[(round_number - 1) % 3]
             issues = (
                 _issue(
                     f"unresolved-defect-r{round_number}",
-                    "statistical",
+                    category,
                     "blocking",
-                    f"Round {round_number} still has an unresolved multiple-testing defect.",
-                    "Register all trials and correct inference for the search.",
+                    f"Round {round_number} still has an unresolved {category} defect.",
+                    "Resolve the defect with a pre-registered design change.",
                 ),
             )
             verdict = "revise"
@@ -234,6 +237,41 @@ class MockProvider:
                     (evidence_id,),
                 ),
             )
+            verdict = "revise"
+        elif self.scenario == "data_blocker":
+            issues = (
+                _issue(
+                    "missing-vintage-field",
+                    "data",
+                    "blocking",
+                    "The membership file has no revision vintage date, so point-in-time "
+                    "membership cannot be reconstructed.",
+                    "Provide an audited vintage/revision field for every interval.",
+                    blocker_kind="data",
+                ),
+            )
+            verdict = "revise"
+        elif self.scenario == "same_category":
+            if h.revision == 1:
+                issues = (
+                    _issue(
+                        "economic-overlap-1",
+                        "economic",
+                        "blocking",
+                        "The signal may be a size exposure rather than reversal.",
+                        "Control for size in the ranking.",
+                    ),
+                )
+            else:
+                issues = (
+                    _issue(
+                        "economic-overlap-2",
+                        "economic",
+                        "blocking",
+                        "The same size exposure still explains the residual spread.",
+                        "Show the effect within size buckets.",
+                    ),
+                )
             verdict = "revise"
         elif self.scenario == "defense_wins":
             issues = (
@@ -252,10 +290,10 @@ class MockProvider:
         verdicts = tuple(
             PriorIssueVerdict(
                 issue_id=row["issue_id"],
-                status="still_open" if self.scenario == "stable" else "resolved",
+                status="still_open" if self.scenario in {"stable", "data_blocker"} else "resolved",
                 rationale=(
                     "The defect is unchanged."
-                    if self.scenario == "stable"
+                    if self.scenario in {"stable", "data_blocker"}
                     else "The revision changed the design that caused this defect."
                 ),
             )

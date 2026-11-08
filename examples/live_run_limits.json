@@ -4,7 +4,7 @@
   "max_hypotheses": 3,
   "max_calls": 50,
   "max_total_tokens": 600000,
-  "max_output_tokens": 16384,
+  "max_output_tokens": 32000,
   "max_input_bytes": 200000,
   "max_concurrency": 3,
   "call_timeout_seconds": 300.0,

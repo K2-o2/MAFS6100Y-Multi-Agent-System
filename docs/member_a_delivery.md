@@ -16,9 +16,9 @@
 
 ### 2. 模型适配
 
-- [x] `DeepSeekProvider`：Chat Completions + JSON mode + system prompt 内嵌 JSON Schema。
-- [x] 角色路由：C1/C4 → `deepseek-v4-pro` + thinking high；C2/C3/C5 → `deepseek-flash` + thinking disabled。
-- [x] 空 content、截断、缺 usage、HTTP 429/5xx/401 分类处理；SDK 隐式重试关闭。
+- [x] `DeepSeekProvider`：Responses API + strict JSON Schema；发送前归一化 `format: date` 并补全 `required`。
+- [x] **全部讨论角色默认 `deepseek-flash`（DeepSeek-V4.1-Flash-1017）**；C1/C4 thinking high，其余 disabled；`DEEPSEEK_REASONING_MODEL` 仅作可选覆盖。
+- [x] empty/incomplete/截断/缺 usage/HTTP 429/5xx/401 分类处理；SDK 隐式重试关闭。
 - [x] `--provider deepseek` 与 `DEEPSEEK_*` 环境变量；OpenAI Responses 适配器保留。
 - [x] 用 HTTP MockTransport 验证真实 SDK 线格式、路由和完整 16 次调用的辩论流程。
 
@@ -40,7 +40,7 @@
 
 - [x] `docs/debate_protocol.md`：对象、状态机、校验、停止规则、预算、失败语义、评估计划。
 - [x] README、architecture、interface_contract、`sandbox/README.md` 同步；`.env.example` 增加 DeepSeek 变量。
-- [x] 98 项测试；新增 ledger 单测、辩论场景、DeepSeek Responses 传输、美股证据和 sandbox 数学测试。
+- [x] 111 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、gateway 契约与 workbench API 测试。
 
 ### 6. 真实 API 运行与修复
 
@@ -56,13 +56,42 @@
 | C1 因句号报错 | universe 末尾多一个句点导致严格相等失败 | scope 文本归一化（空白/大小写/尾标点），真实 scope 变更仍拒绝 |
 | C5 revision 错位 | 计划写 revision 1，假设已是 2 | prompt 明确复制 revision；错误信息打印 expected/got |
 
+全 flash 的 `runs/live-flash-09`（2 候选 × 2 轮）15 次调用、223,094 token、约 **$0.059**、约 8 分钟；C4 抓到 membership/leakage/动量混淆/统计功效/退市幸存等具体问题，但两个候选都在第 2 轮仍有 blocking issue，状态 `inconclusive`、0 计划。全 flash 的批评质量与 pro 接近，成本约为 pro 的 1/4，速度约 2 倍。
+
 `runs/live-deepseek-07` 的最终结果：3 候选、3 轮、25 次调用、319,771 token、估算 $0.248、22 分钟；H3 收敛并生成 revision=2 的计划（8 个测试覆盖 7 条 sustained issue），H1/H2 撞到轮数上限，状态 `inconclusive`。
+
+### 7. v3 协议规则
+
+- [x] `ChallengeIssue.blocker_kind`（formula/design/data），C4 在 prompt 中标注。
+- [x] 数据型 blocking issue 在公式未变的修订后仍 `still_open` → 编排器强制 reject，审计 `candidate_marked_untestable`。
+- [x] 一轮只新增同类别 issue 且公式未变 → 提前 `stable`，审计 `debate_stable(reason=same_category)`。
+- [x] mock 场景 `data_blocker` / `same_category` 与单测覆盖。
+
+### 8. ExecutionGateway 接缝
+
+- [x] `sandbox/gateway.py` 实现 `ExecutionGateway`，把 sandbox 结果包装成 `ExecutionBundle`（`is_mock=True`、`inconclusive`）。
+- [x] `research execute --plan ...` 与 `research run --execute sandbox`；产物写入 `execution/<plan>.json`，通过 `validate_execution`。
+- [x] `run --execute sandbox` 离线 demo 实测 2 份计划全部执行。
+
+### 9. C4 种子缺陷基准
+
+- [x] 8 个种子：未来函数、幸存者、微盘、多重检验、成本、不可得字段、regime 错配、sound control。
+- [x] 类别 + 关键词 + blocking 评分；限流/无效输出有界重试与节流；输出 JSON + Markdown。
+- [x] 全 flash 实测 **8/8**：7 个缺陷种子全部命中 blocking，sound control 0 blocking；21.5k in / 33.1k out，约 **$0.023**。
+
+### 10. 研究前端
+
+- [x] `web/`：React + TypeScript + Plotly，Factor Lab 风格；esbuild 构建（规避 Rollup native binding 的签名问题）。
+- [x] Issues 矩阵（候选 × 轮次）、C1–C5 辩论时间线、公式 diff、裁决/辩护/计划卡片。
+- [x] Factor 面板：公式、Rank IC/ICIR/净价差/覆盖率、年度 IC、分层收益；可一键调用 sandbox 评估。
+- [x] `research serve` 只读 API + 静态站点；`/api/runs`、`/api/runs/<id>`、`/evaluate`、`/api/benchmarks`。
+- [x] 截图 `docs/assets/workbench.png`；`web/README.md`。
 
 ## 验证记录
 
 | 检查 | 结果 |
 | --- | --- |
-| `pytest -q` | 98 passed |
+| `pytest -q` | 111 passed |
 | `ruff check .` | All checks passed |
 | `ruff format --check .` | 通过 |
 | 离线 Demo `pass` | 2 plans / 10 calls / `plans_ready` |
@@ -75,17 +104,21 @@
 | Sandbox `-return(close,5)`，2018–2021，30 只 | Rank IC 0.0197 / ICIR 0.072 / 987 信号日 / 覆盖率 99.95% |
 | Sandbox 证据回灌 | `sandbox --evidence-out` → `research run --evidence` 成功 |
 | 真实 DeepSeek 调用 | 已完成 `runs/live-deepseek-07`：25 次调用、319,771 token、约 $0.248、1 份计划、`inconclusive` |
-| Sandbox 评价该计划 | Rank IC 0.0286、ICIR 0.129、15 bps 净价差 0.64%、2020 年 IC −0.0396 |
+| Sandbox 评价该计划 | Rank IC 0.0232（150 只）/ 0.0286（100 只）、2020 年 IC 为负 |
+| 全 flash `live-flash-09` | 15 calls / 223,094 token / 约 $0.059 / 0 plans / `inconclusive` |
+| `run --execute sandbox` | 2 份计划全部生成 `ExecutionBundle`（`is_mock=True`） |
+| C4 种子缺陷基准（8k） | **8/8**，约 $0.023；sound control 0 blocking |
+| 前端构建 | `npm --prefix web run build`（esbuild）通过；`research serve` 托管 `/` 与 `/api` |
 
 ## 未完成 / 限制
 
 - 真实运行只覆盖 DeepSeek 一个账号/模型版本；错误码与限流行为仍以官方文档为准。
 - 辩论默认只吃元数据证据；sandbox 的 validation 观测是可选回灌，存在 snooping 风险，正式实证裁决仍需 B 的 C7。
-- `resolved` 依赖“C4 未再提出”的信号，存在沉默型缺陷风险；账本保留全部历史供人审。
+- `resolved` 依赖 C4 显式 `resolved` + `revision_delta`；仍可能低估沉默型缺陷，账本保留完整历史供人审。
 - `content-*` 快照只对参考文件做内容哈希；个股文件内容变化但大小不变时无法察觉。正式快照仍由 B 的 `DataService` 提供。
 - 没有自动断点恢复；失败后重新开新目录。
-- 前端回放页未做（已确认为后续可选项）。
-- H1/H2 在真实运行中撞到轮数上限；数据型 blocker 目前只靠 prompt 引导，缺少确定性的“不可检验”裁决。
+- 全 flash 的 2 候选 × 2 轮运行仍可能 0 计划（`live-flash-09`）；更少轮次更适合探索，正式结论需要 3 轮或更窄的问题。
+- 前端目前只读 run 目录；发起新 run、编辑公式和 benchmark 视图尚未接入。
 
 ## 交给成员 B
 
@@ -97,4 +130,4 @@ B 的分支 `feature/quant-phase1-contracts` 基于 A 的 `b93eaa8`，已提出�
 - [ ] 复权、`Adj_MktCap` 单位、成分区间端点、退市与缺股处理、行业可用时间。
 - [ ] 阶段 3 的 gateway 调用顺序：C5 → B 执行 → C7 → 回到 C1 最终裁决。
 
-A 侧的下一步：种子缺陷基准与消融（M4）→ 可选前端回放（M5）→ 与 B 的 ExecutionGateway 集成（M6）。
+A 侧的下一步：把 benchmark 结果接进 UI、做有/无辩护和 1/2/3 轮的消融、与 B 的真实 C6/C7 对接（M6）。

@@ -78,11 +78,11 @@ uv run research run \
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `DEEPSEEK_API_KEY` | 无（必填） | 只在进程环境变量中读取 |
-| `DEEPSEEK_MODEL` | `deepseek-flash` | C2/C3/C5 使用的低成本模型 |
-| `DEEPSEEK_REASONING_MODEL` | `deepseek-v4-pro` | C1/C4 使用的推理模型 |
+| `DEEPSEEK_MODEL` | `deepseek-flash` | **全部角色**使用的模型（DeepSeek-V4.1-Flash-1017） |
+| `DEEPSEEK_REASONING_MODEL` | 空 | 可选：仅把 C1/C4 路由到其他模型；默认不设 |
 | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | OpenAI 兼容端点 |
 
-适配器使用 **Responses API + `text.format` JSON Schema**（DeepSeek 的 strict schema 只接受少数字符串 format，`date` 字段在发送前会归一化；本地 Pydantic 仍做最终校验）。thinking 按角色显式开关：C1/C4 用 `reasoning.effort=high`，其余用 `none`。真实 3 候选、3 轮运行实测 25 次调用、约 32 万 token、**约 $0.25**、20 分钟出头；2 候选、2 轮约减半。Mock 与 HTTP MockTransport 测试不产生费用。
+适配器使用 **Responses API + `text.format` JSON Schema**（DeepSeek 的 strict schema 只接受少数字符串 format，`date` 字段在发送前会归一化；本地 Pydantic 仍做最终校验）。**所有讨论角色默认都用 `deepseek-flash`（V4.1-Flash-1017）**；thinking 仍按角色开关：C1/C4 用 `reasoning.effort=high`，其余 `none`。`DEEPSEEK_REASONING_MODEL` 只是可选的实验性覆盖。全 flash 的 3 候选 3 轮运行约 30 万 token、**约 $0.06–0.10**；2 候选 2 轮更省。Mock 与 HTTP MockTransport 测试不产生费用。
 
 ### 真实运行观察（`runs/live-deepseek-07`）
 
@@ -108,6 +108,38 @@ python -m sandbox.run --data-root data \
 
 实测示例：`-return(close, 5)` 在 2018–2021、30 只样本上 Rank IC 0.0197、ICIR 0.072、987 个信号日、覆盖率 99.95%；这是样本受限的开发观测，不是因子有效性结论。完整口径与偏差见 [`sandbox/README.md`](sandbox/README.md)。
 
+## C4 种子缺陷基准
+
+```bash
+python -m benchmarks.seed_defects --provider deepseek --output runs/bench-c4-01
+```
+
+8 个种子（未来函数、幸存者偏差、微盘暴露、多重检验、成本忽略、不可得字段、regime 错配、sound control），每个只调用一次 C4，命中率按“类别 + 关键词 + 是否 blocking”评分。全 flash 实测 **8/8**（7 个缺陷种子全部命中 blocking；sound control 0 blocking），21,519 in / 33,121 out token，约 **$0.023**。CI 可只用 `--provider mock` 跑通流程。
+
+## 执行网关（阶段 3 接缝）
+
+```bash
+python -m research_layer execute --plan runs/live-flash-09/plans/<plan>.json \
+  --data-root data --output runs/exec-01
+python -m research_layer run ... --execute sandbox
+```
+
+`sandbox/gateway.py` 实现 `ExecutionGateway`，把参考评价结果包装成合法的 `ExecutionBundle`（`is_mock=True`、`inconclusive`），由 `validate_execution` 校验。它不替代 B 的 C6/C7；正式结果必须来自 B。
+
+## 研究前端
+
+```bash
+npm --prefix web install
+npm --prefix web run build
+python -m research_layer serve --port 8765
+```
+
+打开 `http://127.0.0.1:8765`。
+
+![Research workbench](docs/assets/workbench.png)
+
+左侧选择 run；顶部是 issue 矩阵（每个候选 × 每轮的状态），中间是 C1–C5 的辩论时间线，右侧是因子公式、Rank IC/ICIR/净价差/覆盖率与年度 IC、分层收益图；没有评估时可直接点 evaluate 调用 sandbox。前端用 esbuild 构建（`web/build.mjs`），Vite 只用于 `npm run dev` 的 HMR；构建产物在 `web/dist`，被 Git 忽略。
+
 ## 代码与文档
 
 | 路径 | 内容 |
@@ -123,7 +155,11 @@ python -m sandbox.run --data-root data \
 | `src/research_layer/runtime.py` | 模型预算、并发、超时、重试与审计 |
 | `src/research_layer/providers.py` | DeepSeek 与 OpenAI 适配器、角色路由 |
 | `src/research_layer/us_data.py` | 美股只读元数据与 PIT 成分证据 |
-| `sandbox/` | 开发用美股参考执行器（纯标准库，不进 wheel） |
+| `sandbox/` | 开发用美股参考执行器与 `ExecutionGateway` 适配器 |
+| `benchmarks/seed_defects.py` | C4 种子缺陷基准 |
+| `web/` | React + Plotly 研究前端（esbuild 构建） |
+| `src/research_layer/web.py` | 只读 API 与静态站点 |
+| `tools/analyze_run.py` | 单次运行的成本、账本与修订分析 |
 | `src/research_layer/execution.py` | 成员 B 的 ExecutionGateway 与结果校验 |
 | `examples/`、`schemas/` | 可验证的 JSON 示例及导出的 JSON Schema |
 

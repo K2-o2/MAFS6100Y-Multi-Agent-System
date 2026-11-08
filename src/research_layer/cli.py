@@ -60,6 +60,7 @@ async def execute_run(
     provider: ModelProvider,
     limits: RunLimits,
     output: Path,
+    gateway: object | None = None,
 ) -> None:
     await asyncio.to_thread(output.mkdir, parents=True, exist_ok=False)
     audit = AuditLog(output / "events.jsonl")
@@ -74,6 +75,21 @@ async def execute_run(
         plans_dir.mkdir()
         for plan in result.plans:
             save_json(plans_dir / f"{plan.plan_id}.json", plan)
+        if gateway is not None and result.plans:
+            execution_dir = output / "execution"
+            execution_dir.mkdir()
+            for plan in result.plans:
+                bundle = await gateway.execute(plan)  # type: ignore[attr-defined]
+                save_json(execution_dir / f"{plan.plan_id}.json", bundle)
+                runtime.audit.emit(
+                    "plan_executed",
+                    plan_id=plan.plan_id,
+                    gateway=getattr(gateway, "name", "gateway"),
+                    status=bundle.result.status,
+                    validation=bundle.validation.decision,
+                    is_mock=bundle.result.is_mock,
+                )
+            print(f"Executed {len(result.plans)} plan(s) via {getattr(gateway, 'name', 'gateway')}")
         (output / "report.md").write_text(render_report(result), encoding="utf-8")
         print(f"{result.status}: {len(result.plans)} plan(s), {result.calls} model attempts")
         print(f"Report: {(output / 'report.md').resolve()}")
@@ -109,6 +125,12 @@ def parser() -> argparse.ArgumentParser:
                 "--evidence", type=Path, help="EvidencePacket JSON instead of local inventory"
             )
             run.add_argument("--provider", choices=("mock", "openai", "deepseek"), default="mock")
+            run.add_argument(
+                "--execute",
+                choices=("none", "sandbox"),
+                default="none",
+                help="Run the sandbox reference ExecutionGateway on each plan",
+            )
         else:
             run.add_argument(
                 "--scenario",
@@ -126,6 +148,17 @@ def parser() -> argparse.ArgumentParser:
     inspect.add_argument("--data-root", type=Path, default=Path("data"))
     inspect.add_argument("--as-of", type=date.fromisoformat, required=True)
     inspect.add_argument("--output", type=Path)
+    execute = sub.add_parser("execute")
+    execute.add_argument("--plan", type=Path, required=True)
+    execute.add_argument("--data-root", type=Path, default=Path("data"))
+    execute.add_argument("--output", type=Path, required=True)
+    execute.add_argument("--max-assets", type=int, default=150)
+    serve = sub.add_parser("serve")
+    serve.add_argument("--runs", type=Path, default=Path("runs"))
+    serve.add_argument("--data-root", type=Path, default=Path("data"))
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--web-dist", type=Path, default=Path("web/dist"))
     export = sub.add_parser("export-schemas")
     export.add_argument("--output", type=Path, default=Path("schemas"))
     return p
@@ -135,6 +168,23 @@ def main() -> int:
     args = parser().parse_args()
     provider = None
     try:
+        if args.command == "serve":
+            from .web import serve
+
+            serve(args.runs, args.data_root, args.host, args.port, args.web_dist)
+            return 0
+        if args.command == "execute":
+            from sandbox.gateway import SandboxGateway
+
+            from .execution import execution_summary
+
+            plan = contracts.ExperimentPlan.model_validate_json(args.plan.read_text())
+            gateway = SandboxGateway(args.data_root, max_assets=args.max_assets)
+            bundle = asyncio.run(gateway.execute(plan))
+            args.output.mkdir(parents=True, exist_ok=False)
+            save_json(args.output / "bundle.json", bundle)
+            print(execution_summary(plan, bundle))
+            return 0
         if args.command == "export-schemas":
             export_schemas(args.output)
             return 0
@@ -175,7 +225,15 @@ def main() -> int:
             provider = deepseek_from_env()
         else:
             provider = MockProvider(getattr(args, "scenario", "pass"))
-        asyncio.run(_run_and_close(request, evidence, provider, limits, args.output))
+        gateway = None
+        if args.command == "run" and getattr(args, "execute", "none") == "sandbox":
+            from sandbox.gateway import SandboxGateway
+
+            root = args.data_root or Path("data")
+            gateway = SandboxGateway(root)
+        asyncio.run(
+            _run_and_close(request, evidence, provider, limits, args.output, gateway=gateway)
+        )
         return 0
     except (Exception, KeyboardInterrupt) as exc:
         if isinstance(exc, (ValueError, FileNotFoundError, FileExistsError, ValidationError)):
@@ -191,9 +249,10 @@ async def _run_and_close(
     provider: ModelProvider,
     limits: RunLimits,
     output: Path,
+    gateway: object | None = None,
 ) -> None:
     try:
-        await execute_run(request, evidence, provider, limits, output)
+        await execute_run(request, evidence, provider, limits, output, gateway=gateway)
     finally:
         close = getattr(provider, "aclose", None)
         if close:

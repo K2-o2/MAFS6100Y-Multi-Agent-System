@@ -5,6 +5,8 @@
 .env.*
 !.env.example
 /runs/
+node_modules/
+*.tsbuildinfo
 # Python and tooling
 .venv/
 __pycache__/
