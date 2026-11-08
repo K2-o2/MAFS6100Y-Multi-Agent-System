@@ -4,13 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mafs-research-layer"
-version = "0.1.0"
-description = "Hypothesis-driven C1–C5 research orchestration for MAFS6100Y"
+version = "0.3.0"
+description = "Adversarial C1–C5 research orchestration for MAFS6100Y"
 requires-python = ">=3.11"
 dependencies = ["pydantic>=2.10,<3"]
 
 [project.optional-dependencies]
 openai = ["openai>=2.0,<3"]
+sandbox = ["polars>=1"]
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "pytest-asyncio>=1,<2", "ruff>=0.12,<1"]

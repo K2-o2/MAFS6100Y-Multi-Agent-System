@@ -1,0 +1,31 @@
+{
+  "schema_version": "0.1.0",
+  "research_id": "us-reversal-debate",
+  "question": "Can a liquid, cost-surviving short-horizon reversal signal in historical S&P 500 constituents be distinguished from size, liquidity and volatility exposures, and is any residual effect stable across subperiods?",
+  "universe": "Historical S&P 500 members selected by point-in-time membership intervals on each signal date; CRSP PERMNO identifiers",
+  "research_as_of": "2022-12-01",
+  "splits": {
+    "schema_version": "0.1.0",
+    "train": {
+      "schema_version": "0.1.0",
+      "start": "2000-01-01",
+      "end": "2019-12-01"
+    },
+    "validation": {
+      "schema_version": "0.1.0",
+      "start": "2020-01-01",
+      "end": "2022-12-01"
+    },
+    "holdout": {
+      "schema_version": "0.1.0",
+      "start": "2023-01-01",
+      "end": "2024-12-01"
+    }
+  },
+  "constraints": [
+    "Use only OHLCV and market-cap fields available at the signal date; no fundamentals or news data.",
+    "Do not inspect or tune against holdout or decay data.",
+    "Require point-in-time membership and explicit transaction costs.",
+    "Treat the proposed conceptual expression as a proposal for C6, not an executed or validated factor."
+  ]
+}

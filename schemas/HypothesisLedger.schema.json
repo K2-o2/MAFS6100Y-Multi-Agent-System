@@ -1,0 +1,279 @@
+{
+  "$defs": {
+    "ChallengeIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "issue_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "leakage",
+            "selection",
+            "economic",
+            "statistical",
+            "cost",
+            "data",
+            "horizon"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "blocking",
+            "test_required",
+            "advisory"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "concern": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Concern",
+          "type": "string"
+        },
+        "required_test": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Required Test",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "blocker_kind": {
+          "default": "design",
+          "enum": [
+            "formula",
+            "design",
+            "data"
+          ],
+          "title": "Blocker Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issue_id",
+        "category",
+        "severity",
+        "concern",
+        "required_test"
+      ],
+      "title": "ChallengeIssue",
+      "type": "object"
+    },
+    "DefenseStatement": {
+      "additionalProperties": false,
+      "description": "C3's response to one issue. Accepting a defect and contesting it are both auditable.",
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "issue_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "stance": {
+          "enum": [
+            "accept",
+            "contest"
+          ],
+          "title": "Stance",
+          "type": "string"
+        },
+        "argument": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Argument",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "proposed_change": {
+          "anyOf": [
+            {
+              "maxLength": 12000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proposed Change"
+        }
+      },
+      "required": [
+        "issue_id",
+        "stance",
+        "argument"
+      ],
+      "title": "DefenseStatement",
+      "type": "object"
+    },
+    "IssueRecord": {
+      "additionalProperties": false,
+      "description": "One row of the debate ledger: the issue, its state, C3's defense and C1's ruling.",
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "issue": {
+          "$ref": "#/$defs/ChallengeIssue"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "answered",
+            "sustained",
+            "overruled",
+            "resolved"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "defense": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DefenseStatement"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ruling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IssueRuling"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "first_round": {
+          "exclusiveMinimum": 0,
+          "title": "First Round",
+          "type": "integer"
+        },
+        "last_round": {
+          "exclusiveMinimum": 0,
+          "title": "Last Round",
+          "type": "integer"
+        },
+        "repeats": {
+          "default": 0,
+          "title": "Repeats",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "issue",
+        "status",
+        "first_round",
+        "last_round"
+      ],
+      "title": "IssueRecord",
+      "type": "object"
+    },
+    "IssueRuling": {
+      "additionalProperties": false,
+      "description": "C1's per-issue adjudication. A sustained defect blocks; an overruled one does not.",
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "issue_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "ruling": {
+          "enum": [
+            "sustained",
+            "overruled"
+          ],
+          "title": "Ruling",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issue_id",
+        "ruling",
+        "rationale"
+      ],
+      "title": "IssueRuling",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "hypothesis_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Hypothesis Id",
+      "type": "string"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/IssueRecord"
+      },
+      "title": "Issues",
+      "type": "array"
+    }
+  },
+  "required": [
+    "hypothesis_id",
+    "issues"
+  ],
+  "title": "HypothesisLedger",
+  "type": "object"
+}

@@ -1,0 +1,98 @@
+{
+  "$defs": {
+    "DefenseStatement": {
+      "additionalProperties": false,
+      "description": "C3's response to one issue. Accepting a defect and contesting it are both auditable.",
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "issue_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "stance": {
+          "enum": [
+            "accept",
+            "contest"
+          ],
+          "title": "Stance",
+          "type": "string"
+        },
+        "argument": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Argument",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "proposed_change": {
+          "anyOf": [
+            {
+              "maxLength": 12000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proposed Change"
+        }
+      },
+      "required": [
+        "issue_id",
+        "stance",
+        "argument"
+      ],
+      "title": "DefenseStatement",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "hypothesis_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Hypothesis Id",
+      "type": "string"
+    },
+    "revision": {
+      "exclusiveMinimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "defenses": {
+      "items": {
+        "$ref": "#/$defs/DefenseStatement"
+      },
+      "title": "Defenses",
+      "type": "array"
+    }
+  },
+  "required": [
+    "hypothesis_id",
+    "revision",
+    "defenses"
+  ],
+  "title": "DefenseReport",
+  "type": "object"
+}

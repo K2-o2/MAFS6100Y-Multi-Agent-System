@@ -1,4 +1,13 @@
-"""Deterministic development double. It does not read prices or simulate financial performance."""
+"""Deterministic development double. It does not read prices or simulate financial performance.
+
+Scenarios exercise the debate protocol, not market outcomes:
+- pass: one test_required issue, C3 accepts, C1 sustains, C5 designs around it.
+- revise_once: a blocking issue forces one revision; the second round passes.
+- reject: a blocking leakage defect ends the candidate.
+- always_revise: a new blocking defect appears every round until the round cap.
+- stable: the challenger repeats the same defect, so the ledger cannot grow and the run stops.
+- defense_wins: C3 contests a blocking issue and C1 overrules it, allowing advancement.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +17,8 @@ from typing import Literal
 from .contracts import (
     ChallengeIssue,
     ChallengeReport,
+    DefenseReport,
+    DefenseStatement,
     EvidenceAssessment,
     EvidenceClaim,
     EvidencePacket,
@@ -16,20 +27,42 @@ from .contracts import (
     Hypothesis,
     HypothesisBatch,
     HypothesisDecision,
+    IssueRuling,
     PlannedTest,
+    PriorIssueVerdict,
     ResearchBrief,
     ResearchRequest,
     RoundDecision,
 )
 from .runtime import ModelRequest, ModelResponse
 
+Scenario = Literal["pass", "revise_once", "reject", "always_revise", "stable", "defense_wins"]
+
+
+def _issue(
+    issue_id: str,
+    category: str,
+    severity: str,
+    concern: str,
+    test: str,
+    evidence_ids: tuple[str, ...] = (),
+    blocker_kind: str = "design",
+) -> ChallengeIssue:
+    return ChallengeIssue(
+        issue_id=issue_id,
+        category=category,  # type: ignore[arg-type]
+        severity=severity,  # type: ignore[arg-type]
+        concern=concern,
+        required_test=test,
+        evidence_ids=evidence_ids,
+        blocker_kind=blocker_kind,  # type: ignore[arg-type]
+    )
+
 
 class MockProvider:
     name = "deterministic-mock"
 
-    def __init__(
-        self, scenario: Literal["pass", "revise_once", "reject", "always_revise"] = "pass"
-    ):
+    def __init__(self, scenario: Scenario = "pass"):
         self.scenario = scenario
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
@@ -62,151 +95,360 @@ class MockProvider:
                 limitations=evidence.limitations,
             )
         elif operation == "hypotheses":
-            if "revisions" in p:
-                hypotheses = []
-                for review in p["revisions"]:
-                    old = Hypothesis.model_validate(review["hypothesis"])
-                    hypotheses.append(
-                        old.model_copy(
-                            update={
-                                "revision": old.revision + 1,
-                                "mechanism": old.mechanism
-                                + " Test the liquidity alternative separately.",
-                            }
-                        )
-                    )
-            else:
-                hypotheses = [
-                    Hypothesis(
-                        hypothesis_id=f"h-{index}",
-                        brief_id=p["brief"]["brief_id"],
-                        revision=1,
-                        title="Short-horizon reversal"
-                        if index == 1
-                        else "Medium-horizon continuation",
-                        mechanism=(
-                            "Temporary liquidity demand may reverse."
-                            if index == 1
-                            else "Slow information diffusion may produce continuation."
-                        ),
-                        prediction="Signed rank IC should remain positive after controls.",
-                        conceptual_expression=(
-                            "-return(close, 5)"
-                            if index == 1
-                            else "return(close, 60) - return(close, 5)"
-                        ),
-                        required_fields=("close",),
-                        lookback_days=5 if index == 1 else 60,
-                        holding_period_days=5,
-                        direction="positive",
-                        evidence_ids=(p["evidence"]["items"][0]["evidence_id"],),
-                        assumptions=(
-                            "Economic mechanism is untested; transaction costs may erase it.",
-                        ),
-                        falsification="Reject if validation rank IC <= 0 or costs erase alpha.",
-                    )
-                    for index in range(1, min(p["max_hypotheses"], 2) + 1)
-                ]
-            value = HypothesisBatch(hypotheses=tuple(hypotheses))
+            value = self._hypotheses(p)
         elif operation == "challenge":
-            h = Hypothesis.model_validate(p["hypothesis"])
-            needs_revision = (
-                self.scenario == "always_revise"
-                or self.scenario == "revise_once"
-                and h.revision == 1
-            )
-            verdict = (
-                "reject" if self.scenario == "reject" else "revise" if needs_revision else "pass"
-            )
-            value = ChallengeReport(
-                challenge_id=f"c-{h.hypothesis_id}-r{h.revision}",
-                hypothesis_id=h.hypothesis_id,
-                revision=h.revision,
-                verdict=verdict,
-                issues=(
-                    ChallengeIssue(
-                        issue_id="liquidity-confounding",
-                        category="economic",
-                        severity="blocking"
-                        if needs_revision or verdict == "reject"
-                        else "test_required",
-                        concern="Liquidity demand could explain the apparent effect.",
-                        required_test="Compare results with liquidity controls and costs.",
-                    ),
-                ),
-                alternative_explanation="A liquidity premium may explain any observed effect.",
-            )
+            value = self._challenge(p)
+        elif operation == "defense":
+            value = self._defense(p)
         elif operation == "chair_decision":
-            value = RoundDecision(
-                decisions=tuple(
-                    HypothesisDecision(
-                        hypothesis_id=c["hypothesis_id"],
-                        revision=c["revision"],
-                        action={"pass": "advance", "revise": "revise", "reject": "reject"}[
-                            c["verdict"]
-                        ],
-                        rationale="Follow the independent review; evidence remains untested.",
-                    )
-                    for c in p["challenges"]
-                )
-            )
+            value = self._chair(p)
         elif operation == "design":
-            r = ResearchRequest.model_validate(p["request"])
-            h = Hypothesis.model_validate(p["hypothesis"])
-            c = ChallengeReport.model_validate(p["challenge"])
-            tests = tuple(
-                PlannedTest(
-                    test_id=f"test-{issue.issue_id}",
-                    purpose=issue.concern,
-                    procedure=issue.required_test,
-                    addresses_issue_ids=(issue.issue_id,),
-                )
-                for issue in c.issues
-            ) + (
-                PlannedTest(
-                    test_id="temporal-integrity",
-                    purpose="Prevent leakage and selection bias.",
-                    procedure="Audit PIT membership, positive signal lag, adjustment conventions "
-                    "and purge overlapping label intervals at each boundary.",
-                    addresses_issue_ids=(),
-                ),
-                PlannedTest(
-                    test_id="robustness",
-                    purpose="Control statistical selection.",
-                    procedure="Register all trials; compare subperiods and label permutations; "
-                    "adjust inference for serial dependence and multiple testing.",
-                    addresses_issue_ids=(),
-                ),
-            )
-            value = ExperimentPlan(
-                plan_id=f"plan-{h.hypothesis_id}-r{h.revision}",
-                research_id=r.research_id,
-                hypothesis_id=h.hypothesis_id,
-                revision=h.revision,
-                snapshot_id=p["evidence"]["snapshot_id"],
-                universe=r.universe,
-                factor=FactorProposal(
-                    conceptual_expression=h.conceptual_expression,
-                    required_fields=h.required_fields,
-                    lookback_days=h.lookback_days,
-                    direction=h.direction,
-                ),
-                splits=r.splits,
-                holding_period_days=h.holding_period_days,
-                signal_lag_days=1,
-                rebalance_every_days=5,
-                purge_calendar_days=10,
-                costs_bps=(0, 5, 10, 20),
-                metrics=("rank_ic", "ic_ir", "sharpe", "max_drawdown", "turnover"),
-                tests=tests,
-                point_in_time_membership=True,
-                holdout_policy="locked_until_spec_and_parameters_frozen",
-                rejection_criteria=(
-                    h.falsification,
-                    "Reject on temporal-integrity failures or unstable subperiod signs.",
-                ),
-            )
+            value = self._design(p)
         else:
             raise ValueError(f"unknown mock operation: {operation}")
         # Synthetic usage is explicitly a test accounting fixture, not a tokenizer measurement.
         return ModelResponse(value.model_dump_json(), input_tokens=100, output_tokens=200)
+
+    def _hypotheses(self, p: dict) -> HypothesisBatch:
+        if "revisions" in p:
+            hypotheses = []
+            for item in p["revisions"]:
+                old = Hypothesis.model_validate(item["hypothesis"])
+                issues = item.get("sustained_issues", [])
+                addressed = "; ".join(row["issue_id"] for row in issues) or "no open issue"
+                hypotheses.append(
+                    old.model_copy(
+                        update={
+                            "revision": old.revision + 1,
+                            "mechanism": old.mechanism
+                            + f" Revised to address sustained issues: {addressed}.",
+                            "assumptions": (
+                                *old.assumptions,
+                                "Revision targets the sustained defects.",
+                            ),
+                        }
+                    )
+                )
+            return HypothesisBatch(hypotheses=tuple(hypotheses))
+        hypotheses = []
+        for index in range(1, min(p["max_hypotheses"], 2) + 1):
+            hypotheses.append(
+                Hypothesis(
+                    hypothesis_id=f"h-{index}",
+                    brief_id=p["brief"]["brief_id"],
+                    revision=1,
+                    title="Short-horizon reversal" if index == 1 else "Medium-horizon continuation",
+                    mechanism=(
+                        "Temporary liquidity demand may reverse."
+                        if index == 1
+                        else "Slow information diffusion may produce continuation."
+                    ),
+                    prediction="Signed rank IC should remain positive after controls.",
+                    conceptual_expression=(
+                        "-return(close, 5)"
+                        if index == 1
+                        else "return(close, 60) - return(close, 5)"
+                    ),
+                    required_fields=("close",),
+                    lookback_days=5 if index == 1 else 60,
+                    horizon_tier="short",
+                    holding_period_days=5,
+                    direction="positive",
+                    evidence_ids=(p["evidence"]["items"][0]["evidence_id"],),
+                    assumptions=(
+                        "Economic mechanism is untested; transaction costs may erase it.",
+                    ),
+                    falsification="Reject if validation rank IC <= 0 or costs erase alpha.",
+                )
+            )
+        return HypothesisBatch(hypotheses=tuple(hypotheses))
+
+    def _challenge(self, p: dict) -> ChallengeReport:
+        h = Hypothesis.model_validate(p["hypothesis"])
+        evidence_id = p["evidence"]["items"][0]["evidence_id"]
+        if self.scenario == "pass":
+            issues = (
+                _issue(
+                    "liquidity-confounding",
+                    "economic",
+                    "test_required",
+                    "Liquidity demand could explain the apparent effect.",
+                    "Compare liquidity-controlled validation results and cost scenarios.",
+                    (evidence_id,),
+                ),
+            )
+            verdict = "pass"
+        elif self.scenario == "revise_once":
+            if h.revision == 1:
+                issues = (
+                    _issue(
+                        "liquidity-confounding",
+                        "economic",
+                        "blocking",
+                        "The mechanism is indistinguishable from a liquidity premium.",
+                        "Show the effect survives liquidity controls and a size-matched sample.",
+                        (evidence_id,),
+                    ),
+                )
+                verdict = "revise"
+            else:
+                issues = (
+                    _issue(
+                        "cost-sensitivity",
+                        "cost",
+                        "test_required",
+                        "The horizon may not survive round-trip costs.",
+                        "Report net performance across at least two cost scenarios.",
+                    ),
+                )
+                verdict = "pass"
+        elif self.scenario == "reject":
+            issues = (
+                _issue(
+                    "look-ahead-label",
+                    "leakage",
+                    "blocking",
+                    "The stated label may use information unavailable at the signal date.",
+                    "Audit the label construction and signal timestamp.",
+                    (evidence_id,),
+                ),
+            )
+            verdict = "reject"
+        elif self.scenario == "always_revise":
+            round_number = p["round"]
+            category = ("statistical", "cost", "data")[(round_number - 1) % 3]
+            issues = (
+                _issue(
+                    f"unresolved-defect-r{round_number}",
+                    category,
+                    "blocking",
+                    f"Round {round_number} still has an unresolved {category} defect.",
+                    "Resolve the defect with a pre-registered design change.",
+                ),
+            )
+            verdict = "revise"
+        elif self.scenario == "stable":
+            issues = (
+                _issue(
+                    "liquidity-confounding",
+                    "economic",
+                    "blocking",
+                    "The mechanism is indistinguishable from a liquidity premium.",
+                    "Show the effect survives liquidity controls and a size-matched sample.",
+                    (evidence_id,),
+                ),
+            )
+            verdict = "revise"
+        elif self.scenario == "data_blocker":
+            issues = (
+                _issue(
+                    "missing-vintage-field",
+                    "data",
+                    "blocking",
+                    "The membership file has no revision vintage date, so point-in-time "
+                    "membership cannot be reconstructed.",
+                    "Provide an audited vintage/revision field for every interval.",
+                    blocker_kind="data",
+                ),
+            )
+            verdict = "revise"
+        elif self.scenario == "same_category":
+            if h.revision == 1:
+                issues = (
+                    _issue(
+                        "economic-overlap-1",
+                        "economic",
+                        "blocking",
+                        "The signal may be a size exposure rather than reversal.",
+                        "Control for size in the ranking.",
+                    ),
+                )
+            else:
+                issues = (
+                    _issue(
+                        "economic-overlap-2",
+                        "economic",
+                        "blocking",
+                        "The same size exposure still explains the residual spread.",
+                        "Show the effect within size buckets.",
+                    ),
+                )
+            verdict = "revise"
+        elif self.scenario == "defense_wins":
+            issues = (
+                _issue(
+                    "size-exposure",
+                    "selection",
+                    "blocking",
+                    "The effect may be a small-cap exposure rather than the stated mechanism.",
+                    "Neutralize by market cap and re-test the signed prediction.",
+                    (evidence_id,),
+                ),
+            )
+            verdict = "revise"
+        else:
+            raise ValueError(f"unknown mock scenario: {self.scenario}")
+        verdicts = tuple(
+            PriorIssueVerdict(
+                issue_id=row["issue_id"],
+                status="still_open" if self.scenario in {"stable", "data_blocker"} else "resolved",
+                rationale=(
+                    "The defect is unchanged."
+                    if self.scenario in {"stable", "data_blocker"}
+                    else "The revision changed the design that caused this defect."
+                ),
+            )
+            for row in p.get("prior_blocking_issues", [])
+        )
+        return ChallengeReport(
+            challenge_id=f"c-{h.hypothesis_id}-r{h.revision}",
+            hypothesis_id=h.hypothesis_id,
+            revision=h.revision,
+            verdict=verdict,
+            issues=issues,
+            alternative_explanation="A known risk exposure may explain any observed effect.",
+            prior_issue_verdicts=verdicts,
+        )
+
+    def _defense(self, p: dict) -> DefenseReport:
+        h = Hypothesis.model_validate(p["hypothesis"])
+        evidence_id = p["evidence"]["items"][0]["evidence_id"]
+        contest = self.scenario == "defense_wins"
+        defenses = tuple(
+            DefenseStatement(
+                issue_id=issue["issue_id"],
+                stance="contest" if contest else "accept",
+                argument=(
+                    "The proposed control already separates this exposure from the mechanism."
+                    if contest
+                    else "The defect is real; the revision will change the design accordingly."
+                ),
+                evidence_ids=(evidence_id,) if contest else (),
+                proposed_change=None
+                if contest
+                else "Tighten the falsification condition and add the requested control.",
+            )
+            for issue in p["issues"]
+        )
+        return DefenseReport(
+            hypothesis_id=h.hypothesis_id,
+            revision=h.revision,
+            defenses=defenses,
+        )
+
+    def _chair(self, p: dict) -> RoundDecision:
+        decisions = []
+        for case in p["cases"]:
+            h = Hypothesis.model_validate(case["hypothesis"])
+            challenge = ChallengeReport.model_validate(case["challenge"])
+            new_ids = list(case["new_issue_ids"])
+            ledger = {row["issue_id"]: row for row in case["issue_ledger"]}
+            defense = case.get("defense")
+            stance = {d["issue_id"]: d["stance"] for d in (defense or {}).get("defenses", [])}
+            rulings = []
+            for issue_id in new_ids:
+                overruled = stance.get(issue_id) == "contest"
+                rulings.append(
+                    IssueRuling(
+                        issue_id=issue_id,
+                        ruling="overruled" if overruled else "sustained",
+                        rationale=(
+                            "The defense shows the control already addresses the concern."
+                            if overruled
+                            else "The defect remains after reviewing the defense."
+                        ),
+                    )
+                )
+            # The challenger must say whether each prior blocking issue was fixed; C1 follows it.
+            verdicts = case.get("prior_issue_verdicts") or []
+            resolved = (
+                tuple(v["issue_id"] for v in verdicts if v["status"] == "resolved")
+                if h.revision > 1
+                else ()
+            )
+            maintained = {
+                row["issue_id"]: row["status"] == "sustained" for row in case["issue_ledger"]
+            }
+            for verdict in verdicts:
+                maintained[verdict["issue_id"]] = verdict["status"] == "still_open"
+            for ruling in rulings:
+                maintained[ruling.issue_id] = ruling.ruling == "sustained"
+            blocking = any(
+                ledger[issue_id]["severity"] == "blocking" and sustained
+                for issue_id, sustained in maintained.items()
+                if issue_id in ledger
+            )
+            if challenge.verdict == "reject":
+                action = "reject"
+            elif blocking:
+                action = "revise"
+            else:
+                action = "advance"
+            decisions.append(
+                HypothesisDecision(
+                    hypothesis_id=h.hypothesis_id,
+                    revision=h.revision,
+                    action=action,
+                    rationale="Follow the per-issue rulings; a null result remains possible.",
+                    rulings=tuple(rulings),
+                    resolved_issue_ids=resolved,
+                )
+            )
+        return RoundDecision(decisions=tuple(decisions))
+
+    def _design(self, p: dict) -> ExperimentPlan:
+        r = ResearchRequest.model_validate(p["request"])
+        h = Hypothesis.model_validate(p["hypothesis"])
+        sustained = p.get("sustained_issues", [])
+        tests = tuple(
+            PlannedTest(
+                test_id=f"test-{row['issue_id']}",
+                purpose=row["concern"],
+                procedure=row["required_test"],
+                addresses_issue_ids=(row["issue_id"],),
+            )
+            for row in sustained
+        ) + (
+            PlannedTest(
+                test_id="temporal-integrity",
+                purpose="Prevent leakage and selection bias.",
+                procedure="Audit PIT membership, positive signal lag, adjustment conventions "
+                "and purge overlapping label intervals at each boundary.",
+                addresses_issue_ids=(),
+            ),
+            PlannedTest(
+                test_id="robustness",
+                purpose="Control statistical selection.",
+                procedure="Register all trials; compare subperiods and label permutations; "
+                "adjust inference for serial dependence and multiple testing.",
+                addresses_issue_ids=(),
+            ),
+        )
+        return ExperimentPlan(
+            plan_id=f"plan-{h.hypothesis_id}-r{h.revision}",
+            research_id=r.research_id,
+            hypothesis_id=h.hypothesis_id,
+            revision=h.revision,
+            snapshot_id=p["evidence"]["snapshot_id"],
+            universe=r.universe,
+            factor=FactorProposal(
+                conceptual_expression=h.conceptual_expression,
+                required_fields=h.required_fields,
+                lookback_days=h.lookback_days,
+                direction=h.direction,
+            ),
+            splits=r.splits,
+            holding_period_days=h.holding_period_days,
+            signal_lag_days=1,
+            rebalance_every_days=5,
+            purge_calendar_days=10,
+            costs_bps=(0, 5, 10, 20),
+            metrics=("rank_ic", "ic_ir", "sharpe", "max_drawdown", "turnover"),
+            tests=tests,
+            point_in_time_membership=True,
+            holdout_policy="locked_until_spec_and_parameters_frozen",
+            rejection_criteria=(
+                h.falsification,
+                "Reject on temporal-integrity failures or unstable subperiod signs.",
+            ),
+        )

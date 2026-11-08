@@ -1,0 +1,125 @@
+{
+  "$defs": {
+    "HypothesisDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "hypothesis_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Hypothesis Id",
+          "type": "string"
+        },
+        "revision": {
+          "exclusiveMinimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "action": {
+          "enum": [
+            "advance",
+            "revise",
+            "reject"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        },
+        "rulings": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/IssueRuling"
+          },
+          "title": "Rulings",
+          "type": "array"
+        },
+        "resolved_issue_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+            "type": "string"
+          },
+          "title": "Resolved Issue Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "hypothesis_id",
+        "revision",
+        "action",
+        "rationale"
+      ],
+      "title": "HypothesisDecision",
+      "type": "object"
+    },
+    "IssueRuling": {
+      "additionalProperties": false,
+      "description": "C1's per-issue adjudication. A sustained defect blocks; an overruled one does not.",
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "issue_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "ruling": {
+          "enum": [
+            "sustained",
+            "overruled"
+          ],
+          "title": "Ruling",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issue_id",
+        "ruling",
+        "rationale"
+      ],
+      "title": "IssueRuling",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "decisions": {
+      "items": {
+        "$ref": "#/$defs/HypothesisDecision"
+      },
+      "minItems": 1,
+      "title": "Decisions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "decisions"
+  ],
+  "title": "RoundDecision",
+  "type": "object"
+}

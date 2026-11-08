@@ -21,7 +21,8 @@
             "economic",
             "statistical",
             "cost",
-            "data"
+            "data",
+            "horizon"
           ],
           "title": "Category",
           "type": "string"
@@ -46,6 +47,25 @@
           "minLength": 1,
           "title": "Required Test",
           "type": "string"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "blocker_kind": {
+          "default": "design",
+          "enum": [
+            "formula",
+            "design",
+            "data"
+          ],
+          "title": "Blocker Kind",
+          "type": "string"
         }
       },
       "required": [
@@ -56,6 +76,44 @@
         "required_test"
       ],
       "title": "ChallengeIssue",
+      "type": "object"
+    },
+    "PriorIssueVerdict": {
+      "additionalProperties": false,
+      "description": "C4 must close the loop on every prior sustained blocking issue, explicitly.",
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "issue_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "resolved",
+            "still_open"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issue_id",
+        "status",
+        "rationale"
+      ],
+      "title": "PriorIssueVerdict",
       "type": "object"
     }
   },
@@ -103,6 +161,28 @@
       "minLength": 1,
       "title": "Alternative Explanation",
       "type": "string"
+    },
+    "no_issue_justification": {
+      "anyOf": [
+        {
+          "maxLength": 12000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "No Issue Justification"
+    },
+    "prior_issue_verdicts": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PriorIssueVerdict"
+      },
+      "title": "Prior Issue Verdicts",
+      "type": "array"
     }
   },
   "required": [

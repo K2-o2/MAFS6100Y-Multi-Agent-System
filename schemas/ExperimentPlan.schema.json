@@ -37,7 +37,7 @@
           "type": "string"
         },
         "conceptual_expression": {
-          "maxLength": 12000,
+          "maxLength": 300,
           "minLength": 1,
           "title": "Conceptual Expression",
           "type": "string"
@@ -135,6 +135,17 @@
         },
         "holdout": {
           "$ref": "#/$defs/DateRange"
+        },
+        "decay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
