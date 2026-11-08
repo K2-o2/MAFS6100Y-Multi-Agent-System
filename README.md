@@ -170,7 +170,7 @@ Launch 的 key 从本地 config 或环境读取，不写入请求、因子库、
 
 ![Factor library](docs/assets/factors.png)
 
-左侧两个模块：**Launch**（经济 idea、研究周期、候选/轮数，全部可留空；最近 run 与 run 详情）和 **Factors**（已保存因子；报告页可在 **metrics** 与 **debate** 之间切换）。因子报告包含年度 IC、每日 IC、10 层、HAC、ACF、phase、月度、覆盖率；回测计划与评估在这个 run 详情里。Benchmark 保留为内部/CI 诊断，不再占一级导航。前端用 esbuild 构建（`web/build.mjs`），Vite 只用于 `npm run dev` 的 HMR；构建产物在 `web/dist`，被 Git 忽略。
+左侧两个模块：**Launch**（经济 idea、研究周期、候选/轮数，全部可留空；最近 run 与 run 详情）和 **Factors**（已保存因子；报告页可在 **metrics** 与 **debate** 之间切换）。因子报告包含年度 IC、每日 IC、10 层、HAC、ACF、phase、月度、覆盖率；run 详情右侧是 **Debate pulse**（轮次动作、候选状态、blocking/resolved、open blockers、plan gate），因子指标在 Factors 报告里；Issues 矩阵默认折叠为审计视图。Benchmark 保留为内部/CI 诊断，不再占一级导航。前端用 esbuild 构建（`web/build.mjs`），Vite 只用于 `npm run dev` 的 HMR；构建产物在 `web/dist`，被 Git 忽略。
 
 ## 因子库
 

@@ -2,9 +2,9 @@
 
 React + TypeScript + Plotly，风格对齐 Factor Lab：米白背景、绿色强调、面板化布局、表格数字。侧栏两个模块：**Launch**（运行设置 + 最近 run + run 详情）和 **Factors**（已保存因子）。
 
-- **Issues**：每个候选 × 每轮的 issue 状态矩阵（sustained / overruled / resolved）。
-- **Debate**：C1–C5 的时间线，按轮次展示 brief、evidence、proposal/revision、challenge、defense、ruling、plan。
-- **Factor**：计划公式、Rank IC / ICIR / 净价差 / 覆盖率、年度 IC 与分层收益图、测试列表。没有评估时可直接调用 sandbox；有结果后可 save to library。
+- **Issues**：默认折叠的 issue 审计矩阵；每个候选 × 每轮，带颜色图例。
+- **Debate**：C1–C5 的时间线，按轮次展示 brief、evidence、proposal/revision、challenge、defense、ruling、plan；右侧 **Debate pulse** 汇总轮次动作、候选状态、blocking/resolved、open blockers 和 plan gate。
+- **Plan gate**：计划公式、测试数、评估/save；评估后显示一行 IC/ICIR/Net，完整因子报告在 Factors。
 - **Factors**：可折叠因子目录 + 全宽报告，报告页有 **metrics** 和 **debate** 两个 tab；metrics 含年度 Rank IC、每日 IC/20 日均值、HAC t/95% CI、正 IC 占比、10 层收益与超额、收益百分位、IC 分布/ACF、phase、月度 IC/分层稳定性、覆盖率；debate 展示对应 run 的迭代过程。
 
 页面不展示 prompt，也不写操作说明；标签只保留数据本身需要的字段。

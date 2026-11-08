@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Data } from 'plotly.js';
-import { Chart } from './Chart';
 import { evaluatePlan, getRun, listRuns, saveFactor } from './api';
 import { Factors } from './Factors';
 import { Launch } from './Launch';
@@ -31,15 +29,6 @@ function compact(value: number | null | undefined): string {
   return value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k` : String(value);
 }
 
-function num(value: number | null | undefined, digits = 3): string {
-  if (value == null) return '—';
-  return value.toFixed(digits);
-}
-
-function pct(value: number | null | undefined): string {
-  if (value == null) return '—';
-  return `${(value * 100).toFixed(2)}%`;
-}
 
 function money(value: number | null | undefined): string {
   if (value == null) return '—';
@@ -266,7 +255,11 @@ export function App() {
                 <Feed entries={detail.transcript} blocks={detail.matrix} filter={filter} />
               </section>
               <aside className="factor-column">
-                <FactorPanel
+                <DebatePanel
+                  matrix={detail.matrix}
+                  reviews={(detail.result?.reviews ?? []) as Record<string, any>[]}
+                  status={detail.summary.status}
+                  stopReason={detail.summary.stop_reason}
                   plans={plans}
                   plan={plan}
                   report={report}
@@ -694,7 +687,11 @@ function PlanTurn({ summary }: { summary: Record<string, any> }) {
   );
 }
 
-function FactorPanel({
+function DebatePanel({
+  matrix,
+  reviews,
+  status,
+  stopReason,
   plans,
   plan,
   report,
@@ -705,6 +702,10 @@ function FactorPanel({
   onSave,
   onSelectPlan,
 }: {
+  matrix: MatrixBlock[];
+  reviews: Record<string, any>[];
+  status: string;
+  stopReason: string | null;
   plans: Record<string, any>[];
   plan: Record<string, any> | undefined;
   report: Record<string, any> | undefined;
@@ -715,127 +716,198 @@ function FactorPanel({
   onSave: () => void;
   onSelectPlan: (id: string) => void;
 }) {
-  const metrics = report?.metrics ?? {};
-  const values: any[] = bundle?.result?.metrics ?? [];
-  const metric = (name: string) => values.find((item) => item.name === name)?.value;
-  const rankIc = metrics.rank_ic ?? metric('rank_ic');
-  const icIr = metrics.ic_ir ?? metric('ic_ir');
-  const net = metrics.net_quantile_spread ?? metric('net_quantile_spread');
-  const coverage = report?.mean_coverage ?? metric('mean_coverage');
-  const yearly: Record<string, number> = report?.yearly_rank_ic ?? {};
-  const years = Object.keys(yearly);
-  const icData: Data[] = [
-    {
-      type: 'bar',
-      x: years,
-      y: years.map((year) => yearly[year]),
-      marker: { color: years.map((year) => (yearly[year] >= 0 ? '#2f7d68' : '#b06a4f')) },
-    },
-  ];
-  const quantiles: number[] = report?.quantile_mean_returns ?? [];
-  const quantileData: Data[] = [
-    {
-      type: 'bar',
-      x: quantiles.map((_, index) => String(index + 1)),
-      y: quantiles,
-      marker: { color: '#5b9a87' },
-    },
-  ];
+  const reviewRows = reviews.map((row) => ({
+    round: Number(row.round_number ?? 0),
+    hypothesis:
+      row.hypothesis?.hypothesis_id ?? row.decision?.hypothesis_id ?? row.hypothesis_id,
+    revision: row.hypothesis?.revision,
+    action: row.decision?.action,
+  }));
+  const candidates = matrix.map((block) => {
+    const candidatesReviews = reviewRows
+      .filter((row) => row.hypothesis === block.hypothesis_id)
+      .sort((a, b) => a.round - b.round);
+    const last = candidatesReviews[candidatesReviews.length - 1];
+    const blocking = block.issues.filter(
+      (issue) => issue.severity === 'blocking' && issue.status === 'sustained',
+    );
+    const resolved = block.issues.filter((issue) => issue.status === 'resolved').length;
+    const planned = plans.some((item) => item.hypothesis_id === block.hypothesis_id);
+    const state = planned
+      ? 'plan'
+      : last?.action === 'reject'
+        ? 'rejected'
+        : last?.action === 'advance'
+          ? 'advanced'
+          : 'in debate';
+    return {
+      id: block.hypothesis_id,
+      short: shortHypothesis(block.hypothesis_id),
+      blocking,
+      resolved,
+      revision: last?.revision ?? Math.max(...block.issues.map((issue) => issue.first_round ?? 1), 0),
+      state,
+      actions: new Map(candidatesReviews.map((row) => [row.round, row.action])),
+    };
+  });
+  const rounds = [...new Set(reviewRows.map((row) => row.round).filter((round) => round > 0))].sort(
+    (a, b) => a - b,
+  );
+  const fallbackRounds = [...new Set(matrix.flatMap((block) => block.rounds))].sort(
+    (a, b) => a - b,
+  );
+  const roundList = rounds.length ? rounds : fallbackRounds;
+  const allIssues = matrix.flatMap((block) => block.issues);
+  const counts = {
+    total: allIssues.length,
+    sustained: allIssues.filter((issue) => issue.status === 'sustained').length,
+    blocking: allIssues.filter(
+      (issue) => issue.severity === 'blocking' && issue.status === 'sustained',
+    ).length,
+    resolved: allIssues.filter((issue) => issue.status === 'resolved').length,
+  };
+  const topBlockers = allIssues
+    .filter((issue) => issue.severity === 'blocking' && issue.status === 'sustained')
+    .slice(0, 3);
+
   return (
-    <section className="panel factor-panel">
+    <section className="panel factor-panel debate-summary">
       <div className="panel-title">
-        <h2>Factor</h2>
-        {plans.length > 1 && (
-          <select value={plan?.plan_id ?? ''} onChange={(event) => onSelectPlan(event.target.value)}>
-            {plans.map((item) => (
-              <option key={item.plan_id} value={item.plan_id}>
-                {item.plan_id}
-              </option>
-            ))}
-          </select>
-        )}
+        <h2>Debate pulse</h2>
+        <span className="debate-status">
+          {status.replaceAll('_', ' ')}
+          {stopReason ? ` · ${stopReason.replaceAll('_', ' ')}` : ''}
+        </span>
       </div>
-      {!plan ? (
-        <div className="panel-body muted">No plan cleared the gate.</div>
-      ) : (
-        <div className="panel-body">
-          <button
-            className="formula-copy"
-            title="Copy expression"
-            onClick={() => navigator.clipboard?.writeText(plan.factor.conceptual_expression)}
-          >
-            <Formula value={plan.factor.conceptual_expression} />
-          </button>
-          <div className="chips">
-            <span className="chip">{plan.factor.direction}</span>
-            <span className="chip">H {plan.holding_period_days}</span>
-            <span className="chip">lag {plan.signal_lag_days}</span>
-            {(plan.costs_bps ?? []).map((cost: number) => (
-              <span className="chip" key={cost}>
-                {cost} bps
-              </span>
+      <div className="panel-body debate-body">
+        {roundList.length > 0 && (
+          <div className="debate-rounds">
+            {roundList.map((round) => (
+              <div className="debate-round-row" key={round}>
+                <span className="debate-round-label">R{round}</span>
+                {candidates.map((candidate) => {
+                  const action = candidate.actions.get(round);
+                  return (
+                    <span
+                      className={`debate-action ${action ?? 'none'}`}
+                      key={candidate.id}
+                      title={candidate.id}
+                    >
+                      {candidate.short} {action ?? '—'}
+                    </span>
+                  );
+                })}
+              </div>
             ))}
           </div>
-          <div className="factor-metrics">
-            <div className="fmetric">
-              <span>Rank IC</span>
-              <strong>{num(rankIc, 4)}</strong>
-            </div>
-            <div className="fmetric">
-              <span>ICIR</span>
-              <strong>{num(icIr, 3)}</strong>
-            </div>
-            <div className="fmetric">
-              <span>Net spread</span>
-              <strong>{pct(net)}</strong>
-            </div>
-            <div className="fmetric">
-              <span>Coverage</span>
-              <strong>{pct(coverage)}</strong>
-            </div>
-          </div>
-          {report ? (
-            <div className="charts">
-              <div className="chart-card">
-                <h3>Rank IC by year</h3>
-                <Chart data={icData} height={150} />
+        )}
+
+        <div className="debate-candidates">
+          {candidates.map((candidate) => (
+            <div className="debate-candidate" key={candidate.id}>
+              <div>
+                <strong>{candidate.short}</strong>
+                <span className={`chip ${candidate.state === 'plan' ? 'candidate' : ''}`}>
+                  {candidate.state}
+                </span>
               </div>
-              <div className="chart-card">
-                <h3>Quantile forward returns</h3>
-                <Chart data={quantileData} height={150} />
-              </div>
+              <span>
+                rev {candidate.revision} · {candidate.blocking.length} blocking ·{' '}
+                {candidate.resolved} resolved
+              </span>
             </div>
-          ) : null}
-          <div className="evaluate-row">
-            {report ? (
-              <button className="button subtle" disabled={saved} onClick={onSave}>
-                {saved ? 'saved' : 'save to library'}
-              </button>
-            ) : (
-              <button className="button primary" disabled={busy} onClick={onEvaluate}>
-                {busy ? 'evaluating…' : 'evaluate'}
-              </button>
-            )}
-            <span className="muted">sandbox reference</span>
+          ))}
+        </div>
+
+        <div className="debate-flow">
+          <div>
+            <strong>{counts.total}</strong>
+            <span>issues</span>
           </div>
-          <details className="more">
-            <summary>{plan.tests.length} tests</summary>
-            <ol className="tests">
-              {plan.tests.map((test: any) => (
-                <li key={test.test_id}>
-                  <code>{test.test_id}</code>
-                  <p>{test.procedure}</p>
-                </li>
-              ))}
-            </ol>
-          </details>
-          {bundle && (
-            <div className="factor-note">
-              sandbox · {bundle.validation?.decision}
-            </div>
+          <div>
+            <strong>{counts.blocking}</strong>
+            <span>blocking</span>
+          </div>
+          <div>
+            <strong>{counts.sustained}</strong>
+            <span>sustained</span>
+          </div>
+          <div>
+            <strong>{counts.resolved}</strong>
+            <span>resolved</span>
+          </div>
+        </div>
+
+        {topBlockers.length > 0 ? (
+          <div className="debate-blockers">
+            <div className="debate-section-label">open blockers</div>
+            {topBlockers.map((issue) => (
+              <div className="debate-blocker" key={issue.issue_id}>
+                <span className={`sevdot ${issue.severity}`} />
+                <span>{issue.concern}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="debate-note">no blocking issue open</div>
+        )}
+
+        <div className="debate-gate">
+          <div className="debate-section-label">plan gate</div>
+          {!plan ? (
+            <div className="debate-note">No plan cleared.</div>
+          ) : (
+            <>
+              <div className="gate-formula">
+                <Formula value={plan.factor.conceptual_expression} />
+              </div>
+              <div className="chips">
+                <span className="chip">H {plan.holding_period_days}</span>
+                <span className="chip">lag {plan.signal_lag_days}</span>
+                <span className="chip">{plan.tests.length} tests</span>
+              </div>
+              {plans.length > 1 && (
+                <select
+                  className="gate-select"
+                  value={plan.plan_id}
+                  onChange={(event) => onSelectPlan(event.target.value)}
+                >
+                  {plans.map((item) => (
+                    <option key={item.plan_id} value={item.plan_id}>
+                      {item.plan_id}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <div className="evaluate-row">
+                {report ? (
+                  <button className="button subtle" disabled={saved} onClick={onSave}>
+                    {saved ? 'saved' : 'save to library'}
+                  </button>
+                ) : (
+                  <button className="button primary" disabled={busy} onClick={onEvaluate}>
+                    {busy ? 'evaluating…' : 'evaluate'}
+                  </button>
+                )}
+                <span className="muted">sandbox reference</span>
+              </div>
+              {report && (
+                <div className="gate-metrics">
+                  <span>IC {report.metrics?.rank_ic == null ? '—' : report.metrics.rank_ic.toFixed(4)}</span>
+                  <span>ICIR {report.metrics?.ic_ir == null ? '—' : report.metrics.ic_ir.toFixed(3)}</span>
+                  <span>
+                    Net{" "}
+                    {report.metrics?.net_quantile_spread == null
+                      ? '—'
+                      : `${(report.metrics.net_quantile_spread * 100).toFixed(2)}%`}
+                  </span>
+                </div>
+              )}
+              {bundle && <div className="factor-note">sandbox · {bundle.validation?.decision}</div>}
+            </>
           )}
         </div>
-      )}
+      </div>
     </section>
   );
 }
@@ -846,7 +918,26 @@ function Matrix({ blocks, filter }: { blocks: MatrixBlock[]; filter?: string | n
     <section className="panel matrix-panel">
       <div className="panel-title">
         <h2>Issues</h2>
+        <div className="issue-legend">
+          {[
+            ["open", "open"],
+            ["answered", "answered"],
+            ["sustained", "sustained"],
+            ["overruled", "overruled"],
+            ["resolved", "resolved"],
+          ].map(([state, label]) => (
+            <span key={state}>
+              <i className={`cell ${state}`} />
+              {label}
+            </span>
+          ))}
+        </div>
       </div>
+      <details className="issue-matrix-details">
+        <summary>
+          round matrix · {blocks.length} candidates ·{' '}
+          {blocks.reduce((total, block) => total + block.issues.length, 0)} issues
+        </summary>
       <div className="matrix-wrap">
         {blocks.map((block) => {
           const counts = block.issues.reduce<Record<string, number>>((acc, issue) => {
@@ -900,6 +991,7 @@ function Matrix({ blocks, filter }: { blocks: MatrixBlock[]; filter?: string | n
           );
         })}
       </div>
+      </details>
     </section>
   );
 }
