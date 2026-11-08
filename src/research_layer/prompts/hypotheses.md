@@ -49,7 +49,7 @@ overlays, and rank interactions. Prefer one economically interpretable interacti
 unrelated terms. The run may allow only one hypothesis; when `max_hypotheses` is 1, propose
 exactly one.
 
-The development DSL now accepts `mean(expr, n)`, `std(expr, n)`, `sqrt(expr)`, and a computed
+The development DSL now accepts `mean(expr, n)`, `std(expr, n)`, `max(expr, n)`, `min(expr, n)`, `sqrt(expr)`, and a computed
 control in `neutralize(expr, control_expr)`, in addition to the field-only forms. This makes
 rolling range/volatility, demeaned ranks and trend-conditioned composites expressible.
 
