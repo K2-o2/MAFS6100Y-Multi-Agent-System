@@ -31,6 +31,7 @@ Rolling/composite operators:
 - `clip(expr, low, high)`, `abs`, `sign`, `log1p`, `sqrt`
 - `ts_rank(expr,n)`, `ts_zscore(expr,n)`, `ewm(expr, span)`
 - `rsi(close,n)`, `boll(close,n,k,part)`, `boll_pctb(close,n,k)`
+- `skew(expr,n)`, `kurt(expr,n)`, `corr(expr_a,expr_b,n)`
 - `kdj(high,low,close,n,part)`, `macd(close,fast,slow,signal,part)`
 
 The development evaluator now supports these while preserving the Python reference evaluator for
@@ -48,6 +49,8 @@ basic factors.
 | reference Quiet Reversal + Low Volatility | 0.0141 | 0.0278 | miss |
 | reference Smoothed KDJ Recovery | -0.0152 | 0.0108 | miss |
 | reference Trend Pullback + Stable Turnover | 0.0182 | 0.0251 | miss |
+| corrected short-horizon momentum confirmation | 0.0072 | 0.0016 | miss |
+| skew/kurt/corr single signals | 0.0077 | -0.0261 | miss |
 
 ## Current diagnosis
 

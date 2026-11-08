@@ -48,6 +48,9 @@ INDICATOR_CALLS = {
     "log1p",
     "clip",
     "where",
+    "skew",
+    "kurt",
+    "corr",
 }
 PARSED_CALLS = WINDOW_FUNCTIONS | {"rank", "neutralize", "sqrt"} | INDICATOR_CALLS
 CONTROL_FIELDS = set(FIELDS) | set(CLASSIFICATION_CONTROLS)
@@ -115,7 +118,7 @@ def _check(node: ast.AST, depth: int, seen: list[int]) -> None:
             for arg in node.args:
                 _check(arg, depth + 1, seen)
             return
-        if name in {"ts_rank", "ts_zscore", "rsi", "ewm"}:
+        if name in {"ts_rank", "ts_zscore", "rsi", "ewm", "skew", "kurt"}:
             if len(node.args) != 2:
                 raise ExpressionError(f"{name} takes an expression and a window")
             _check(node.args[0], depth + 1, seen)
@@ -124,6 +127,17 @@ def _check(node: ast.AST, depth: int, seen: list[int]) -> None:
                 raise ExpressionError(f"{name} requires an integer window")
             if not 1 <= window.value <= MAX_WINDOW:
                 raise ExpressionError(f"window must be between 1 and {MAX_WINDOW}")
+            return
+        if name == "corr":
+            if len(node.args) != 3:
+                raise ExpressionError("corr takes two expressions and a window")
+            _check(node.args[0], depth + 1, seen)
+            _check(node.args[1], depth + 1, seen)
+            window = node.args[2]
+            if not isinstance(window, ast.Constant) or not isinstance(window.value, int):
+                raise ExpressionError("corr requires an integer window")
+            if not 2 <= window.value <= MAX_WINDOW:
+                raise ExpressionError(f"window must be between 2 and {MAX_WINDOW}")
             return
         if name == "boll_pctb":
             if len(node.args) != 3:
@@ -323,13 +337,21 @@ class _Compiler:
             frame, yes = self.compile(frame, node.args[1])
             frame, no = self.compile(frame, node.args[2])
             return frame, pl.when(condition).then(yes).otherwise(no)
-        if name in {"ts_rank", "ts_zscore", "ewm"}:
+        if name in {"ts_rank", "ts_zscore", "ewm", "skew", "kurt"}:
             frame, inner = self.compile(frame, node.args[0])
             frame, column = self._materialise(frame, inner)
             series = pl.col(column)
             window = node.args[1].value  # type: ignore[attr-defined]
             if name == "ewm":
                 return frame, series.ewm_mean(span=window, adjust=False, min_samples=window).over(
+                    "asset", order_by="date"
+                )
+            if name == "skew":
+                return frame, series.rolling_skew(window_size=window, min_samples=window).over(
+                    "asset", order_by="date"
+                )
+            if name == "kurt":
+                return frame, series.rolling_kurtosis(window_size=window, min_samples=window).over(
                     "asset", order_by="date"
                 )
             if name == "ts_rank":
@@ -342,6 +364,29 @@ class _Compiler:
                 "asset", order_by="date"
             )
             return frame, (series - mean) / std
+        if name == "corr":
+            frame, left_expr = self.compile(frame, node.args[0])
+            frame, left_name = self._materialise(frame, left_expr)
+            frame, right_expr = self.compile(frame, node.args[1])
+            frame, right_name = self._materialise(frame, right_expr)
+            left, right = pl.col(left_name), pl.col(right_name)
+            window = node.args[2].value  # type: ignore[attr-defined]
+            mean_left = left.rolling_mean(window, min_samples=window).over("asset", order_by="date")
+            mean_right = right.rolling_mean(window, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            mean_product = (
+                (left * right)
+                .rolling_mean(window, min_samples=window)
+                .over("asset", order_by="date")
+            )
+            std_left = left.rolling_std(window, ddof=0, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            std_right = right.rolling_std(window, ddof=0, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            return frame, (mean_product - mean_left * mean_right) / (std_left * std_right)
         if name == "rsi":
             frame, inner = self.compile(frame, node.args[0])
             frame, column = self._materialise(frame, inner)
@@ -417,13 +462,21 @@ class _Compiler:
             frame, yes = self.compile(frame, node.args[1])
             frame, no = self.compile(frame, node.args[2])
             return frame, pl.when(condition).then(yes).otherwise(no)
-        if name in {"ts_rank", "ts_zscore", "ewm"}:
+        if name in {"ts_rank", "ts_zscore", "ewm", "skew", "kurt"}:
             frame, inner = self.compile(frame, node.args[0])
             frame, column = self._materialise(frame, inner)
             series = pl.col(column)
             window = node.args[1].value  # type: ignore[attr-defined]
             if name == "ewm":
                 return frame, series.ewm_mean(span=window, adjust=False, min_samples=window).over(
+                    "asset", order_by="date"
+                )
+            if name == "skew":
+                return frame, series.rolling_skew(window_size=window, min_samples=window).over(
+                    "asset", order_by="date"
+                )
+            if name == "kurt":
+                return frame, series.rolling_kurtosis(window_size=window, min_samples=window).over(
                     "asset", order_by="date"
                 )
             if name == "ts_rank":
@@ -436,6 +489,29 @@ class _Compiler:
                 "asset", order_by="date"
             )
             return frame, (series - mean) / std
+        if name == "corr":
+            frame, left_expr = self.compile(frame, node.args[0])
+            frame, left_name = self._materialise(frame, left_expr)
+            frame, right_expr = self.compile(frame, node.args[1])
+            frame, right_name = self._materialise(frame, right_expr)
+            left, right = pl.col(left_name), pl.col(right_name)
+            window = node.args[2].value  # type: ignore[attr-defined]
+            mean_left = left.rolling_mean(window, min_samples=window).over("asset", order_by="date")
+            mean_right = right.rolling_mean(window, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            mean_product = (
+                (left * right)
+                .rolling_mean(window, min_samples=window)
+                .over("asset", order_by="date")
+            )
+            std_left = left.rolling_std(window, ddof=0, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            std_right = right.rolling_std(window, ddof=0, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            return frame, (mean_product - mean_left * mean_right) / (std_left * std_right)
         if name == "rsi":
             frame, inner = self.compile(frame, node.args[0])
             frame, column = self._materialise(frame, inner)
