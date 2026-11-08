@@ -51,6 +51,8 @@ INDICATOR_CALLS = {
     "skew",
     "kurt",
     "corr",
+    "cs_mean",
+    "cs_demean",
 }
 PARSED_CALLS = WINDOW_FUNCTIONS | {"rank", "neutralize", "sqrt"} | INDICATOR_CALLS
 CONTROL_FIELDS = set(FIELDS) | set(CLASSIFICATION_CONTROLS)
@@ -99,6 +101,11 @@ def _check(node: ast.AST, depth: int, seen: list[int]) -> None:
         if node.keywords:
             raise ExpressionError("keyword arguments are not allowed")
         name = node.func.id
+        if name in {"cs_mean", "cs_demean"}:
+            if len(node.args) != 1:
+                raise ExpressionError(f"{name} takes exactly one expression")
+            _check(node.args[0], depth + 1, seen)
+            return
         if name in {"abs", "sign", "log1p"}:
             if len(node.args) != 1:
                 raise ExpressionError(f"{name} takes exactly one argument")
@@ -326,6 +333,13 @@ class _Compiler:
 
     def _call(self, frame: pl.LazyFrame, node: ast.Call) -> tuple[pl.LazyFrame, pl.Expr]:
         name = node.func.id  # type: ignore[attr-defined]
+        if name in {"cs_mean", "cs_demean"}:
+            frame, inner = self.compile(frame, node.args[0])
+            frame, column = self._materialise(frame, inner)
+            mean = pl.col(column).mean().over("date")
+            if name == "cs_mean":
+                return frame, mean
+            return frame, pl.col(column) - mean
         if name in {"abs", "sign", "log1p"}:
             frame, inner = self.compile(frame, node.args[0])
             return frame, {"abs": inner.abs(), "sign": inner.sign(), "log1p": inner.log1p()}[name]

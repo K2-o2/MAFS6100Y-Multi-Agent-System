@@ -582,10 +582,19 @@ class ResearchOrchestrator:
                 {h.hypothesis_id for h in revised.hypotheses} == set(old_revisions),
                 "revision must preserve exactly the requested candidate IDs",
             )
-            require(
-                all(h.revision == old_revisions[h.hypothesis_id] + 1 for h in revised.hypotheses),
-                "revision must increment exactly once",
-            )
+            corrected = []
+            for hypothesis in revised.hypotheses:
+                expected = old_revisions[hypothesis.hypothesis_id] + 1
+                if hypothesis.revision != expected:
+                    self.runtime.audit.emit(
+                        "revision_number_repaired",
+                        hypothesis_id=hypothesis.hypothesis_id,
+                        returned=hypothesis.revision,
+                        expected=expected,
+                    )
+                    hypothesis = hypothesis.model_copy(update={"revision": expected})
+                corrected.append(hypothesis)
+            revised = revised.model_copy(update={"hypotheses": tuple(corrected)})
             previous_versions = {h.hypothesis_id: h for h in active}
             active = list(revised.hypotheses)
 
