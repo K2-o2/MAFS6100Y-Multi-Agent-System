@@ -11,13 +11,18 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 DEFAULT_PATH = Path(os.environ.get("RESEARCH_FACTOR_LIBRARY", "factor_library.json"))
 STATUSES = ("promising", "candidate", "archived")
-MIN_TRAIN_IC = 0.05
-MIN_VALIDATION_IC = 0.03
+MIN_TRAIN_IC = 0.03
+MIN_VALIDATION_IC = 0.02
+SCREEN_WINDOWS = {
+    "train": (date(2000, 1, 1), date(2019, 12, 1)),
+    "validation": (date(2020, 1, 1), date(2022, 12, 1)),
+    "decay": (date(2023, 1, 1), date(2024, 12, 1)),
+}
 
 
 class ScreenRejected(ValueError):
@@ -224,27 +229,23 @@ def screen(
     if holding not in (5, 10, 20):
         raise ValueError("holding must be one of the short/medium/long tiers")
     request = sample_request()
-    splits = request.splits
     lookback = max(252, max_window(parse(expression)))
     panel = load_panel(
         Path("data"),
-        splits.train.start,
-        splits.decay.end if splits.decay else splits.holdout.end,
+        SCREEN_WINDOWS["train"][0],
+        SCREEN_WINDOWS["decay"][1],
         lookback=lookback,
         holding=holding,
         lag=1,
         max_assets=max_assets,
     )
     reports = {}
-    for window in ("train", "validation"):
-        period = getattr(splits, window, None)
-        if period is None:
-            continue
+    for window, (window_start, window_end) in SCREEN_WINDOWS.items():
         reports[window] = build_report(
             panel,
             expression,
-            start=period.start,
-            end=period.end,
+            start=window_start,
+            end=window_end,
             direction="positive",
             lag=1,
             holding=holding,

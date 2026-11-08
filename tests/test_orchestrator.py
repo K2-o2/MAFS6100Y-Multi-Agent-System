@@ -106,7 +106,7 @@ def mutate_decisions(op, obj):
 
 def mutate_plan_split(op, obj):
     if op == "design":
-        obj["splits"]["holdout"]["start"] = "2020-06-01"
+        obj["splits"]["holdout"]["start"] = "2023-06-01"
 
 
 def mutate_plan_expression(op, obj):

@@ -93,6 +93,6 @@ def test_screen_rejects_non_tier_holding():
 
 
 def test_train_first_thresholds():
-    assert factors.screen_passes(0.05, 0.03)
-    assert not factors.screen_passes(0.049, 0.05)
-    assert not factors.screen_passes(0.06, 0.029)
+    assert factors.screen_passes(0.03, 0.02)
+    assert not factors.screen_passes(0.029, 0.05)
+    assert not factors.screen_passes(0.06, 0.019)

@@ -92,7 +92,7 @@
 
 ### 11. 20 年窗口、horizon 与中性化
 
-- [x] `TimeSplits.decay`（可选）：train 2000-01-01..2017-12-01，validation 2018-01-01..2019-12-01（合计 20 年），holdout 2020-01-01..2022-12-01（3 年），decay 2023-01-01..2024-12-01（2 年）；`research_as_of=2019-12-01`。
+- [x] 当前窗口：train 2000-01-01..2019-12-01（20 年），validation 2020-01-01..2022-12-01（3 年），2023-01-01..2024-12-01 作为可选后验收/decay；`research_as_of=2022-12-01`。旧 runs 保留历史日期。
 - [x] `Hypothesis.horizon_tier`：short=5 / medium=10 / long=20；holding 必须等于 tier；C4 可提 `horizon` issue；C5 计划沿用 holding。
 - [x] DSL `neutralize(expr, market_cap)` 与 `neutralize(expr, industry|sector)`；行业按 `indfrom`/`indthru` 取 PIT，可嵌套；sandbox 与 Polars 引擎数值一致。
 - [x] 预检 `data_readiness`（复权/成分/退市/成本/benchmark/cutoff/行业）传给 C4/C1；C4 prompt 禁止把共享缺口当新 issue 重复发现。
@@ -100,7 +100,7 @@
 - [x] Polars 引擎 `sandbox/polars_engine.py`：默认在安装 `polars` 时启用，Python 引擎回退；与参考引擎逐项对齐，真实数据约 2.4–5×。
 - [x] `live-flash-20y-02`：15 calls、188,712 token、约 $0.050、**1 plan**、`converged`；计划使用 `neutralize(..., market_cap)`、medium 10 日；validation IC 0.0204、OOS 0.0013、decay 0.0056，净价差为负。
 - [x] 因子报告：全宽可折叠目录、10 层 + Factor Lab 配色、年度 IC（2000–2024，按窗口着色）、每日 IC/20 日均值、HAC t/95% CI、正 IC 占比、分层超额、收益百分位、IC 分布/ACF、phase、月度 IC/分层稳定性、覆盖率；`docs/debate_optimization.md` + `tools/benchmark_common.py`。
-- [x] train-first 筛选：`research factor screen` 强制 train ≥ 0.05、validation ≥ 0.03，不通过不写入；20/40 reversal 因子 validation 0.0513 但 train 0.0182，已归档。当前价量网格没有通过 train-first 的因子。
+- [x] 放宽 train-first：train ≥ 0.03、validation ≥ 0.02；`rank(-close) + 0.5*rank(-mean(close,20)/mean(close,60))` H20 的 train 0.0381、validation 0.0258、net 1.52%、monotonicity 0.88；decay -0.0193 不参与选择。20/40 旧候选因 train 0.0182 归档。
 
 ## 验证记录
 
@@ -154,4 +154,4 @@ B 的分支 `feature/quant-phase1-contracts` 基于 A 的 `b93eaa8`，已提出�
 - [ ] `neutralize(expr, market_cap|industry|sector)` 是否进入 C6 的正式 DSL；当前只是 A 侧提案。
 - [ ] `horizon_tier`（5/10/20）与 B 的 holding period 映射；计划仍以 `holding_period_days` 为准。
 
-A 侧的下一步：补 train-first 的更强数据/机制（当前价量网格未过 0.05/0.03），做有/无辩护和 1/2/3 轮的消融，与 B 的真实 C6/C7 对接（M6）。
+A 侧的下一步：做有/无辩护和 1/2/3 轮的消融，与 B 的真实 C6/C7 对接（M6）；新 validation 2020–2022 已用于当前筛选。

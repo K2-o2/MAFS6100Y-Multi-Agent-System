@@ -10,10 +10,10 @@ from research_layer.launcher import build_request, launch
 def test_blank_form_uses_train_first_defaults():
     request = build_request()
     assert request.splits.train.start == date(2000, 1, 1)
-    assert request.splits.validation.start == date(2018, 1, 1)
-    assert request.splits.validation.end == date(2019, 12, 1)
-    assert request.research_as_of == date(2019, 12, 1)
-    assert request.splits.decay is not None
+    assert request.splits.validation.start == date(2020, 1, 1)
+    assert request.splits.validation.end == date(2022, 12, 1)
+    assert request.research_as_of == date(2022, 12, 1)
+    assert request.splits.decay is None
     assert request.question
 
 

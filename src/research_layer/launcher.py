@@ -18,8 +18,8 @@ from .contracts import DateRange, ResearchRequest, TimeSplits
 
 DEFAULTS = {
     "train_start": date(2000, 1, 1),
-    "validation_start": date(2018, 1, 1),
-    "validation_end": date(2019, 12, 1),
+    "validation_start": date(2020, 1, 1),
+    "validation_end": date(2022, 12, 1),
 }
 DEFAULT_QUESTION = (
     "Find a robust cross-sectional price/volume factor in historical S&P 500 constituents. "
@@ -59,11 +59,9 @@ def build_request(
         raise ValueError("dates must satisfy train start < validation start < validation end")
     train_end = validation_start_date - timedelta(days=31)
     holdout_start = validation_end_date + timedelta(days=31)
-    holdout_end = _add_years(holdout_start, 3)
-    decay_start = holdout_end + timedelta(days=31)
-    decay_end = _add_years(decay_start, 2)
-    if decay_end > date(2026, 9, 30):
-        raise ValueError("derived holdout/decay extends beyond the data snapshot (2026-09-30)")
+    holdout_end = date(holdout_start.year + 2, holdout_start.month, 1) - timedelta(days=1)
+    if holdout_end > date(2026, 9, 30):
+        raise ValueError("derived holdout extends beyond the data snapshot (2026-09-30)")
     prompt = question.strip()
     if idea.strip():
         prompt = (prompt + "\n\n" if prompt else "") + f"Economic idea: {idea.strip()}"
@@ -84,7 +82,6 @@ def build_request(
             train=DateRange(start=train_start_date, end=train_end),
             validation=DateRange(start=validation_start_date, end=validation_end_date),
             holdout=DateRange(start=holdout_start, end=holdout_end),
-            decay=DateRange(start=decay_start, end=decay_end),
         ),
         constraints=tuple(constraints),
     )

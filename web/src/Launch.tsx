@@ -87,7 +87,7 @@ export function Launch({
                 type="date"
                 value={validationStart}
                 onChange={(event) => setValidationStart(event.target.value)}
-                placeholder="2018-01-01"
+                placeholder="2020-01-01"
               />
             </label>
             <label>
@@ -96,7 +96,7 @@ export function Launch({
                 type="date"
                 value={validationEnd}
                 onChange={(event) => setValidationEnd(event.target.value)}
-                placeholder="2019-12-01"
+                placeholder="2022-12-01"
               />
             </label>
             <label>
@@ -121,7 +121,7 @@ export function Launch({
             <button className="button primary" disabled={busy} onClick={() => void submit()}>
               {busy ? 'launching…' : 'launch'}
             </button>
-            <span className="muted">holdout · 3y · decay · 2y</span>
+            <span className="muted">validation 2020–2022 · holdout optional</span>
           </div>
         </section>
         <section className="panel launch-runs">
