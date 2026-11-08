@@ -37,3 +37,14 @@ holding period together.
 Neutralization: `neutralize(expr, market_cap)` residualizes `rank(expr)` on `rank(market_cap)`;
 `neutralize(expr, industry)` or `neutralize(expr, sector)` demeans `rank(expr)` within the
 point-in-time classification group. They can be nested. Add every control to `required_fields`.
+
+`metric_feedback` (when present) contains sandbox train/validation RankIC, ICIR and the target
+(train RankIC >= 0.05, validation RankIC >= 0.03). Use it to diagnose the current expression: if
+the target is missed, change the formula/interaction/horizon rather than only the prose. Do not
+claim the target is met unless the feedback says so.
+
+Useful composite motifs adapted from the reference factor library (only with available fields):
+trend-conditioned low range/volatility, quiet (low-turnover) reversal, low-price/illiquidity
+overlays, and rank interactions. Prefer one economically interpretable interaction over a pile of
+unrelated terms. The run may allow only one hypothesis; when `max_hypotheses` is 1, propose
+exactly one.

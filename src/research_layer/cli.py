@@ -62,6 +62,7 @@ async def execute_run(
     limits: RunLimits,
     output: Path,
     gateway: object | None = None,
+    metric_feedback: object | None = None,
 ) -> None:
     await asyncio.to_thread(output.mkdir, parents=True, exist_ok=False)
     audit = AuditLog(output / "events.jsonl")
@@ -70,7 +71,9 @@ async def execute_run(
         save_json(output / "request.json", request)
         save_json(output / "evidence.json", evidence)
         save_json(output / "limits.json", limits)
-        result = await ResearchOrchestrator(runtime).run(request, evidence)
+        result = await ResearchOrchestrator(runtime, metric_feedback=metric_feedback).run(
+            request, evidence
+        )
         save_json(output / "result.json", result)
         plans_dir = output / "plans"
         plans_dir.mkdir()
@@ -334,8 +337,21 @@ def main() -> int:
 
             root = args.data_root or Path("data")
             gateway = SandboxGateway(root)
+        metric_feedback = None
+        if args.command == "run" and args.data_root and args.provider != "mock":
+            from .feedback import SandboxMetricFeedback
+
+            metric_feedback = SandboxMetricFeedback(args.data_root)
         asyncio.run(
-            _run_and_close(request, evidence, provider, limits, args.output, gateway=gateway)
+            _run_and_close(
+                request,
+                evidence,
+                provider,
+                limits,
+                args.output,
+                gateway=gateway,
+                metric_feedback=metric_feedback,
+            )
         )
         return 0
     except (Exception, KeyboardInterrupt) as exc:
@@ -353,9 +369,18 @@ async def _run_and_close(
     limits: RunLimits,
     output: Path,
     gateway: object | None = None,
+    metric_feedback: object | None = None,
 ) -> None:
     try:
-        await execute_run(request, evidence, provider, limits, output, gateway=gateway)
+        await execute_run(
+            request,
+            evidence,
+            provider,
+            limits,
+            output,
+            gateway=gateway,
+            metric_feedback=metric_feedback,
+        )
     finally:
         close = getattr(provider, "aclose", None)
         if close:

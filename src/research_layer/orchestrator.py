@@ -184,9 +184,10 @@ async def parallel(coroutines: list[Any]) -> list[Any]:
 
 
 class ResearchOrchestrator:
-    def __init__(self, runtime: AgentRuntime):
+    def __init__(self, runtime: AgentRuntime, metric_feedback=None):
         self.runtime = runtime
         self.agents = ResearchAgents(runtime)
+        self.metric_feedback = metric_feedback
 
     async def run(self, request: ResearchRequest, evidence: EvidencePacket) -> ResearchResult:
         require(bool(evidence.items), "evidence packet is empty")
@@ -284,6 +285,14 @@ class ResearchOrchestrator:
         previous_versions: dict[str, Hypothesis] = {}
 
         for round_number in range(1, self.runtime.limits.max_rounds + 1):
+            feedback = {}
+            if self.metric_feedback is not None:
+                for h in active:
+                    try:
+                        feedback[h.hypothesis_id] = self.metric_feedback(h, request)
+                    except Exception as exc:  # noqa: BLE001
+                        feedback[h.hypothesis_id] = {"error": f"{type(exc).__name__}: {exc}"}
+                self.runtime.audit.emit("metric_feedback", round=round_number, values=feedback)
             # C4 sees one hypothesis plus the compact ledger, never C3's chat history.
             challenges = await parallel(
                 [
@@ -296,6 +305,7 @@ class ResearchOrchestrator:
                             "hypothesis": dump(h),
                             "prior_issues": list(ledgers[h.hypothesis_id].view()),
                             "data_readiness": readiness,
+                            "metric_feedback": feedback.get(h.hypothesis_id),
                             "prior_blocking_issues": [
                                 row
                                 for row in ledgers[h.hypothesis_id].view()
@@ -348,6 +358,7 @@ class ResearchOrchestrator:
                                 "issues": [
                                     dump(issue) for issue in ledgers[h.hypothesis_id].open_issues()
                                 ],
+                                "metric_feedback": feedback.get(h.hypothesis_id),
                             },
                             DefenseReport,
                         )
@@ -377,6 +388,7 @@ class ResearchOrchestrator:
                             "new_issue_ids": list(new_ids[h.hypothesis_id]),
                             "issue_ledger": list(ledgers[h.hypothesis_id].view()),
                             "data_readiness": readiness,
+                            "metric_feedback": feedback.get(h.hypothesis_id),
                             "prior_issue_verdicts": [
                                 dump(v) for v in canonical[h.hypothesis_id].prior_issue_verdicts
                             ],
@@ -552,6 +564,10 @@ class ResearchOrchestrator:
                         for r in revise
                     ],
                     "max_hypotheses": len(revise),
+                    "metric_feedback": {
+                        r.hypothesis.hypothesis_id: feedback.get(r.hypothesis.hypothesis_id)
+                        for r in revise
+                    },
                 },
                 HypothesisBatch,
             )

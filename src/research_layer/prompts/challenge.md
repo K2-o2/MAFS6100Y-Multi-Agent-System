@@ -67,3 +67,7 @@ issues for every candidate. If a hypothesis depends on one of them, raise a sing
 Neutralization: check whether a claimed size/industry neutralization is actually in the formula
 and whether the classification is point-in-time. Applying a current industry map to history is a
 leakage issue; a size residual that still loads on illiquidity is not a clean control.
+
+`metric_feedback` is diagnostic, not proof: a higher RankIC does not fix a structural defect,
+and a low RankIC can be caused by the horizon, universe or missing controls. Use the train and
+validation numbers to challenge overfitting, decay and sign consistency.

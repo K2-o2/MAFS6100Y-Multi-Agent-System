@@ -501,3 +501,10 @@ main { margin-left: 218px; }
 .pipe-dot.blocking { background: #d9a58e; }
 .pipe-dot.test { background: #e9c98f; }
 .pipe-dot.resolved, .pipe-dot.covered { background: #4f8a63; }
+.issue-pipeline-details { padding: 0 18px 14px; }
+.issue-pipeline-details > summary { cursor: pointer; width: fit-content; font-size: 9px; color: #8b9a8f; padding: 11px 0 3px; }
+.issue-pipeline-details > summary:hover { color: #447058; }
+.issue-pipeline-details .issue-pipeline { padding: 8px 0 0; }
+.pipe-issue { grid-template-columns: minmax(145px, 1.1fr) minmax(0, 2fr) 58px; }
+.pipe-track { display: grid; gap: 4px; }
+.pipe-empty { display: block; min-height: 14px; }

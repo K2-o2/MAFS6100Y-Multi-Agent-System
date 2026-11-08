@@ -170,7 +170,7 @@ Launch 的 key 从本地 config 或环境读取，不写入请求、因子库、
 
 ![Factor library](docs/assets/factors.png)
 
-左侧两个模块：**Launch**（经济 idea、研究周期、候选/轮数，全部可留空；最近 run 与 run 详情）和 **Factors**（已保存因子；报告页可在 **metrics** 与 **debate** 之间切换）。因子报告包含年度 IC、每日 IC、10 层、HAC、ACF、phase、月度、覆盖率；run 详情右侧是 **Debate pulse**（轮次动作、候选状态、blocking/resolved、open blockers、plan gate），因子指标在 Factors 报告里；Issues 是逐 issue 的轮次轨迹（提出/辩护/裁定/解决/覆盖），并区分 blocking 与 test_required。Benchmark 保留为内部/CI 诊断，不再占一级导航。前端用 esbuild 构建（`web/build.mjs`），Vite 只用于 `npm run dev` 的 HMR；构建产物在 `web/dist`，被 Git 忽略。
+左侧两个模块：**Launch**（经济 idea、研究周期、候选/轮数，全部可留空；最近 run 与 run 详情）和 **Factors**（已保存因子；报告页可在 **metrics** 与 **debate** 之间切换）。因子报告包含年度 IC、每日 IC、10 层、HAC、ACF、phase、月度、覆盖率；run 详情右侧是 **Debate pulse**（轮次动作、候选状态、blocking/resolved、open blockers、plan gate），因子指标在 Factors 报告里；Issues 默认折叠为一行摘要；点开后是逐 issue 的轮次轨迹（提出/辩护/裁定/解决/覆盖），按 round 对齐，并区分 blocking 与 test_required。Benchmark 保留为内部/CI 诊断，不再占一级导航。前端用 esbuild 构建（`web/build.mjs`），Vite 只用于 `npm run dev` 的 HMR；构建产物在 `web/dist`，被 Git 忽略。
 
 ## 因子库
 
@@ -210,6 +210,7 @@ python -m research_layer factor screen \
 | `benchmarks/seed_defects.py` | C4 种子缺陷基准 |
 | `src/research_layer/factors.py` | 因子库的读写、去重、train-first screen 与 provenance |
 | `src/research_layer/launcher.py` | Launch 表单 → ResearchRequest + 后台 run |
+| `src/research_layer/feedback.py` | 把 sandbox train/validation 指标回灌给 C3/C4 |
 | `src/research_layer/local_config.py` | 本地 key 存储/读取（仓库外，mode 600） |
 | `src/research_layer/preflight.py` | C4/C1 共享的 data readiness flags |
 | `sandbox/polars_engine.py` | Polars 评价器（可选，Python 引擎回退） |

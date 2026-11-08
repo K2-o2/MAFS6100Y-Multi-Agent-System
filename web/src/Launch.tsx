@@ -19,8 +19,8 @@ export function Launch({
   const [trainStart, setTrainStart] = useState('');
   const [validationStart, setValidationStart] = useState('');
   const [validationEnd, setValidationEnd] = useState('');
-  const [candidates, setCandidates] = useState('2');
-  const [rounds, setRounds] = useState('3');
+  const [candidates, setCandidates] = useState('1');
+  const [rounds, setRounds] = useState('4');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ordered = [...runs].sort((a, b) => b.created.localeCompare(a.created));

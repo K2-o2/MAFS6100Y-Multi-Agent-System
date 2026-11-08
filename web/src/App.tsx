@@ -964,6 +964,11 @@ function Matrix({
           <span><i className="pipe-dot covered" />covered</span>
         </div>
       </div>
+      <details className="issue-pipeline-details">
+        <summary>
+          pipeline · {blocks.length} candidates ·{}
+          {blocks.reduce((total, block) => total + block.issues.length, 0)} issues
+        </summary>
       <div className="issue-pipeline">
         {blocks.map((block) => {
           const relevant = block.issues.filter((issue) => issue.status !== 'overruled');
@@ -1002,10 +1007,16 @@ function Matrix({
                         {severity === 'test' ? 'test_required' : severity}
                       </em>
                     </div>
-                    <div className="pipe-track">
+                    <div
+                      className="pipe-track"
+                      style={{ gridTemplateColumns: `repeat(${block.rounds.length}, minmax(0, 1fr))` }}
+                    >
                       {block.rounds.map((round, index) => {
                         const state = issue.cells[index];
-                        if (!state) return null;
+                        const resolvedIndex = issue.cells.indexOf('resolved');
+                        if (!state || (resolvedIndex >= 0 && index > resolvedIndex)) {
+                          return <span className="pipe-empty" key={round} />;
+                        }
                         return (
                           <span
                             className={`pipe-step ${state} ${severity}`}
@@ -1026,6 +1037,7 @@ function Matrix({
           );
         })}
       </div>
+      </details>
     </section>
   );
 }

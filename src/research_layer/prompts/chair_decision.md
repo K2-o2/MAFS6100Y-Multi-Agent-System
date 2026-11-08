@@ -59,3 +59,5 @@ A sustained `horizon` issue requires the revision to change `horizon_tier` and
 
 Use `data_readiness` when deciding whether a blocking issue is a shared scope limitation or a
 candidate-specific defect; do not request another revision just to rediscover a known gap.
+
+`metric_feedback` is diagnostic; do not mark an issue resolved just because RankIC improved.

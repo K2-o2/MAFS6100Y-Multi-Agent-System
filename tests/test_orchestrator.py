@@ -52,6 +52,7 @@ async def test_critic_context_is_isolated(runtime_factory):
             "prior_blocking_issues",
             "revision_delta",
             "data_readiness",
+            "metric_feedback",
             "round",
         }
         assert "revisions" not in context and "challenges" not in context
@@ -375,3 +376,21 @@ async def test_c4_may_report_extra_prior_verdicts(runtime_factory):
     runtime = runtime_factory(RecordingProvider(mutate=add_extra))
     result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
     assert result.status in {"plans_ready", "inconclusive", "no_viable_hypothesis"}
+
+
+async def test_metric_feedback_reaches_c4_and_chair(runtime_factory):
+    feedback = {"train": {"rank_ic": 0.06}, "validation": {"rank_ic": 0.04}}
+    provider = RecordingProvider()
+    runtime = runtime_factory(provider)
+    result = await ResearchOrchestrator(
+        runtime, metric_feedback=lambda _hypothesis, _request: feedback
+    ).run(sample_request(), sample_evidence())
+    assert result.status in {"plans_ready", "inconclusive", "no_viable_hypothesis"}
+    c4 = [json.loads(call.payload_json) for call in provider.requests if call.role == "C4"]
+    assert c4 and c4[0]["metric_feedback"] == feedback
+    chair = [
+        json.loads(call.payload_json)
+        for call in provider.requests
+        if call.role == "C1" and call.operation == "chair_decision"
+    ]
+    assert chair and chair[0]["cases"][0]["metric_feedback"] == feedback

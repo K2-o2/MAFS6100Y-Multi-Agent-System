@@ -100,7 +100,7 @@
 - [x] Polars 引擎 `sandbox/polars_engine.py`：默认在安装 `polars` 时启用，Python 引擎回退；与参考引擎逐项对齐，真实数据约 2.4–5×。
 - [x] `live-flash-20y-02`：15 calls、188,712 token、约 $0.050、**1 plan**、`converged`；计划使用 `neutralize(..., market_cap)`、medium 10 日；validation IC 0.0204、OOS 0.0013、decay 0.0056，净价差为负。
 - [x] 因子报告：全宽可折叠目录、10 层 + Factor Lab 配色、年度 IC（2000–2024，按窗口着色）、每日 IC/20 日均值、HAC t/95% CI、正 IC 占比、分层超额、收益百分位、IC 分布/ACF、phase、月度 IC/分层稳定性、覆盖率；`docs/debate_optimization.md` + `tools/benchmark_common.py`。
-- [x] 放宽 train-first：train ≥ 0.03、validation ≥ 0.02；`rank(-close) + 0.5*rank(-mean(close,20)/mean(close,60))` H20 的 train 0.0381、validation 0.0258、net 1.52%、monotonicity 0.88；decay -0.0193 不参与选择。20/40 旧候选因 train 0.0182 归档。
+- [x] train-first 门槛：默认 C3 只提出 1 个候选，Launch 默认 4 轮；C3/C4 每轮收到 sandbox train/validation RankIC 反馈（目标 train ≥ 0.05、validation ≥ 0.03）。
 
 ## 验证记录
 
