@@ -20,6 +20,7 @@ class SandboxMetricFeedback:
         self.max_assets = max_assets
         self._panel = None
         self._cache: dict[tuple[str, int, str], dict] = {}
+        self._frontier: dict[str, dict] = {}
 
     def _load(self, request: ResearchRequest):
         if self._panel is None:
@@ -85,6 +86,28 @@ class SandboxMetricFeedback:
                     holding,
                     direction,
                     f"blend {overlay.split('(')[0]}",
+                )
+        # Indicator/complexity probes ported from the reference operator catalog.
+        j = "kdj(high, low, close, 20, 'j')"
+        kdj_core = (
+            f"(0.5 + rank((({j}) - min({j}, 20)) / "
+            f"(max({j}, 20) - min({j}, 20) + 1e-8))) * (1 - rank(mean(volume, 5)))"
+        )
+        indicators = (
+            "rank(-rsi(close, 14))",
+            "rank(-boll_pctb(close, 20, 2))",
+            "rank(-ts_rank(macd(close, 12, 26, 9, 'dea'), 126))",
+            "rank(-ts_rank(close, 120))",
+            kdj_core,
+        )
+        for holding in (10, 20):
+            for indicator in indicators:
+                yield indicator, holding, "positive", "indicator"
+                yield (
+                    f"0.5 * rank(({expr})) + 0.5 * rank(({indicator}))",
+                    holding,
+                    direction,
+                    "current + indicator",
                 )
         # Reference-library motifs adapted to fields that actually exist here.
         for holding in (10, 20):
@@ -158,15 +181,27 @@ class SandboxMetricFeedback:
                         **report["windows"],
                     }
                 )
+            for probe in probes:
+                self._frontier[probe["expression"]] = probe
             probes.sort(
+                key=lambda row: (
+                    row["train"]["rank_ic"] >= TARGET_TRAIN_IC
+                    and row["validation"]["rank_ic"] >= TARGET_VALIDATION_IC,
+                    row["validation"]["rank_ic"] >= TARGET_VALIDATION_IC,
+                    row["train"]["rank_ic"],
+                ),
+                reverse=True,
+            )
+            result["search_probes"] = probes[:6]
+            result["frontier"] = sorted(
+                self._frontier.values(),
                 key=lambda row: (
                     row["train"]["rank_ic"] >= TARGET_TRAIN_IC
                     and row["validation"]["rank_ic"] >= TARGET_VALIDATION_IC,
                     row["train"]["rank_ic"],
                 ),
                 reverse=True,
-            )
-            result["search_probes"] = probes[:6]
+            )[:8]
         except Exception as exc:  # noqa: BLE001 - invalid formulas must not crash the debate
             result = {"error": f"{type(exc).__name__}: {exc}"}
         self._cache[key] = result

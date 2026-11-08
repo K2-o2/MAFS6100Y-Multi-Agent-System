@@ -57,3 +57,9 @@ Directional iteration rule: when `metric_feedback.search_probes` is present, com
 formula with the top probes. A revision that has a lower train RankIC than an available probe is
 only acceptable when a structural issue (data validity, sign, cost, coverage) explains why the
 probe is not usable; state that reason. Otherwise adopt or explicitly mutate the best probe.
+
+Exploration budget: rounds are not for restating one formula. When a performance gap is sustained,
+the next revision must try a materially different approach and increase expression complexity
+(for example a ts_rank/RSI/Bollinger/KDJ/MACD or a rank interaction), using `frontier` and
+`search_probes` as evidence. Do not submit a revision whose formula is unchanged; "same formula,
+new prose" is invalid. You may keep the same hypothesis ID while exploring different expressions.

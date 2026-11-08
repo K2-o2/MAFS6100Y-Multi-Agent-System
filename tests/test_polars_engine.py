@@ -264,10 +264,7 @@ def test_classification_neutralize_matches_reference(panel, pe):
 
 def test_expression_windows_sqrt_and_computed_control(panel, pe):
     kwargs = {"start": DATES[2], "end": DATES[-1], "lag": 1, "holding": 2, "cost_bps": 0.0}
-    expression = (
-        "rank(mean((high-low)/close, 3)) + 0.5 * "
-        "sqrt(rank(-std(close, 2)/mean(close, 2)))"
-    )
+    expression = "rank(mean((high-low)/close, 3)) + 0.5 * sqrt(rank(-std(close, 2)/mean(close, 2)))"
     result = pe.evaluate_window(panel, expression, **kwargs)
     assert result["n_signal_dates"] > 0
     assert math.isfinite(result["metrics"]["rank_ic"])
@@ -276,3 +273,20 @@ def test_expression_windows_sqrt_and_computed_control(panel, pe):
     result = pe.evaluate_window(panel, controlled, **kwargs)
     assert result["n_signal_dates"] > 0
     assert math.isfinite(result["metrics"]["rank_ic"])
+
+
+def test_reference_indicators_and_conditional_ops(panel, pe):
+    kwargs = {"start": DATES[2], "end": DATES[-1], "lag": 1, "holding": 2, "cost_bps": 0.0}
+    expressions = (
+        "rank(-ts_rank(close, 3))",
+        "rank(-rsi(close, 2))",
+        "rank(-boll_pctb(close, 3, 2))",
+        "rank(kdj(high, low, close, 3, 'j'))",
+        "rank(-ts_rank(macd(close, 2, 3, 2, 'dea'), 3))",
+        "where(rank(-close) > 0.5, rank(-close), 0)",
+        "clip(rank(-close), 0.1, 0.9)",
+    )
+    for expression in expressions:
+        result = pe.evaluate_window(panel, expression, **kwargs)
+        assert result["n_signal_dates"] > 0
+        assert math.isfinite(result["metrics"]["rank_ic"])

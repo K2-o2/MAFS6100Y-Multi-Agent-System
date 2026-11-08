@@ -34,7 +34,22 @@ from .engine import (
 
 RETURN_CALL = re.compile(r"\breturn\s*\(")
 WINDOW_FUNCTIONS = {"ret", "delay", "mean", "std", "max", "min"}
-PARSED_CALLS = WINDOW_FUNCTIONS | {"rank", "neutralize", "sqrt"}
+INDICATOR_CALLS = {
+    "ts_rank",
+    "ts_zscore",
+    "rsi",
+    "boll",
+    "boll_pctb",
+    "kdj",
+    "macd",
+    "ewm",
+    "abs",
+    "sign",
+    "log1p",
+    "clip",
+    "where",
+}
+PARSED_CALLS = WINDOW_FUNCTIONS | {"rank", "neutralize", "sqrt"} | INDICATOR_CALLS
 CONTROL_FIELDS = set(FIELDS) | set(CLASSIFICATION_CONTROLS)
 MIN_CROSS_SECTION = 5
 NOTES = (
@@ -70,12 +85,76 @@ def _check(node: ast.AST, depth: int, seen: list[int]) -> None:
         if not isinstance(node.op, ast.USub):
             raise ExpressionError("only unary minus is allowed")
         _check(node.operand, depth + 1, seen)
+    elif isinstance(node, ast.Compare):
+        if len(node.ops) != 1 or not isinstance(node.ops[0], (ast.Gt, ast.GtE, ast.Lt, ast.LtE)):
+            raise ExpressionError("only single > >= < <= comparisons are allowed")
+        _check(node.left, depth + 1, seen)
+        _check(node.comparators[0], depth + 1, seen)
     elif isinstance(node, ast.Call):
         if not isinstance(node.func, ast.Name) or node.func.id not in PARSED_CALLS:
             raise ExpressionError("only return/delay/mean/std/rank/neutralize are allowed")
         if node.keywords:
             raise ExpressionError("keyword arguments are not allowed")
         name = node.func.id
+        if name in {"abs", "sign", "log1p"}:
+            if len(node.args) != 1:
+                raise ExpressionError(f"{name} takes exactly one argument")
+            _check(node.args[0], depth + 1, seen)
+            return
+        if name == "clip":
+            if len(node.args) != 3:
+                raise ExpressionError("clip takes an expression and two bounds")
+            _check(node.args[0], depth + 1, seen)
+            for bound in node.args[1:]:
+                if not isinstance(bound, ast.Constant) or not isinstance(bound.value, (int, float)):
+                    raise ExpressionError("clip bounds must be numeric")
+            return
+        if name == "where":
+            if len(node.args) != 3:
+                raise ExpressionError("where takes condition, value and otherwise")
+            for arg in node.args:
+                _check(arg, depth + 1, seen)
+            return
+        if name in {"ts_rank", "ts_zscore", "rsi", "ewm"}:
+            if len(node.args) != 2:
+                raise ExpressionError(f"{name} takes an expression and a window")
+            _check(node.args[0], depth + 1, seen)
+            window = node.args[1]
+            if not isinstance(window, ast.Constant) or not isinstance(window.value, int):
+                raise ExpressionError(f"{name} requires an integer window")
+            if not 1 <= window.value <= MAX_WINDOW:
+                raise ExpressionError(f"window must be between 1 and {MAX_WINDOW}")
+            return
+        if name == "boll_pctb":
+            if len(node.args) != 3:
+                raise ExpressionError("boll_pctb takes 3 arguments")
+            _check(node.args[0], depth + 1, seen)
+            for arg in node.args[1:]:
+                if not isinstance(arg, ast.Constant) or not isinstance(arg.value, (int, float)):
+                    raise ExpressionError("boll_pctb requires numeric window and width")
+            return
+        if name in {"boll", "kdj", "macd"}:
+            expected = 4 if name == "boll" else 5
+            if len(node.args) != expected:
+                raise ExpressionError(f"{name} takes {expected} arguments")
+            for arg in node.args[:-1]:
+                if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                    continue
+                _check(arg, depth + 1, seen)
+            part = node.args[-1]
+            allowed = {
+                "boll": {"upper", "middle", "lower"},
+                "boll_pctb": {"pctb"},
+                "kdj": {"k", "d", "j"},
+                "macd": {"dif", "dea", "hist"},
+            }[name]
+            if (
+                not isinstance(part, ast.Constant)
+                or not isinstance(part.value, str)
+                or part.value not in allowed
+            ):
+                raise ExpressionError(f"{name} part must be one of {sorted(allowed)}")
+            return
         if name == "rank":
             if len(node.args) != 1:
                 raise ExpressionError("rank takes exactly one argument")
@@ -200,6 +279,17 @@ class _Compiler:
         if isinstance(node, ast.UnaryOp):
             frame, operand = self.compile(frame, node.operand)
             return frame, -operand
+        if isinstance(node, ast.Compare):
+            frame, left = self.compile(frame, node.left)
+            frame, right = self.compile(frame, node.comparators[0])
+            op = node.ops[0]
+            if isinstance(op, ast.Gt):
+                return frame, left > right
+            if isinstance(op, ast.GtE):
+                return frame, left >= right
+            if isinstance(op, ast.Lt):
+                return frame, left < right
+            return frame, left <= right
         if isinstance(node, ast.BinOp):
             frame, left = self.compile(frame, node.left)
             frame, right = self.compile(frame, node.right)
@@ -222,6 +312,194 @@ class _Compiler:
 
     def _call(self, frame: pl.LazyFrame, node: ast.Call) -> tuple[pl.LazyFrame, pl.Expr]:
         name = node.func.id  # type: ignore[attr-defined]
+        if name in {"abs", "sign", "log1p"}:
+            frame, inner = self.compile(frame, node.args[0])
+            return frame, {"abs": inner.abs(), "sign": inner.sign(), "log1p": inner.log1p()}[name]
+        if name == "clip":
+            frame, inner = self.compile(frame, node.args[0])
+            return frame, inner.clip(node.args[1].value, node.args[2].value)
+        if name == "where":
+            frame, condition = self.compile(frame, node.args[0])
+            frame, yes = self.compile(frame, node.args[1])
+            frame, no = self.compile(frame, node.args[2])
+            return frame, pl.when(condition).then(yes).otherwise(no)
+        if name in {"ts_rank", "ts_zscore", "ewm"}:
+            frame, inner = self.compile(frame, node.args[0])
+            frame, column = self._materialise(frame, inner)
+            series = pl.col(column)
+            window = node.args[1].value  # type: ignore[attr-defined]
+            if name == "ewm":
+                return frame, series.ewm_mean(span=window, adjust=False, min_samples=window).over(
+                    "asset", order_by="date"
+                )
+            if name == "ts_rank":
+                ranked = series.rolling_rank(window, method="average", min_samples=window).over(
+                    "asset", order_by="date"
+                )
+                return frame, (ranked - 1) / (window - 1)
+            mean = series.rolling_mean(window, min_samples=window).over("asset", order_by="date")
+            std = series.rolling_std(window, ddof=0, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            return frame, (series - mean) / std
+        if name == "rsi":
+            frame, inner = self.compile(frame, node.args[0])
+            frame, column = self._materialise(frame, inner)
+            series = pl.col(column)
+            window = node.args[1].value  # type: ignore[attr-defined]
+            delta = series - _lagged(series, 1)
+            gain = pl.when(delta > 0).then(delta).otherwise(0.0)
+            loss = pl.when(delta < 0).then(-delta).otherwise(0.0)
+            up = gain.ewm_mean(alpha=1 / window, adjust=False, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            down = loss.ewm_mean(alpha=1 / window, adjust=False, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            return frame, pl.when(up + down == 0).then(50.0).otherwise(100 * up / (up + down))
+        if name in {"boll", "boll_pctb"}:
+            frame, inner = self.compile(frame, node.args[0])
+            frame, column = self._materialise(frame, inner)
+            series = pl.col(column)
+            window = node.args[1].value  # type: ignore[attr-defined]
+            k = node.args[2].value  # type: ignore[attr-defined]
+            middle = series.rolling_mean(window, min_samples=window).over("asset", order_by="date")
+            width = k * series.rolling_std(window, ddof=0, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            if name == "boll_pctb":
+                return frame, (series - middle) / width
+            part = node.args[-1].value  # type: ignore[attr-defined]
+            return frame, {"upper": middle + width, "middle": middle, "lower": middle - width}[part]
+        if name == "kdj":
+            frame, high_expr = self.compile(frame, node.args[0])
+            frame, high_name = self._materialise(frame, high_expr)
+            frame, low_expr = self.compile(frame, node.args[1])
+            frame, low_name = self._materialise(frame, low_expr)
+            frame, close_expr = self.compile(frame, node.args[2])
+            frame, close_name = self._materialise(frame, close_expr)
+            high, low, close = pl.col(high_name), pl.col(low_name), pl.col(close_name)
+            window = node.args[3].value  # type: ignore[attr-defined]
+            lowest = low.rolling_min(window, min_samples=window).over("asset", order_by="date")
+            highest = high.rolling_max(window, min_samples=window).over("asset", order_by="date")
+            rsv = 100 * (close - lowest) / (highest - lowest + 1e-8)
+            k = rsv.ewm_mean(alpha=1 / 3, adjust=False, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            d = k.ewm_mean(alpha=1 / 3, adjust=False, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            part = node.args[4].value  # type: ignore[attr-defined]
+            return frame, {"k": k, "d": d, "j": 3 * k - 2 * d}[part]
+        if name == "macd":
+            frame, close_expr = self.compile(frame, node.args[0])
+            frame, close_name = self._materialise(frame, close_expr)
+            close = pl.col(close_name)
+            fast, slow, signal = (node.args[i].value for i in (1, 2, 3))  # type: ignore[attr-defined]
+            dif = close.ewm_mean(span=fast, adjust=False, min_samples=fast).over(
+                "asset", order_by="date"
+            ) - close.ewm_mean(span=slow, adjust=False, min_samples=slow).over(
+                "asset", order_by="date"
+            )
+            dea = dif.ewm_mean(span=signal, adjust=False, min_samples=signal).over(
+                "asset", order_by="date"
+            )
+            part = node.args[4].value  # type: ignore[attr-defined]
+            return frame, {"dif": dif, "dea": dea, "hist": dif - dea}[part]
+        if name in {"abs", "sign", "log1p"}:
+            frame, inner = self.compile(frame, node.args[0])
+            return frame, {"abs": inner.abs(), "sign": inner.sign(), "log1p": inner.log1p()}[name]
+        if name == "clip":
+            frame, inner = self.compile(frame, node.args[0])
+            return frame, inner.clip(node.args[1].value, node.args[2].value)
+        if name == "where":
+            frame, condition = self.compile(frame, node.args[0])
+            frame, yes = self.compile(frame, node.args[1])
+            frame, no = self.compile(frame, node.args[2])
+            return frame, pl.when(condition).then(yes).otherwise(no)
+        if name in {"ts_rank", "ts_zscore", "ewm"}:
+            frame, inner = self.compile(frame, node.args[0])
+            frame, column = self._materialise(frame, inner)
+            series = pl.col(column)
+            window = node.args[1].value  # type: ignore[attr-defined]
+            if name == "ewm":
+                return frame, series.ewm_mean(span=window, adjust=False, min_samples=window).over(
+                    "asset", order_by="date"
+                )
+            if name == "ts_rank":
+                ranked = series.rolling_rank(window, method="average", min_samples=window).over(
+                    "asset", order_by="date"
+                )
+                return frame, (ranked - 1) / (window - 1)
+            mean = series.rolling_mean(window, min_samples=window).over("asset", order_by="date")
+            std = series.rolling_std(window, ddof=0, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            return frame, (series - mean) / std
+        if name == "rsi":
+            frame, inner = self.compile(frame, node.args[0])
+            frame, column = self._materialise(frame, inner)
+            series = pl.col(column)
+            window = node.args[1].value  # type: ignore[attr-defined]
+            delta = series - _lagged(series, 1)
+            gain = pl.when(delta > 0).then(delta).otherwise(0.0)
+            loss = pl.when(delta < 0).then(-delta).otherwise(0.0)
+            up = gain.ewm_mean(alpha=1 / window, adjust=False, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            down = loss.ewm_mean(alpha=1 / window, adjust=False, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            return frame, pl.when(up + down == 0).then(50.0).otherwise(100 * up / (up + down))
+        if name in {"boll", "boll_pctb"}:
+            frame, inner = self.compile(frame, node.args[0])
+            frame, column = self._materialise(frame, inner)
+            series = pl.col(column)
+            window = node.args[1].value  # type: ignore[attr-defined]
+            k = node.args[2].value  # type: ignore[attr-defined]
+            middle = series.rolling_mean(window, min_samples=window).over("asset", order_by="date")
+            width = k * series.rolling_std(window, ddof=0, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            if name == "boll_pctb":
+                return frame, (series - middle) / width
+            part = node.args[-1].value  # type: ignore[attr-defined]
+            return frame, {"upper": middle + width, "middle": middle, "lower": middle - width}[part]
+        if name == "kdj":
+            frame, high_expr = self.compile(frame, node.args[0])
+            frame, high_name = self._materialise(frame, high_expr)
+            frame, low_expr = self.compile(frame, node.args[1])
+            frame, low_name = self._materialise(frame, low_expr)
+            frame, close_expr = self.compile(frame, node.args[2])
+            frame, close_name = self._materialise(frame, close_expr)
+            high, low, close = pl.col(high_name), pl.col(low_name), pl.col(close_name)
+            window = node.args[3].value  # type: ignore[attr-defined]
+            lowest = low.rolling_min(window, min_samples=window).over("asset", order_by="date")
+            highest = high.rolling_max(window, min_samples=window).over("asset", order_by="date")
+            rsv = 100 * (close - lowest) / (highest - lowest + 1e-8)
+            k = rsv.ewm_mean(alpha=1 / 3, adjust=False, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            d = k.ewm_mean(alpha=1 / 3, adjust=False, min_samples=window).over(
+                "asset", order_by="date"
+            )
+            part = node.args[4].value  # type: ignore[attr-defined]
+            return frame, {"k": k, "d": d, "j": 3 * k - 2 * d}[part]
+        if name == "macd":
+            frame, close_expr = self.compile(frame, node.args[0])
+            frame, close_name = self._materialise(frame, close_expr)
+            close = pl.col(close_name)
+            fast, slow, signal = (node.args[i].value for i in (1, 2, 3))  # type: ignore[attr-defined]
+            dif = close.ewm_mean(span=fast, adjust=False, min_samples=fast).over(
+                "asset", order_by="date"
+            ) - close.ewm_mean(span=slow, adjust=False, min_samples=slow).over(
+                "asset", order_by="date"
+            )
+            dea = dif.ewm_mean(span=signal, adjust=False, min_samples=signal).over(
+                "asset", order_by="date"
+            )
+            part = node.args[4].value  # type: ignore[attr-defined]
+            return frame, {"dif": dif, "dea": dea, "hist": dif - dea}[part]
         if name == "rank":
             arg = node.args[0]
             if _is_constant(arg):

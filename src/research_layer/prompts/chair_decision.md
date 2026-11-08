@@ -66,3 +66,6 @@ Before choosing `advance`, enumerate `unresolved_blocking`. If that list is non-
 is invalid: either identify the concrete revision that resolved each blocking issue and list it
 in `resolved_issue_ids`, or choose `revise`/`reject`. A blocking issue may only be resolved when
 the revision changed the design that caused it and the challenger did not re-raise it.
+
+A sustained performance gap is a blocking issue even when it is not a data defect. Do not advance
+below the pre-registered train/validation RankIC target; ask for a different approach instead.

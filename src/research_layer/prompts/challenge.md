@@ -71,3 +71,10 @@ leakage issue; a size residual that still loads on illiquidity is not a clean co
 `metric_feedback` is diagnostic, not proof: a higher RankIC does not fix a structural defect,
 and a low RankIC can be caused by the horizon, universe or missing controls. Use the train and
 validation numbers to challenge overfitting, decay and sign consistency.
+
+Performance target: `metric_feedback.target` is pre-registered. If either train RankIC or
+validation RankIC is below target, raise one new blocking `statistical` issue (for example
+`PERF-GAP-<round>`) requiring a materially different expression/horizon/composite. Do not raise
+the same generic issue twice: name what must change. A structural issue still outranks a metric
+miss, but a metric miss is blocking for this research objective. If the target is met, do not raise
+a performance issue.
