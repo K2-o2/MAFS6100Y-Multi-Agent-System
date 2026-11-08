@@ -114,6 +114,9 @@ class DeepSeekProvider:
         client: Any = None,
     ):
         if client is None:
+            from .local_config import load_local_env
+
+            load_local_env()
             try:
                 from openai import AsyncOpenAI
             except ImportError as exc:
@@ -187,6 +190,9 @@ class DeepSeekProvider:
 
 def deepseek_from_env() -> DeepSeekProvider:
     """All discussion roles run DeepSeek-V4.1-Flash-1017 unless a role model is opted in."""
+    from .local_config import load_local_env
+
+    load_local_env()
     key = os.environ.get("DEEPSEEK_API_KEY")
     if not key:
         raise ProviderError("export DEEPSEEK_API_KEY before using the DeepSeek provider")

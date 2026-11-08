@@ -582,6 +582,9 @@ def serve(
     web_dist: Path = Path("web/dist"),
     factor_library: Path = Path("factor_library.json"),
 ) -> None:
+    from .local_config import load_local_env
+
+    load_local_env()
     handler = type(
         "ResearchHandler",
         (Handler,),

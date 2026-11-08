@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import getpass
 import json
 import os
 import sys
@@ -188,15 +189,42 @@ def parser() -> argparse.ArgumentParser:
     factor_remove = factor_sub.add_parser("remove")
     factor_remove.add_argument("--id", required=True)
     factor_remove.add_argument("--library", type=Path, default=Path("factor_library.json"))
+    config = sub.add_parser("config")
+    config_sub = config.add_subparsers(dest="config_command", required=True)
+    config_set = config_sub.add_parser("set-key")
+    config_set.add_argument("--from-env", action="store_true")
+    config_sub.add_parser("show")
+    config_sub.add_parser("clear")
     export = sub.add_parser("export-schemas")
     export.add_argument("--output", type=Path, default=Path("schemas"))
     return p
 
 
 def main() -> int:
+    from . import local_config
+
+    local_config.load_local_env()
     args = parser().parse_args()
     provider = None
     try:
+        if args.command == "config":
+            if args.config_command == "set-key":
+                key = (
+                    os.environ.get("DEEPSEEK_API_KEY", "")
+                    if args.from_env
+                    else getpass.getpass("DeepSeek API key: ")
+                )
+                if not key.strip():
+                    print("no key provided")
+                    return 1
+                path = local_config.set_key(key)
+                print(f"saved local key: {path} (mode 600)")
+            elif args.config_command == "show":
+                print("local key set" if local_config.has_local_key() else "no local key")
+            else:
+                removed = local_config.clear_key()
+                print("removed" if removed else "no local key")
+            return 0
         if args.command == "factor":
             from . import factors
 

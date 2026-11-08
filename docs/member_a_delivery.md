@@ -40,7 +40,7 @@
 
 - [x] `docs/debate_protocol.md`：对象、状态机、校验、停止规则、预算、失败语义、评估计划。
 - [x] README、architecture、interface_contract、`sandbox/README.md` 同步；`.env.example` 增加 DeepSeek 变量。
-- [x] 140 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、Polars 对齐、gateway 契约与 workbench API 测试。
+- [x] 142 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、Polars 对齐、gateway 契约与 workbench API 测试。
 
 ### 6. 真实 API 运行与修复
 
@@ -106,7 +106,7 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| `pytest -q` | 140 passed |
+| `pytest -q` | 142 passed |
 | `ruff check .` | All checks passed |
 | `ruff format --check .` | 通过 |
 | 离线 Demo `pass` | 2 plans / 10 calls / `plans_ready` |

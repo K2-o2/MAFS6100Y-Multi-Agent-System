@@ -143,10 +143,11 @@ python -m research_layer run ... --execute sandbox
 ```bash
 npm --prefix web install
 npm --prefix web run build
-DEEPSEEK_API_KEY=... python -m research_layer serve --port 8765
+python -m research_layer config set-key   # 本地 ~/.config/mafs-research/env，mode 600
+python -m research_layer serve --port 8765
 ```
 
-Launch 的 key 只从服务器进程环境读取，不写入请求、因子库或页面。
+Launch 的 key 从本地 config 或环境读取，不写入请求、因子库、日志或页面。`config show` 只显示是否已设置，不打印 key。
 
 打开 `http://127.0.0.1:8765`。
 
@@ -196,6 +197,7 @@ python -m research_layer factor screen \
 | `benchmarks/seed_defects.py` | C4 种子缺陷基准 |
 | `src/research_layer/factors.py` | 因子库的读写、去重、train-first screen 与 provenance |
 | `src/research_layer/launcher.py` | Launch 表单 → ResearchRequest + 后台 run |
+| `src/research_layer/local_config.py` | 本地 key 存储/读取（仓库外，mode 600） |
 | `src/research_layer/preflight.py` | C4/C1 共享的 data readiness flags |
 | `sandbox/polars_engine.py` | Polars 评价器（可选，Python 引擎回退） |
 | `sandbox/diagnostics.py` | 因子报告的日度 IC、10 层、ACF、phase、HAC、月度与覆盖诊断 |

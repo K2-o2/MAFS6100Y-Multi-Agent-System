@@ -17,7 +17,7 @@ npm run build          # tsc --noEmit && node build.mjs (esbuild)
 python -m research_layer serve --port 8765
 ```
 
-打开 `http://127.0.0.1:8765`。`research serve` 同时提供 `/api/*` 和 `dist/` 静态文件。Launch 需要服务器环境中有 `DEEPSEEK_API_KEY`；key 不会写入请求或因子库。
+打开 `http://127.0.0.1:8765`。`research serve` 同时提供 `/api/*` 和 `dist/` 静态文件。Launch 需要本地 config 或服务器环境中有 `DEEPSEEK_API_KEY`（`python -m research_layer config set-key`）；key 不会写入请求、因子库、日志或页面。
 
 开发模式（HMR，代理 `/api` 到 8765）：
 
