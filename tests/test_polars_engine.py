@@ -260,3 +260,19 @@ def test_classification_neutralize_matches_reference(panel, pe):
         )
     with pytest.raises(ExpressionError):
         pe.parse("neutralize(close, eps)")
+
+
+def test_expression_windows_sqrt_and_computed_control(panel, pe):
+    kwargs = {"start": DATES[2], "end": DATES[-1], "lag": 1, "holding": 2, "cost_bps": 0.0}
+    expression = (
+        "rank(mean((high-low)/close, 3)) + 0.5 * "
+        "sqrt(rank(-std(close, 2)/mean(close, 2)))"
+    )
+    result = pe.evaluate_window(panel, expression, **kwargs)
+    assert result["n_signal_dates"] > 0
+    assert math.isfinite(result["metrics"]["rank_ic"])
+
+    controlled = "neutralize(rank(-return(close, 2)), rank(market_cap))"
+    result = pe.evaluate_window(panel, controlled, **kwargs)
+    assert result["n_signal_dates"] > 0
+    assert math.isfinite(result["metrics"]["rank_ic"])

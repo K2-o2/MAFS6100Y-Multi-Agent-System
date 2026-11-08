@@ -18,8 +18,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
-MAX_NODES = 64
-MAX_DEPTH = 12
+MAX_NODES = 120
+MAX_DEPTH = 24
 MAX_WINDOW = 252
 FIELDS = {
     "open": "Adj_Open",

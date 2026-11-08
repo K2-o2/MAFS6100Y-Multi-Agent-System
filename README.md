@@ -211,6 +211,7 @@ python -m research_layer factor screen \
 | `src/research_layer/factors.py` | 因子库的读写、去重、train-first screen 与 provenance |
 | `src/research_layer/launcher.py` | Launch 表单 → ResearchRequest + 后台 run |
 | `src/research_layer/feedback.py` | 把 sandbox train/validation 指标回灌给 C3/C4 |
+| `sandbox/polars_engine.py` | DSL + Polars 参考评估；支持表达式窗口和计算型控制项 |
 | `src/research_layer/local_config.py` | 本地 key 存储/读取（仓库外，mode 600） |
 | `src/research_layer/preflight.py` | C4/C1 共享的 data readiness flags |
 | `sandbox/polars_engine.py` | Polars 评价器（可选，Python 引擎回退） |

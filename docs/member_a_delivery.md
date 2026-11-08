@@ -100,7 +100,7 @@
 - [x] Polars 引擎 `sandbox/polars_engine.py`：默认在安装 `polars` 时启用，Python 引擎回退；与参考引擎逐项对齐，真实数据约 2.4–5×。
 - [x] `live-flash-20y-02`：15 calls、188,712 token、约 $0.050、**1 plan**、`converged`；计划使用 `neutralize(..., market_cap)`、medium 10 日；validation IC 0.0204、OOS 0.0013、decay 0.0056，净价差为负。
 - [x] 因子报告：全宽可折叠目录、10 层 + Factor Lab 配色、年度 IC（2000–2024，按窗口着色）、每日 IC/20 日均值、HAC t/95% CI、正 IC 占比、分层超额、收益百分位、IC 分布/ACF、phase、月度 IC/分层稳定性、覆盖率；`docs/debate_optimization.md` + `tools/benchmark_common.py`。
-- [x] train-first 门槛：默认 C3 只提出 1 个候选，Launch 默认 4 轮；C3/C4 每轮收到 sandbox train/validation RankIC 反馈（目标 train ≥ 0.05、validation ≥ 0.03）。
+- [x] C3 单候选 + 默认 4 轮 + C3/C4 指标反馈；DSL 支持表达式窗口、sqrt、计算型 neutralize。0.05/0.03 目标在当前 OHLCV/市值数据上仍未达成。
 
 ## 验证记录
 

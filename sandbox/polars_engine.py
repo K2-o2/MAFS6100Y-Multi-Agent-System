@@ -34,7 +34,7 @@ from .engine import (
 
 RETURN_CALL = re.compile(r"\breturn\s*\(")
 WINDOW_FUNCTIONS = {"ret", "delay", "mean", "std"}
-PARSED_CALLS = WINDOW_FUNCTIONS | {"rank", "neutralize"}
+PARSED_CALLS = WINDOW_FUNCTIONS | {"rank", "neutralize", "sqrt"}
 CONTROL_FIELDS = set(FIELDS) | set(CLASSIFICATION_CONTROLS)
 MIN_CROSS_SECTION = 5
 NOTES = (
@@ -81,19 +81,31 @@ def _check(node: ast.AST, depth: int, seen: list[int]) -> None:
                 raise ExpressionError("rank takes exactly one argument")
             _check(node.args[0], depth + 1, seen)
             return
+        if name == "sqrt":
+            if len(node.args) != 1:
+                raise ExpressionError("sqrt takes exactly one argument")
+            _check(node.args[0], depth + 1, seen)
+            return
         if name == "neutralize":
             if len(node.args) != 2:
                 raise ExpressionError("neutralize takes an expression and a control")
-            control = node.args[1]
-            if not isinstance(control, ast.Name) or control.id not in CONTROL_FIELDS:
-                raise ExpressionError("neutralize requires a known control field")
             _check(node.args[0], depth + 1, seen)
+            control = node.args[1]
+            if isinstance(control, ast.Name) and control.id in CONTROL_FIELDS:
+                return
+            # A computed control is allowed in the development evaluator. It is
+            # residualised the same way as a field control.
+            _check(control, depth + 1, seen)
             return
         if len(node.args) != 2:
             raise ExpressionError(f"{name} takes a field and a window")
-        field, window = node.args
-        if not isinstance(field, ast.Name) or field.id not in FIELDS:
-            raise ExpressionError(f"{name} requires a known field name")
+        if name in {"mean", "std"}:
+            _check(node.args[0], depth + 1, seen)
+        else:
+            field = node.args[0]
+            if not isinstance(field, ast.Name) or field.id not in FIELDS:
+                raise ExpressionError(f"{name} requires a known field name")
+        window = node.args[1]
         if not isinstance(window, ast.Constant) or not isinstance(window.value, int):
             raise ExpressionError(f"{name} requires an integer window")
         if not 1 <= window.value <= MAX_WINDOW:
@@ -220,31 +232,44 @@ class _Compiler:
             return frame.with_columns(_percentile_rank(pl.col(column)).alias(output)), pl.col(
                 output
             )
+        if name == "sqrt":
+            frame, inner = self.compile(frame, node.args[0])
+            return frame, inner.sqrt()
         if name == "neutralize":
             if _is_constant(node.args[0]):
                 raise ExpressionError("neutralize needs a series, not a constant")
             frame, inner = self.compile(frame, node.args[0])
             frame, column = self._materialise(frame, inner)
-            control_name = node.args[1].id  # type: ignore[attr-defined]
-            control = pl.col(control_name)
-            if control_name in CLASSIFICATION_CONTROLS:
-                return self._group_neutralize(frame, pl.col(column), control)
+            control_node = node.args[1]
+            if isinstance(control_node, ast.Name) and control_node.id in CLASSIFICATION_CONTROLS:
+                return self._group_neutralize(frame, pl.col(column), pl.col(control_node.id))
+            if isinstance(control_node, ast.Name) and control_node.id in CONTROL_FIELDS:
+                control = pl.col(control_node.id)
+            else:
+                frame, control_expr = self.compile(frame, control_node)
+                frame, control_name = self._materialise(frame, control_expr)
+                control = pl.col(control_name)
             return self._regression_neutralize(frame, pl.col(column), control)
-        field = pl.col(node.args[0].id)  # type: ignore[attr-defined]
         window = node.args[1].value  # type: ignore[attr-defined]
+        if name in {"mean", "std"}:
+            frame, inner = self.compile(frame, node.args[0])
+            frame, column = self._materialise(frame, inner)
+            series = pl.col(column)
+            if name == "mean":
+                return frame, series.rolling_mean(window, min_samples=window).over(
+                    "asset", order_by="date"
+                )
+            return frame, series.rolling_std(window, ddof=0, min_samples=window).over(
+                "asset", order_by="date"
+            )
+        field = pl.col(node.args[0].id)  # type: ignore[attr-defined]
         if name == "ret":
             previous = _lagged(field, window)
             safe = pl.when(previous.eq(0)).then(None).otherwise(previous)
             return frame, field / safe - 1.0
         if name == "delay":
             return frame, _lagged(field, window)
-        if name == "mean":
-            return frame, field.rolling_mean(window, min_samples=window).over(
-                "asset", order_by="date"
-            )
-        return frame, field.rolling_std(window, ddof=0, min_samples=window).over(
-            "asset", order_by="date"
-        )
+        raise ExpressionError(f"unknown function: {name}")
 
     def _group_neutralize(
         self, frame: pl.LazyFrame, target: pl.Expr, control: pl.Expr
