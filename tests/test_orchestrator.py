@@ -51,6 +51,7 @@ async def test_critic_context_is_isolated(runtime_factory):
             "prior_issues",
             "prior_blocking_issues",
             "revision_delta",
+            "data_readiness",
             "round",
         }
         assert "revisions" not in context and "challenges" not in context
@@ -105,7 +106,7 @@ def mutate_decisions(op, obj):
 
 def mutate_plan_split(op, obj):
     if op == "design":
-        obj["splits"]["holdout"]["end"] = "2025-12-31"
+        obj["splits"]["holdout"]["start"] = "2020-06-01"
 
 
 def mutate_plan_expression(op, obj):
@@ -336,3 +337,41 @@ async def test_scope_extension_is_tolerated(runtime_factory):
     runtime = runtime_factory(RecordingProvider(mutate=extend_scope))
     result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
     assert result.status == "plans_ready"
+
+
+async def test_c3_must_choose_a_horizon_tier(runtime_factory):
+    def drop_tier(op, obj):
+        if op == "hypotheses":
+            for hypothesis in obj["hypotheses"]:
+                hypothesis.pop("horizon_tier", None)
+
+    runtime = runtime_factory(RecordingProvider(mutate=drop_tier))
+    with pytest.raises(InvalidResponse, match="horizon tier"):
+        await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+
+
+async def test_plan_must_address_overlapping_labels(runtime_factory):
+    def weaken_plan(op, obj):
+        if op == "design":
+            for test in obj["tests"]:
+                test["procedure"] = "Report the point estimate."
+
+    runtime = runtime_factory(RecordingProvider(mutate=weaken_plan))
+    with pytest.raises(InvalidResponse, match="overlapping-label"):
+        await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+
+
+async def test_c4_may_report_extra_prior_verdicts(runtime_factory):
+    def add_extra(op, obj):
+        if op == "challenge" and obj.get("prior_issue_verdicts"):
+            obj["prior_issue_verdicts"].append(
+                {
+                    "issue_id": "extra-nonblocking",
+                    "status": "still_open",
+                    "reason": "extra test-required issue",
+                }
+            )
+
+    runtime = runtime_factory(RecordingProvider(mutate=add_extra))
+    result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())
+    assert result.status in {"plans_ready", "inconclusive", "no_viable_hypothesis"}

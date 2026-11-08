@@ -1,12 +1,12 @@
 # Research Workbench（前端）
 
-React + TypeScript + Plotly，风格对齐 Factor Lab：米白背景、绿色强调、面板化布局、表格数字。两个视图在同一页：
+React + TypeScript + Plotly，风格对齐 Factor Lab：米白背景、绿色强调、面板化布局、表格数字。侧栏三个视图：**Runs**、**Benchmarks**、**Factors**。
 
 - **Issues**：每个候选 × 每轮的 issue 状态矩阵（sustained / overruled / resolved）。
 - **Debate**：C1–C5 的时间线，按轮次展示 brief、evidence、proposal/revision、challenge、defense、ruling、plan。
 - **Factor**：计划公式、Rank IC / ICIR / 净价差 / 覆盖率、年度 IC 与分层收益图、测试列表。没有评估时可直接调用 sandbox；有结果后可 save to library。
 - **Benchmarks**：C4 种子缺陷基准的命中率、每个种子的类别/blocking/耗时与展开的 issue。
-- **Factors**：因子库卡片，公式、指标、来源 run/plan，可移除。
+- **Factors**：因子列表 + 报告；公式、Rank IC/ICIR/净价差/分层/覆盖、年度 IC、分层收益、validation/OOS/decay 窗口表、来源 run/plan，可移除。
 
 页面不展示 prompt，也不写操作说明；标签只保留数据本身需要的字段。
 

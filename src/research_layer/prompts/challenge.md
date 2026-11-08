@@ -55,3 +55,15 @@ The orchestrator rejects a candidate when a data blocker survives one revision w
 formula, so use `data` honestly rather than to force endless revisions.
 
 If you raise no issue, keep `no_issue_justification` under 150 words.
+
+Horizon: you may challenge the chosen `horizon_tier` with category `horizon` when the economic
+mechanism implies a different 5/10/20-day horizon. State the alternative tier and the test that
+would distinguish it.
+
+`data_readiness` lists evidence gaps known before the debate. Do not rediscover them as new
+issues for every candidate. If a hypothesis depends on one of them, raise a single issue with
+`blocker_kind=data` naming that dependency; otherwise treat it as a shared scope limitation.
+
+Neutralization: check whether a claimed size/industry neutralization is actually in the formula
+and whether the classification is point-in-time. Applying a current industry map to history is a
+leakage issue; a size residual that still loads on illiquidity is not a clean control.

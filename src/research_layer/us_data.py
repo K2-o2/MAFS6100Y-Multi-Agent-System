@@ -48,6 +48,8 @@ LIMITATIONS = (
     "Sector classifications are provisional; availability dates and mappings need auditing by B.",
     "Adjusted price/volume conventions, market-cap units and corporate actions are unverified.",
     "SPY is raw CRSP-style data with a different schema; B must validate returns and adjustments.",
+    "No spread, commission, borrow or capacity fields are supplied; cost assumptions are "
+    "external and unaudited.",
     "Membership intervals are matched inclusively on start_date and end_date; the exact endpoint "
     "convention and revision history are unverified.",
     "File identity is content-hashed for the reference files only; price files are fingerprinted "
@@ -222,7 +224,7 @@ def build_evidence(root: Path, research_as_of: date) -> EvidencePacket:
         )
     return EvidencePacket(
         snapshot_id=_snapshot_id(root, prices),
-        available_fields=tuple(COLUMN_MAP.values()),
+        available_fields=tuple(COLUMN_MAP.values()) + ("industry", "sector"),
         items=tuple(items),
         limitations=LIMITATIONS,
     )

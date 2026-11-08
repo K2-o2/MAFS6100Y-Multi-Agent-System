@@ -151,6 +151,7 @@ class MockProvider:
                     ),
                     required_fields=("close",),
                     lookback_days=5 if index == 1 else 60,
+                    horizon_tier="short",
                     holding_period_days=5,
                     direction="positive",
                     evidence_ids=(p["evidence"]["items"][0]["evidence_id"],),

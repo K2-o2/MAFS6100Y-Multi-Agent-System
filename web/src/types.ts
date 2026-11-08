@@ -31,6 +31,7 @@ export type Hypothesis = {
   conceptual_expression: string;
   direction: string;
   lookback_days: number;
+  horizon_tier?: string | null;
   holding_period_days: number;
   mechanism: string;
   prediction: string;
@@ -143,6 +144,7 @@ export type FactorEntry = {
   expression: string;
   direction: string;
   horizon_days: number;
+  horizon_tier?: string | null;
   lookback_days: number | null;
   universe: string;
   research_id: string;
@@ -154,5 +156,8 @@ export type FactorEntry = {
   created: string;
   validation: string | null;
   metrics: FactorMetrics;
+  quantile_mean_returns: number[] | null;
+  yearly_rank_ic: Record<string, number> | null;
+  windows?: Record<string, { rank_ic: number | null; ic_ir: number | null; net_quantile_spread: number | null; signal_dates: number | null; window: { start: string; end: string } }>;
   provenance: Record<string, any>;
 };

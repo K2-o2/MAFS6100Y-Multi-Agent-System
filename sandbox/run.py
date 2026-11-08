@@ -19,7 +19,8 @@ from pathlib import Path
 
 from research_layer.contracts import ExperimentPlan
 
-from .engine import evaluate_window, load_panel, max_window, parse
+from .engine import load_panel, max_window, parse
+from .evaluator import evaluate_window
 
 
 def _format(value: float | None, percent: bool = False) -> str:

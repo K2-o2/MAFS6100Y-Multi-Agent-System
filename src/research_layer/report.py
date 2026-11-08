@@ -24,6 +24,13 @@ def render_report(result: ResearchResult) -> str:
         "",
     ]
     lines.extend(f"- {item}" for item in result.evidence_assessment.limitations)
+    readiness = result.data_readiness or {}
+    if readiness.get("flags"):
+        lines += ["## Data readiness", ""]
+        for flag in readiness["flags"]:
+            note = (readiness.get("notes") or {}).get(flag, "")
+            lines.append(f"- `{flag}`: {note}")
+        lines.append("")
     lines += ["", "## Debate record", ""]
     final = {issue.issue.issue_id: issue for ledger in result.ledgers for issue in ledger.issues}
     for review in result.reviews:
@@ -72,6 +79,11 @@ def render_report(result: ResearchResult) -> str:
             f"Train: {p.splits.train.start} to {p.splits.train.end}",
             f"Validation: {p.splits.validation.start} to {p.splits.validation.end}",
             f"Locked holdout: {p.splits.holdout.start} to {p.splits.holdout.end}",
+            *(
+                [f"Decay window: {p.splits.decay.start} to {p.splits.decay.end}"]
+                if p.splits.decay is not None
+                else []
+            ),
             "",
             f"Signal lag: {p.signal_lag_days} trading day(s); "
             f"cost scenarios (bps): {', '.join(map(str, p.costs_bps))}.",

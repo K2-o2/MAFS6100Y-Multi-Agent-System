@@ -562,6 +562,7 @@ function Proposal({ summary, filter }: { summary: Record<string, any>; filter?: 
           <Formula value={hyp.conceptual_expression} small />
           <div className="chips">
             <span className="chip">{hyp.direction}</span>
+            {hyp.horizon_tier && <span className="chip">{hyp.horizon_tier}</span>}
             <span className="chip">L {hyp.lookback_days}</span>
             <span className="chip">H {hyp.holding_period_days}</span>
           </div>

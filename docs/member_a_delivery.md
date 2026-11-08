@@ -31,7 +31,7 @@
 
 ### 4. Sandbox 参考执行器（开发用）
 
-- [x] 纯标准库，不进 wheel、不进 A/B 契约；实现 B 提案首版 DSL 与 Rank IC/ICIR/分层/单调性。
+- [x] 不进 wheel、不进 A/B 契约；实现 B 提案 DSL 与 Rank IC/ICIR/分层/单调性；可选 Polars 引擎（默认，Python 回退）。
 - [x] 只评价 validation，拒绝超过 validation 的窗口；`--max-assets` 取样并在限制中标注偏差。
 - [x] `--evidence-out` 导出 `kind="observation"` 的 EvidencePacket，可交给 `research run --evidence` 做第二轮取证。
 - [x] 实测 `-return(close, 5)`：2018–2021、30 只样本、Rank IC 0.0193、ICIR 0.070、981 个信号日；只保留标签退出日在 evaluation end 内的信号。
@@ -40,7 +40,7 @@
 
 - [x] `docs/debate_protocol.md`：对象、状态机、校验、停止规则、预算、失败语义、评估计划。
 - [x] README、architecture、interface_contract、`sandbox/README.md` 同步；`.env.example` 增加 DeepSeek 变量。
-- [x] 116 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、gateway 契约与 workbench API 测试。
+- [x] 132 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、Polars 对齐、gateway 契约与 workbench API 测试。
 
 ### 6. 真实 API 运行与修复
 
@@ -90,11 +90,22 @@
 - [x] 因子库：`factors.py` + `factor_library.json` + `research factor add/list/remove` + `/api/factors`；Factor 面板 save。
 - [x] 3 轮全 flash 对照 `live-flash-3r-02`：18 calls、189,787 token、$0.050、0 计划；H1 被 C1 判为不可检验（数据 blocker），H2 到第 3 轮仍待修订。
 
+### 11. 20 年窗口、horizon 与中性化
+
+- [x] `TimeSplits.decay`（可选）：train 2000-01-01..2017-12-01，validation 2018-01-01..2019-12-01（合计 20 年），holdout 2020-01-01..2022-12-01（3 年），decay 2023-01-01..2024-12-01（2 年）；`research_as_of=2019-12-01`。
+- [x] `Hypothesis.horizon_tier`：short=5 / medium=10 / long=20；holding 必须等于 tier；C4 可提 `horizon` issue；C5 计划沿用 holding。
+- [x] DSL `neutralize(expr, market_cap)` 与 `neutralize(expr, industry|sector)`；行业按 `indfrom`/`indthru` 取 PIT，可嵌套；sandbox 与 Polars 引擎数值一致。
+- [x] 预检 `data_readiness`（复权/成分/退市/成本/benchmark/cutoff/行业）传给 C4/C1；C4 prompt 禁止把共享缺口当新 issue 重复发现。
+- [x] C5 闸门：计划必须包含 overlapping-label/序列相关检验；C4 对重叠标签的质疑有确定性测试要求。
+- [x] Polars 引擎 `sandbox/polars_engine.py`：默认在安装 `polars` 时启用，Python 引擎回退；与参考引擎逐项对齐，真实数据约 2.4–5×。
+- [x] `live-flash-20y-02`：15 calls、188,712 token、约 $0.050、**1 plan**、`converged`；计划使用 `neutralize(..., market_cap)`、medium 10 日；validation IC 0.0204、OOS 0.0013、decay 0.0056，净价差为负。
+- [x] 因子报告：年度 IC、分层收益、validation/OOS/decay 窗口表；`docs/debate_optimization.md` + `tools/benchmark_common.py`。
+
 ## 验证记录
 
 | 检查 | 结果 |
 | --- | --- |
-| `pytest -q` | 116 passed |
+| `pytest -q` | 132 passed |
 | `ruff check .` | All checks passed |
 | `ruff format --check .` | 通过 |
 | 离线 Demo `pass` | 2 plans / 10 calls / `plans_ready` |
@@ -112,7 +123,10 @@
 | 全 flash 3 轮 `live-flash-3r-02` | 18 calls / 189,787 token / 约 $0.050 / 0 plans；H1 判不可检验，H2 round_limit |
 | `run --execute sandbox` | 2 份计划全部生成 `ExecutionBundle`（`is_mock=True`） |
 | C4 种子缺陷基准（8k） | **8/8**，约 $0.023；sound control 0 blocking |
-| 前端构建 | `npm --prefix web run build`（esbuild）通过；`research serve` 托管 `/` 与 `/api` |
+| 全 flash 20 年窗口 `live-flash-20y-02` | 15 calls / 188,712 token / 约 $0.050 / **1 plan** / `converged` |
+| 该计划 sandbox | validation 2018–2019 IC 0.0204、ICIR 0.135、净价差 −0.31%；OOS 2020–2022 IC 0.0013；decay 2023–2024 IC 0.0056 |
+| Polars 对齐 | 965 日、IC/ICIR/分层与 Python 引擎逐项一致；评价约 2.4–5× |
+| 前端构建 | `npm --prefix web run build`（esbuild）通过；`research serve` 托管 Runs/Benchmarks/Factors 三个视图 |
 
 ## 未完成 / 限制
 
@@ -121,8 +135,10 @@
 - `resolved` 依赖 C4 显式 `resolved` + `revision_delta`；仍可能低估沉默型缺陷，账本保留完整历史供人审。
 - `content-*` 快照只对参考文件做内容哈希；个股文件内容变化但大小不变时无法察觉。正式快照仍由 B 的 `DataService` 提供。
 - 没有自动断点恢复；失败后重新开新目录。
-- 全 flash 的 2 候选 × 2 轮与 3 轮都可能 0 计划（`live-flash-09` / `live-flash-3r-02`）；瓶颈主要是数据 blocker 与 claim 范围，而不是轮数。正式计划需要更窄的问题或 B 审计过的数据。
-- 前端目前只读 run 目录；发起新 run、编辑公式和 benchmark 视图尚未接入。
+- 全 flash 的 2 候选 × 2 轮与 3 轮都可能 0 计划（`live-flash-09` / `live-flash-3r-02`）；瓶颈主要是数据 blocker 与 claim 范围，而不是轮数。20 年窗口的 `live-flash-20y-02` 在 2 轮内收敛出 1 份计划，但该计划 OOS/decay 接近 0，不能视为有效因子。
+- 2025–2026 数据尚未进入默认窗口；decay 评价是显式的后验收步骤，不会自动触碰 holdout。
+- `neutralize(expr, industry|sector)` 的 PIT 分类来自 provisional security master；B 尚未确认 C6 的行业字段与分类审计。
+- 前端仍只读：能浏览 Runs/Benchmarks/Factors 与因子报告，但不能发起新 run 或编辑公式。
 
 ## 交给成员 B
 
@@ -133,5 +149,8 @@ B 的分支 `feature/quant-phase1-contracts` 基于 A 的 `b93eaa8`，已提出�
 - [ ] C5 的 `addresses_issue_ids` 只覆盖 sustained issue；B 的 handoff 是否需要读取账本（当前不需要）。
 - [ ] 复权、`Adj_MktCap` 单位、成分区间端点、退市与缺股处理、行业可用时间。
 - [ ] 阶段 3 的 gateway 调用顺序：C5 → B 执行 → C7 → 回到 C1 最终裁决。
+- [ ] `TimeSplits.decay`（可选第四窗口）：B 的执行/校验是否需要读取 decay，还是只作为 A 侧后验收字段。
+- [ ] `neutralize(expr, market_cap|industry|sector)` 是否进入 C6 的正式 DSL；当前只是 A 侧提案。
+- [ ] `horizon_tier`（5/10/20）与 B 的 holding period 映射；计划仍以 `holding_period_days` 为准。
 
 A 侧的下一步：把 benchmark 结果接进 UI、做有/无辩护和 1/2/3 轮的消融、与 B 的真实 C6/C7 对接（M6）。

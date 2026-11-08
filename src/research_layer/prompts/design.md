@@ -17,3 +17,8 @@ defects are addressed through tests and rejection criteria, not by rewriting the
 
 Copy `revision` exactly from the supplied hypothesis: a plan for revision 2 must say revision 2,
 and the plan's hypothesis_id, revision, snapshot_id and universe must match the input verbatim.
+
+Every plan must include a serial-dependence/overlapping-label test (overlap purge, HAC/Newey-West,
+autocorrelation or block bootstrap). The sandbox reports daily rank IC on overlapping forward
+labels even when the rebalance interval is shorter than the holding period; a plan without this
+test is incomplete.

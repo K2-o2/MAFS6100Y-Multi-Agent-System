@@ -181,3 +181,37 @@ def test_labels_must_exit_inside_the_evaluated_window():
     )
     assert truncated["n_signal_dates"] == 1
     assert truncated["window"]["end"] == "2020-01-03"
+
+
+def test_neutralize_removes_market_cap_relation():
+    fields = {
+        "close": {"a": [1.0, 2.0, 3.0], "b": [2.0, 4.0, 6.0], "c": [3.0, 6.0, 9.0]},
+        "market_cap": {"a": [1.0, 1.0, 1.0], "b": [2.0, 2.0, 2.0], "c": [3.0, 3.0, 3.0]},
+    }
+    raw = evaluate("close", fields, 3)
+    neutral = evaluate("neutralize(close, market_cap)", fields, 3)
+    for index in range(3):
+        residual = [neutral[asset][index] for asset in neutral if neutral[asset][index] is not None]
+        assert len(residual) == 3
+        # perfectly collinear factor should have exactly zero residual
+        assert max(abs(value) for value in residual) < 1e-9
+    assert set(neutral) == set(raw)
+
+
+def test_neutralize_requires_a_known_control_field():
+    for bad in ("neutralize(close, eps)", "neutralize(close)", "neutralize(close, 1)"):
+        with pytest.raises(ExpressionError):
+            parse(bad)
+
+
+def test_industry_neutralize_removes_group_means():
+    fields = {
+        "close": {"a": [1.0, 2.0], "b": [2.0, 4.0], "c": [10.0, 20.0], "d": [20.0, 40.0]},
+        "industry": {"a": [0.0, 0.0], "b": [0.0, 0.0], "c": [1.0, 1.0], "d": [1.0, 1.0]},
+    }
+    neutral = evaluate("neutralize(close, industry)", fields, 2)
+    for index in range(2):
+        for group in (("a", "b"), ("c", "d")):
+            values = [neutral[asset][index] for asset in group]
+            assert abs(sum(values)) < 1e-9
+    assert parse("neutralize(close, sector)") is not None

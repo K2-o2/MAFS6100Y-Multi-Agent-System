@@ -44,6 +44,17 @@
         },
         "holdout": {
           "$ref": "#/$defs/DateRange"
+        },
+        "decay": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

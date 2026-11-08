@@ -69,7 +69,7 @@ flowchart TD
 
 来源的 `available_at` 必须不晚于研究截止日；本地 inventory 的该字段只表示这份研究目录说明的逻辑截止日，不证明底层原始数据在当时已经可得。目录包含研究截止日之后的数据，执行层必须再次过滤。
 
-默认示例固定研究截止至 2021-12-01，训练集 2000-01-01 至 2017-12-01，验证集 2018-01-01 至 2021-12-01，锁定样本外 2022-01-01 至 2026-09-30。日期之间留出缓冲。上述日期和成本配置是可运行的开发示例，尚未形成项目最终研究协议。
+当前研究窗口：训练/挖掘 2000-01-01 至 2017-12-01，开发验证 2018-01-01 至 2019-12-01（合计约 20 年），样本外验收 2020-01-01 至 2022-12-01（3 年），decay 2023-01-01 至 2024-12-01（2 年），研究截止 `research_as_of=2019-12-01`；2025–2026 的数据保留为后续审计/延长窗口。日期之间留出缓冲。上述日期和成本配置是可运行的开发示例，尚未形成项目最终研究协议。
 
 概念公式始终是字符串。A 不使用 `eval`、`exec` 或自建因子执行器。C6 负责将它转换为受控 DSL、检查字段与窗口合法性、冻结 Factor Spec 和参数，再执行工具。指标必须来自 C6/C7。元数据只能支持“字段存在”等判断；对机制和收益的语言内容仍需人审。
 
@@ -96,8 +96,8 @@ flowchart TD
 
 B 在当前分支提出了 `DataService`、`FactorEngineer`、`Evaluator`、`StatisticalValidator`、`KnowledgeStore` 五个 Protocol 和 ScenarioGateway；A 需在合并前评审其外层契约。C5 的 `tests[].addresses_issue_ids` 是辩论与执行层之间的关键连接：每条 sustained issue 必须有对应测试，sustained 之外的 overruled issue 不强制覆盖。
 
-`sandbox/` 是 A 的开发用参考评价器：纯标准库、只读美股面板、只评价 validation，实现 B 提案的首版 DSL 与 Rank IC/ICIR/分层指标，并可导出带 `kind="observation"` 的 EvidencePacket 供第二轮研究使用。它不进入 wheel 或 A/B 契约；正式数字必须由 B 的 C7 复算。`sandbox/gateway.py` 把同一评价包装成合法的 `ExecutionBundle`（`is_mock=True`、`inconclusive`），通过 `research execute` 或 `research run --execute sandbox` 调用；它验证的只是 A/B 交接契约，不替代 B 的 C6/C7。
+`sandbox/` 是 A 的开发用参考评价器：只读美股面板、默认只评价 validation（decay 需显式窗口），实现 B 提案的 DSL 与 Rank IC/ICIR/分层指标，并可导出带 `kind="observation"` 的 EvidencePacket 供第二轮研究使用。安装 `polars` 时默认使用 `sandbox/polars_engine.py`，否则回退到纯 Python 引擎；两者数值对齐。DSL 额外支持 `neutralize(expr, market_cap|industry|sector)`，行业分类按 `indfrom`/`indthru` 取 PIT。它不进入 wheel 或 A/B 契约；正式数字必须由 B 的 C7 复算。`sandbox/gateway.py` 把同一评价包装成合法的 `ExecutionBundle`（`is_mock=True`、`inconclusive`），通过 `research execute` 或 `research run --execute sandbox` 调用；它验证的只是 A/B 交接契约，不替代 B 的 C6/C7。
 
 ## 工作台
 
-`src/research_layer/web.py` 是一个只读 API + 静态服务器：列出 run、把 `calls/` 与 `events.jsonl` 归一化成 C1–C5 辩论时间线、计算每个候选 × 每轮的 issue 矩阵、聚合 token 成本，并可在请求时调用 sandbox 评价一个计划（写入 `sandbox/` 与 `execution/`）。前端 `web/` 用 React + Plotly，esbuild 构建，`web/dist` 由 `research serve` 托管；它不持有模型密钥，也不发起模型调用。
+`src/research_layer/web.py` 是一个只读 API + 静态服务器：列出 run、把 `calls/` 与 `events.jsonl` 归一化成 C1–C5 辩论时间线、计算每个候选 × 每轮的 issue 矩阵、聚合 token 成本，并可在请求时调用 sandbox 评价一个计划（写入 `sandbox/` 与 `execution/`）；`/api/factors` 读取因子库并支持保存/移除，前端有 Runs/Benchmarks/Factors 三个视图。前端 `web/` 用 React + Plotly，esbuild 构建，`web/dist` 由 `research serve` 托管；它不持有模型密钥，也不发起模型调用。

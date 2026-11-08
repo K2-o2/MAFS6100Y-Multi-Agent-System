@@ -320,3 +320,39 @@ main { margin-left: 218px; }
 .bench-seed summary { grid-template-columns: 44px minmax(0, 1fr) auto 48px 12px; }
 .bench-toggle { font-size: 14px; color: #a9b5a4; transition: transform 0.15s ease; }
 .bench-seed[open] .bench-toggle { transform: rotate(90deg); }
+.factor-workbench { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; align-items: start; }
+.factor-list { display: flex; flex-direction: column; gap: 6px; }
+.factor-row { display: flex; flex-direction: column; gap: 7px; text-align: left; background: #fff; border: 1px solid #e3e9df; border-radius: 8px; padding: 12px 13px; }
+.factor-row:hover { border-color: #cbd8c6; }
+.factor-row.active { border-color: #2f7d68; box-shadow: inset 0 0 0 1px #2f7d68; }
+.factor-row-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.factor-row-head strong { font-size: 11px; color: #2f4d3c; }
+.factor-row-head .chip { font-size: 7.5px; }
+.factor-row code { font-size: 9.5px; color: #4f6f5e; background: #f5f8f2; border-radius: 4px; padding: 5px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.factor-row-meta { font-size: 8.5px; color: #9aa697; }
+.factor-report { background: #fff; border: 1px solid #e0e6de; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.factor-report-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.factor-report-title { display: flex; align-items: center; gap: 8px; }
+.factor-report-title h2 { font-size: 17px; color: #2f4d3c; font-weight: 600; }
+.factor-report-sub { margin-top: 4px; font-size: 9px; color: #8b9a8f; text-transform: uppercase; letter-spacing: 0.5px; }
+.factor-report-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.factor-report .fmetric { background: #fbfcf9; border: 1px solid #eef2ea; border-radius: 6px; padding: 10px 11px; }
+.factor-report .fmetric span { display: block; font-size: 8px; letter-spacing: 0.6px; text-transform: uppercase; color: #8b9a8f; }
+.factor-report .fmetric strong { display: block; margin-top: 4px; font-size: 19px; font-weight: 500; color: #2f4d3c; font-variant-numeric: tabular-nums; }
+.factor-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.factor-chart { background: #fbfcf9; border: 1px solid #edf1e8; border-radius: 7px; padding: 10px 10px 4px; min-width: 0; }
+.factor-chart h3 { font-size: 8px; letter-spacing: 0.6px; text-transform: uppercase; color: #8b9a8f; font-weight: 500; }
+.factor-provenance { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; border-top: 1px solid #edf1e8; padding-top: 12px; }
+.factor-provenance dt { font-size: 8px; letter-spacing: 0.6px; text-transform: uppercase; color: #9aa697; }
+.factor-provenance dd { font-size: 9.5px; color: #5f7466; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; }
+.factor-provenance dd span { color: #9aa697; }
+@media (max-width: 1100px) {
+  .factor-workbench { grid-template-columns: 1fr; }
+  .factor-report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .factor-charts { grid-template-columns: 1fr; }
+}
+.factor-windows { display: flex; flex-direction: column; gap: 2px; border: 1px solid #edf1e8; border-radius: 7px; padding: 8px 10px; background: #fbfcf9; }
+.fw-row { display: grid; grid-template-columns: 1fr 72px 56px 64px; gap: 8px; align-items: center; font-size: 9.5px; color: #5f7466; font-variant-numeric: tabular-nums; padding: 3px 0; text-align: right; }
+.fw-row span:first-child { text-align: left; }
+.fw-head { font-size: 8px; letter-spacing: 0.6px; text-transform: uppercase; color: #9aa697; }
+.fw-label { text-transform: none; letter-spacing: 0; color: #7b8c7d; }

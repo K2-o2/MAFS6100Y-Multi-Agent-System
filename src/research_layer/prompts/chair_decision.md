@@ -53,3 +53,9 @@ Revision reality check:
 A data blocker that the challenger still marks open after a revision with an unchanged formula is
 rejected by the protocol; do not ask for another revision on it. Narrowing only counts when the
 formula or the data-dependent claim actually changes.
+
+A sustained `horizon` issue requires the revision to change `horizon_tier` and
+`holding_period_days` together; do not accept a text-only justification.
+
+Use `data_readiness` when deciding whether a blocking issue is a shared scope limitation or a
+candidate-specific defect; do not request another revision just to rediscover a known gap.

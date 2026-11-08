@@ -33,6 +33,7 @@ from .contracts import (
     RoundDecision,
 )
 from .ledger import IssueLedger
+from .preflight import data_readiness
 from .runtime import AgentRuntime, InvalidResponse
 
 StopReason = Literal["converged", "stable", "round_limit"]
@@ -53,6 +54,7 @@ class ResearchResult(Contract):
     research_id: str
     status: Literal["plans_ready", "no_viable_hypothesis", "inconclusive"]
     stop_reason: StopReason
+    data_readiness: dict[str, Any] = {}
     brief: ResearchBrief
     evidence_assessment: EvidenceAssessment
     reviews: tuple[Review, ...]
@@ -236,6 +238,8 @@ class ResearchOrchestrator:
             ),
             "C1 dropped constraints",
         )
+        readiness = data_readiness(evidence)
+        self.runtime.audit.emit("data_readiness", flags=readiness["flags"])
         assessment = await self.agents.invoke(
             "evidence", {"brief": dump(brief), "evidence": dump(evidence)}, EvidenceAssessment
         )
@@ -291,6 +295,7 @@ class ResearchOrchestrator:
                             "assessment": dump(assessment),
                             "hypothesis": dump(h),
                             "prior_issues": list(ledgers[h.hypothesis_id].view()),
+                            "data_readiness": readiness,
                             "prior_blocking_issues": [
                                 row
                                 for row in ledgers[h.hypothesis_id].view()
@@ -320,7 +325,7 @@ class ResearchOrchestrator:
                 prior_blocking = set(ledgers[h.hypothesis_id].sustained_blocking_ids())
                 stated = {verdict.issue_id for verdict in challenge.prior_issue_verdicts}
                 require(
-                    stated == prior_blocking,
+                    prior_blocking <= stated,
                     "C4 must state resolved/still_open for every sustained blocking issue",
                 )
                 canonical_report, fresh = ledgers[h.hypothesis_id].add_challenge(
@@ -371,6 +376,7 @@ class ResearchOrchestrator:
                             "challenge": dump(canonical[h.hypothesis_id]),
                             "new_issue_ids": list(new_ids[h.hypothesis_id]),
                             "issue_ledger": list(ledgers[h.hypothesis_id].view()),
+                            "data_readiness": readiness,
                             "prior_issue_verdicts": [
                                 dump(v) for v in canonical[h.hypothesis_id].prior_issue_verdicts
                             ],
@@ -577,6 +583,7 @@ class ResearchOrchestrator:
             research_id=request.research_id,
             status=status,
             stop_reason=stop_reason,
+            data_readiness=readiness,
             brief=brief,
             evidence_assessment=assessment,
             reviews=tuple(history),
@@ -608,6 +615,7 @@ class ResearchOrchestrator:
         allowed = {e.evidence_id for e in evidence.items}
         for h in batch.hypotheses:
             require(h.brief_id == brief.brief_id, "C3 brief reference mismatch")
+            require(h.horizon_tier is not None, "C3 must choose a horizon tier")
             require(
                 set(h.required_fields) <= set(evidence.available_fields),
                 "C3 requested unavailable fields",
@@ -664,6 +672,17 @@ class ResearchOrchestrator:
         covered = {issue_id for t in plan.tests for issue_id in t.addresses_issue_ids}
         require(covered <= known, "C5 addressed an unknown challenge issue")
         require(covered >= sustained, "C5 must cover every sustained challenge issue")
+        require(
+            any(
+                re.search(
+                    r"overlap|serial[- ]dependence|newey|hac|autocorrel|block bootstrap",
+                    test.procedure,
+                    re.IGNORECASE,
+                )
+                for test in plan.tests
+            ),
+            "C5 plan must include a serial-dependence/overlapping-label test",
+        )
 
 
 def save_json(path: Path, value: Contract | dict[str, Any]) -> None:

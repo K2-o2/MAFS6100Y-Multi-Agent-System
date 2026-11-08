@@ -21,7 +21,8 @@ from research_layer.contracts import (
 )
 from research_layer.execution import validate_execution
 
-from .engine import evaluate_window, load_panel, max_window, parse
+from .engine import load_panel, max_window, parse
+from .evaluator import ENGINE_NAME, evaluate_window
 
 REFERENCE_WARNING = (
     "Sandbox reference evaluator, not member B's C6/C7. Overlapping daily labels are not purged; "
@@ -121,18 +122,22 @@ def build_bundle(plan: ExperimentPlan, report: dict) -> ExecutionBundle:
 
 class SandboxGateway:
     name = "sandbox-reference"
+    engine = ENGINE_NAME
 
     def __init__(self, data_root: Path, *, max_assets: int = 150):
         self.data_root = data_root
         self.max_assets = max_assets
 
-    def evaluate_report(self, plan: ExperimentPlan) -> dict:
+    def evaluate_report(self, plan: ExperimentPlan, window: str = "validation") -> dict:
+        period = getattr(plan.splits, window, None)
+        if period is None:
+            raise ValueError(f"plan has no {window} window")
         expression = plan.factor.conceptual_expression
         lookback = max_window(parse(expression))
         panel = load_panel(
             self.data_root,
-            plan.splits.validation.start,
-            plan.splits.validation.end,
+            period.start,
+            period.end,
             lookback=lookback,
             holding=plan.holding_period_days,
             lag=plan.signal_lag_days,
@@ -141,8 +146,8 @@ class SandboxGateway:
         return evaluate_window(
             panel,
             expression,
-            start=plan.splits.validation.start,
-            end=plan.splits.validation.end,
+            start=period.start,
+            end=period.end,
             direction=plan.factor.direction,
             lag=plan.signal_lag_days,
             holding=plan.holding_period_days,

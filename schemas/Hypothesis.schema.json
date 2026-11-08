@@ -60,6 +60,23 @@
       "title": "Lookback Days",
       "type": "integer"
     },
+    "horizon_tier": {
+      "anyOf": [
+        {
+          "enum": [
+            "short",
+            "medium",
+            "long"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Horizon Tier"
+    },
     "holding_period_days": {
       "exclusiveMinimum": 0,
       "title": "Holding Period Days",

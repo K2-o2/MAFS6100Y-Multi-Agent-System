@@ -151,6 +151,7 @@ def _hypotheses(output: dict) -> list[dict]:
                 "conceptual_expression",
                 "direction",
                 "lookback_days",
+                "horizon_tier",
                 "holding_period_days",
                 "mechanism",
                 "prediction",

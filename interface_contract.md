@@ -15,9 +15,9 @@
 | 对象 | 关键字段 | 约束 |
 | --- | --- | --- |
 | ResearchBrief | brief_id、research_id、objective、universe、research_as_of、constraints、success_criteria | 保留请求的 universe、截止日和约束 |
-| Hypothesis | hypothesis_id、brief_id、revision、mechanism、prediction、conceptual_expression、required_fields、lookback_days、holding_period_days、direction、evidence_ids、assumptions、falsification | 同候选修改保持 ID；revision +1；字段和证据必须来自输入 |
+| Hypothesis | hypothesis_id、brief_id、revision、mechanism、prediction、conceptual_expression、required_fields、lookback_days、horizon_tier、holding_period_days、direction、evidence_ids、assumptions、falsification | 同候选修改保持 ID；revision +1；horizon_tier=short/medium/long（5/10/20 交易日），holding 必须匹配；字段和证据必须来自输入 |
 | ChallengeReport | challenge_id、hypothesis_id、revision、verdict、issues、alternative_explanation、no_issue_justification | verdict=pass/revise/reject；blocking 不能 pass；无 issue 必须解释 |
-| ExperimentPlan | plan_id、research_id、hypothesis_id、revision、snapshot_id、universe、factor、splits、holding_period_days、signal_lag_days、rebalance_every_days、purge_calendar_days、costs_bps、metrics、tests、point_in_time_membership、holdout_policy、rejection_criteria | 不改假设与切分；覆盖所有 **sustained** issue；留待 C6 编译 DSL |
+| ExperimentPlan | plan_id、research_id、hypothesis_id、revision、snapshot_id、universe、factor、splits、holding_period_days、signal_lag_days、rebalance_every_days、purge_calendar_days、costs_bps、metrics、tests、point_in_time_membership、holdout_policy、rejection_criteria | 不改假设与切分；覆盖所有 **sustained** issue；必须含重叠标签/序列相关检验；留待 C6 编译 DSL |
 
 ## A 内部辩论对象（不进入 A/B 线格式）
 
@@ -63,7 +63,7 @@ B 的真实 observation 应由确定性数据服务产生，经过截止日过�
 
 ## 时间与泄漏规则
 
-`train.end < validation.start`，`validation.end < holdout.start`，`validation.end <= research_as_of < holdout.start`。示例使用缓冲区间；schema 还检查缓冲长度超过 purge_calendar_days。价格窗口、持有期、信号滞后和调仓频率以交易日计；purge_calendar_days 以自然日计，不能小于 holding_period_days，但这只是设计层下界。B 必须按真实交易日历和前向标签的结束时间实施 label-overlap purging，并确定是否需要额外 embargo。
+`train.end < validation.start`，`validation.end < holdout.start`，`validation.end <= research_as_of < holdout.start`；可选的 `decay` 必须满足 `holdout.end < decay.start <= decay.end`，只用于后验收/衰减评估，不进入挖掘或修订。示例使用缓冲区间；schema 还检查缓冲长度超过 purge_calendar_days。价格窗口、持有期、信号滞后和调仓频率以交易日计；purge_calendar_days 以自然日计，不能小于 holding_period_days，但这只是设计层下界。B 必须按真实交易日历和前向标签的结束时间实施 label-overlap purging，并确定是否需要额外 embargo。
 
 `point_in_time_membership=true` 表示 B 必须按每个信号日期匹配历史成分区间，不能使用静态成分集合。调整后的股票数据、SPY 原始字段与 provisional 行业分类必须先审计。`holdout_policy` 固定为 locked_until_spec_and_parameters_frozen；接收结果的入口也默认锁定 holdout，不能自动拿它修改假设。
 
@@ -82,4 +82,4 @@ print(execution_summary(plan, bundle))
 
 该 bundle 明确标记为 Mock，指标为 null，不能用于实证结论。B 可实现异步 `ExecutionGateway`，接收同一 plan 并返回符合 schema 的 bundle；无需导入 Prompt 或改写调度器。A 的研究调度尚未自动执行该 gateway，留待阶段 3 集成。
 
-接入前需双方确定：DSL 及参数表示、正式数据版本、历史成分日期边界、价格/成交量调整与市值单位、交易时点与滞后、标签与 purge/embargo、费用和指标定义、多情景结果结构、失败分类，以及样本外放行记录。
+接入前需双方确定：DSL 及参数表示（A 侧新增 `neutralize(expr, market_cap|industry|sector)` 提案）、正式数据版本、历史成分日期边界、价格/成交量调整与市值单位、行业分类 PIT、交易时点与滞后、标签与 purge/embargo、费用和指标定义、多情景结果结构、失败分类，以及样本外/decay 放行记录。

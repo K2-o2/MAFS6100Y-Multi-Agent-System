@@ -1,4 +1,5 @@
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -114,3 +115,34 @@ def test_execution_versions_and_holdout_release():
     )
     with pytest.raises(InvalidResponse, match="period"):
         validate_execution(plan, altered)
+
+
+def test_decay_must_follow_holdout():
+    import pytest
+    from pydantic import ValidationError
+
+    from research_layer.contracts import DateRange, TimeSplits
+
+    with pytest.raises(ValidationError, match="decay"):
+        TimeSplits(
+            train=DateRange(start=date(2000, 1, 1), end=date(2017, 12, 1)),
+            validation=DateRange(start=date(2018, 1, 1), end=date(2019, 12, 1)),
+            holdout=DateRange(start=date(2020, 1, 1), end=date(2022, 12, 1)),
+            decay=DateRange(start=date(2022, 6, 1), end=date(2024, 12, 1)),
+        )
+
+
+def test_horizon_tier_must_match_holding():
+    import json
+    from pathlib import Path
+
+    import pytest
+    from pydantic import ValidationError
+
+    from research_layer.contracts import Hypothesis
+
+    payload = json.loads(Path("examples/hypothesis.json").read_text())
+    payload["horizon_tier"] = "long"
+    payload["holding_period_days"] = 10
+    with pytest.raises(ValidationError, match="horizon tier"):
+        Hypothesis.model_validate(payload)

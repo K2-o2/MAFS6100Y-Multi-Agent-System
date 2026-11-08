@@ -21,7 +21,8 @@
             "economic",
             "statistical",
             "cost",
-            "data"
+            "data",
+            "horizon"
           ],
           "title": "Category",
           "type": "string"

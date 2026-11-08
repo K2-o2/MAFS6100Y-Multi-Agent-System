@@ -44,7 +44,7 @@ def factor_id(expression: str, direction: str, horizon: int) -> str:
     return "f-" + hashlib.sha256(key).hexdigest()[:12]
 
 
-def _metrics_from_run(run_dir: Path, plan_id: str) -> tuple[dict, dict, str]:
+def _metrics_from_run(run_dir: Path, plan_id: str) -> tuple[dict, dict, str, dict]:
     report = _read_json(run_dir / "sandbox" / f"{plan_id}.json", {}) or {}
     bundle = _read_json(run_dir / "execution" / f"{plan_id}.json", {}) or {}
     values = {}
@@ -71,7 +71,19 @@ def _metrics_from_run(run_dir: Path, plan_id: str) -> tuple[dict, dict, str]:
         else ((bundle.get("result") or {}).get("period") or {}),
         "yearly_rank_ic": report.get("yearly_rank_ic"),
     }
-    return metrics, provenance, bundle.get("validation", {}).get("decision")
+    return metrics, provenance, bundle.get("validation", {}).get("decision"), report
+
+
+def _window_summary(report: dict) -> dict:
+    metrics = report.get("metrics") or {}
+    return {
+        "window": report.get("window"),
+        "rank_ic": metrics.get("rank_ic"),
+        "ic_ir": metrics.get("ic_ir"),
+        "net_quantile_spread": metrics.get("net_quantile_spread"),
+        "quantile_spread": metrics.get("quantile_spread"),
+        "signal_dates": report.get("n_signal_dates"),
+    }
 
 
 def from_run(
@@ -97,13 +109,15 @@ def from_run(
     expression = factor.get("conceptual_expression", "")
     direction = factor.get("direction", "positive")
     horizon = int(plan.get("holding_period_days") or 0)
-    metrics, provenance, validation = _metrics_from_run(run_dir, plan_id)
+    tier = {5: "short", 10: "medium", 20: "long"}.get(horizon)
+    metrics, provenance, validation, report = _metrics_from_run(run_dir, plan_id)
     return {
         "factor_id": factor_id(expression, direction, horizon),
         "name": name or plan_id,
         "expression": expression,
         "direction": direction,
         "horizon_days": horizon,
+        "horizon_tier": tier,
         "lookback_days": (plan.get("factor") or {}).get("lookback_days"),
         "universe": plan.get("universe"),
         "research_id": plan.get("research_id"),
@@ -115,6 +129,16 @@ def from_run(
         "created": datetime.now(UTC).isoformat(),
         "validation": validation,
         "metrics": metrics,
+        "quantile_mean_returns": report.get("quantile_mean_returns"),
+        "yearly_rank_ic": report.get("yearly_rank_ic"),
+        "windows": {
+            "validation": _window_summary(report),
+            **{
+                name: _window_summary(extra)
+                for name in ("holdout", "decay")
+                if (extra := _read_json(run_dir / "sandbox" / f"{plan_id}.{name}.json", {}))
+            },
+        },
         "provenance": provenance,
     }
 

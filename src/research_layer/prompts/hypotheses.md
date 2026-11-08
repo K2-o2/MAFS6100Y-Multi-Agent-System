@@ -28,3 +28,12 @@ The conceptual expression is the complete primary signal. Do not call it a short
 estimand you do not compute (for example a regression residual that no formula implements). If the
 DSL cannot express the intended estimand, narrow the claim to the computable formula and put the
 restriction in assumptions/limitations.
+
+Choose exactly one `horizon_tier`: `short` = 5, `medium` = 10, `long` = 20 trading days.
+`holding_period_days` must equal that tier. Justify the economic horizon in the mechanism; do not
+leave the tier implicit. On a revision driven by a sustained horizon issue, change the tier and the
+holding period together.
+
+Neutralization: `neutralize(expr, market_cap)` residualizes `rank(expr)` on `rank(market_cap)`;
+`neutralize(expr, industry)` or `neutralize(expr, sector)` demeans `rank(expr)` within the
+point-in-time classification group. They can be nested. Add every control to `required_fields`.

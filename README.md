@@ -43,6 +43,10 @@ uv run research demo --scenario defense_wins   --output runs/debate-defense
 - **issue 账本**是唯一跨角色状态：未决 issue 保留全文，已裁定 issue 压缩成一行；跨轮按内容指纹去重，避免重复质疑撑爆上下文。
 - **C1 逐条裁定**：有 sustained 的 blocking issue 不能 advance；只有 test_required/advisory 的 sustained issue 不阻塞，交由 C5 用预登记测试覆盖。
 - **修订后的结案**：C4 未再提出的既有 sustained issue，C1 可在 `resolved_issue_ids` 中标记为已修复；账本保留全部历史。
+- **Horizon tier**：C3 必须在 short=5 / medium=10 / long=20 个交易日中选择一个，`holding_period_days` 必须与档位一致；C4 可用 `horizon` issue 挑战，C1 要求 tier 与 holding 同时改变。
+- **预检 data_readiness**：C4/C1 收到确定性 flags（复权、成分端点、退市、成本字段、benchmark schema、cutoff、行业分类），避免每个候选重复发现同一个数据缺口；C4 只有在候选依赖该缺口时才提 `blocker_kind=data` 的 issue。
+- **中性化**：DSL 支持 `neutralize(expr, market_cap)` 与 `neutralize(expr, industry|sector)`，行业/行业分类按 `indfrom`/`indthru` 取 PIT，可嵌套。
+- **Plan 闸门**：C5 计划必须包含重叠标签/序列相关检验，覆盖“日频 IC + 重叠前向收益”这一最常见的 C4 统计质疑。
 - **停止条件**：没有候选需要修订（`converged`）、某轮没有新增 issue（`stable`）、达到轮数上限（`round_limit`）。
 - **预算**：每候选每轮 issue 上限、累计账本上限、总调用数、总 token、单次输入/输出和运行超时均有限制；超限记为失败并保留 `failure.json`。
 
@@ -62,6 +66,10 @@ uv run research demo --data-root data --scenario defense_wins --output runs/loca
 以 2021-12-01 截止日实测：2,098 条成分区间、1,968 个 PERMNO、当日 505 个成员且全部有价格文件；年度成员数 2000 年 499 到 2021 年 505。这个结果只说明目录覆盖，不构成任何收益证据。
 
 口径仍需 B 审核：`Adj_*` 复权方法、`Adj_MktCap` 单位（从 JAVA 2000 年市值看应为千美元）、成分区间端点含义、退市与缺价处理、行业分类可用时间、SPY 的原始 CRSP 字段。当前目录跨越研究截止日，执行层必须再次实施日期过滤。
+
+### 研究窗口
+
+默认拆分为 **2000-01-01 至 2017-12-01 训练/挖掘 + 2018-01-01 至 2019-12-01 开发验证**（合计约 20 年）、**2020-01-01 至 2022-12-01 样本外验收**（3 年）、**2023-01-01 至 2024-12-01 decay**（2 年）；`research_as_of=2019-12-01`。2025–2026 数据保留为后续审计/延长窗口，默认不进入挖掘。
 
 ## 模型配置
 
@@ -97,9 +105,10 @@ OpenAI 适配器仍保留（Responses API + Structured Outputs），供通用性
 
 ## Sandbox 参考执行器（开发用）
 
-`sandbox/` 是纯标准库的美股单因子参考评价器，**不进 wheel、不进 A/B 契约**，只用于在 B 的 C6/C7 完成前演示“辩论 → 计划 → Rank IC”。它实现 B 提案的首版 DSL（`return/delay/mean/std/rank`），只评价 validation 区间，拒绝 holdout：
+`sandbox/` 是美股单因子参考评价器，**不进 wheel、不进 A/B 契约**，只用于在 B 的 C6/C7 完成前演示“辩论 → 计划 → Rank IC”。装了 `polars` 时默认用 `sandbox/polars_engine.py`（与 Python 引擎数值对齐，约 2.4–5× 加速），没有时回退到纯 Python 引擎；`SANDBOX_ENGINE=python` 可强制回退。它实现 B 提案的 DSL（`return/delay/mean/std/rank`）并扩展了 `neutralize`，默认只评价 validation 区间：
 
 ```bash
+uv sync --extra sandbox --extra openai
 python -m sandbox.run --data-root data \
   --plan runs/debate-pass/plans/plan-h-1-r1.json \
   --max-assets 30 --output runs/sandbox-plan
@@ -155,7 +164,9 @@ python -m research_layer factor add --run runs/live-deepseek-07 \
 python -m research_layer factor list
 ```
 
-因子存在仓库根目录的 `factor_library.json`（小型、可入库），每条记录保留表达式、方向、horizon、指标、来源 run/plan 和 validation 窗口；不依赖 `runs/` 仍然存在。前端 **Factors** 页可浏览和移除；在有评估结果的 Factor 面板里可以直接 `save to library`。指标来自 sandbox 参考引擎（`engine=sandbox-reference`），不是 B 的 C7 结论。
+因子存在仓库根目录的 `factor_library.json`（小型、可入库），每条记录保留表达式、方向、horizon/tier、指标、来源 run/plan、validation/holdout/decay 窗口和图表数据；不依赖 `runs/` 仍然存在。前端 **Factors** 页是列表 + 报告：年度 IC、分层收益、validation/OOS/decay 对比；在有评估结果的 Factor 面板里可以直接 `save to library`。指标来自 sandbox 参考引擎（`engine=sandbox-reference`），不是 B 的 C7 结论。
+
+20 年窗口实测 `live-flash-20y-02`：15 次调用、188,712 token、约 **$0.050**、1 份计划；计划用 `neutralize(..., market_cap)` 和 medium 10 日。validation（2018–2019）IC 0.0204，OOS（2020–2022）0.0013，decay（2023–2024）0.0056，净价差为负——报告把 decay 直接暴露出来，不把“validation 看起来还行”当成有效因子。
 
 ## 代码与文档
 
@@ -175,6 +186,9 @@ python -m research_layer factor list
 | `sandbox/` | 开发用美股参考执行器与 `ExecutionGateway` 适配器 |
 | `benchmarks/seed_defects.py` | C4 种子缺陷基准 |
 | `src/research_layer/factors.py` | 因子库的读写、去重与 provenance |
+| `src/research_layer/preflight.py` | C4/C1 共享的 data readiness flags |
+| `sandbox/polars_engine.py` | Polars 评价器（可选，Python 引擎回退） |
+| `docs/debate_optimization.md` | benchmark 共同 issue 分析与框架改进 |
 | `factor_library.json` | 本地因子库（小型、可入库） |
 | `web/` | React + Plotly 研究前端（esbuild 构建） |
 | `src/research_layer/web.py` | 只读 API 与静态站点 |

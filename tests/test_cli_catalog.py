@@ -25,7 +25,16 @@ def test_inventory_only_reads_header_and_fingerprints_metadata(tmp_path):
     second = inventory(tmp_path, date(2021, 12, 1))
     assert first.snapshot_id == second.snapshot_id
     assert "RAW_SECRET" not in first.model_dump_json()
-    assert first.available_fields == ("open", "high", "low", "close", "volume", "market_cap")
+    assert first.available_fields == (
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "market_cap",
+        "industry",
+        "sector",
+    )
     price.write_text(price.read_text() + "another row\n")
     assert inventory(tmp_path, date(2021, 12, 1)).snapshot_id != first.snapshot_id
 

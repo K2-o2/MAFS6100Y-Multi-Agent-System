@@ -37,9 +37,12 @@ delay(field, n)    p[t-n]
 mean(field, n)     最近 n 期均值
 std(field, n)      最近 n 期总体标准差 (ddof=0)
 rank(expr)         当日截面百分位，(平均名次)/(N-1)，单只股票为 0.5
+neutralize(expr, market_cap)   对 rank(expr) 做当日 rank(market_cap) 回归残差
+neutralize(expr, industry)     按 PIT gind 分组，对 rank(expr) 组内去均值
+neutralize(expr, sector)       按 PIT gsector 分组，对 rank(expr) 组内去均值
 ```
 
-窗口 1–252 个交易日；节点 ≤64、深度 ≤12；禁止属性访问、下标、导入、条件表达式和任意函数。`return` 是 Python 关键字，解析前会规范化为内部名。
+窗口 1–252 个交易日；节点 ≤64、深度 ≤12；禁止属性访问、下标、导入、条件表达式和任意函数。`return` 是 Python 关键字，解析前会规范化为内部名。`neutralize` 可以嵌套（先市值、再行业）。行业/行业代码来自 `security_master_with_provisional_classifications.csv` 的 `indfrom`/`indthru`/`gind`/`gsector`，按信号日取当时有效的分类；分类本身仍是 provisional。B 的首版 DSL 尚未包含 `neutralize`，这是 A 侧提交的扩展提案。
 
 ## 指标口径
 
@@ -55,7 +58,7 @@ rank(expr)         当日截面百分位，(平均名次)/(N-1)，单只股票�
 
 ## 边界与已知偏差
 
-- 只评价 **validation** 区间；`--plan` 会拒绝超过 validation 的结束日，holdout 不可访问。
+- 默认只评价 **validation** 区间；`--plan` 会拒绝超过 validation 的结束日，holdout 不可访问。decay 需要显式的窗口参数/计划扩展，当前未自动评价。
 - `--max-assets` 取按 PERMNO 排序的前 N 只，**不是随机样本**，会偏向老股票/大盘股；默认 150。
 - 分层是重叠持有的非重叠抽样，不做逐日持仓漂移、借券费、整手和停牌撮合；成本只做一次往返近似。
 - 缺失值不填补；历史窗口不足或除零返回空值。

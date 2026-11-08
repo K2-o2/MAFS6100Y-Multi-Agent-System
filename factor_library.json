@@ -7,6 +7,7 @@
       "expression": "rank(-return(close, 21))",
       "direction": "positive",
       "horizon_days": 21,
+      "horizon_tier": null,
       "lookback_days": 21,
       "universe": "Historical S&P 500 members selected by point-in-time membership intervals on each signal date; CRSP PERMNO identifiers",
       "research_id": "us-reversal-debate",
@@ -26,6 +27,32 @@
         "coverage": 0.9973169600533178,
         "signal_dates": 965
       },
+      "quantile_mean_returns": [
+        0.007152858244263476,
+        0.011462577192231144,
+        0.012725835769276259,
+        0.01254272183596345,
+        0.015402609312563783
+      ],
+      "yearly_rank_ic": {
+        "2018": 0.033103537007418984,
+        "2019": 0.043209618154903734,
+        "2020": -0.050961108063717064,
+        "2021": 0.09381370126245708
+      },
+      "windows": {
+        "validation": {
+          "window": {
+            "start": "2018-01-01",
+            "end": "2021-12-01"
+          },
+          "rank_ic": 0.02685151791464354,
+          "ic_ir": 0.12693470782984692,
+          "net_quantile_spread": 0.005249751068300308,
+          "quantile_spread": 0.008249751068300308,
+          "signal_dates": 965
+        }
+      },
       "provenance": {
         "engine": "sandbox-reference",
         "validation": {
@@ -37,6 +64,90 @@
           "2019": 0.043209618154903734,
           "2020": -0.050961108063717064,
           "2021": 0.09381370126245708
+        }
+      }
+    },
+    {
+      "factor_id": "f-21b13f89060f",
+      "name": "volume-confirmed 10d reversal (size-neutral)",
+      "expression": "neutralize(rank(-return(close, 5)) * rank(volume / mean(volume, 20)), market_cap)",
+      "direction": "positive",
+      "horizon_days": 10,
+      "horizon_tier": "medium",
+      "lookback_days": 20,
+      "universe": "Historical S&P 500 members selected by point-in-time membership intervals on each signal date; CRSP PERMNO identifiers",
+      "research_id": "us-reversal-simple",
+      "run_id": "live-flash-20y-02",
+      "plan_id": "plan-us-reversal-simple-h2-r2",
+      "snapshot_id": "content-36091623e63e2eb9c34bd3a7",
+      "status": "candidate",
+      "notes": "20y split, validation 2018-2019; size-neutralized product of 5d reversal and volume confirmation. OOS and 2023-24 decay are near zero.",
+      "created": "2026-11-08T02:21:29.800262+00:00",
+      "validation": "inconclusive",
+      "metrics": {
+        "rank_ic": 0.020433841342200446,
+        "ic_ir": 0.13459590861197945,
+        "quantile_spread": 0.0028718735012047084,
+        "net_quantile_spread": -0.0031281264987952917,
+        "monotonicity": 1.0,
+        "coverage": 0.9976285794657506,
+        "signal_dates": 471
+      },
+      "quantile_mean_returns": [
+        0.0009981604514100017,
+        0.0016894682650883351,
+        0.0022533185357439867,
+        0.002305320223933349,
+        0.0038700339526147104
+      ],
+      "yearly_rank_ic": {
+        "2018": 0.026051549528795265,
+        "2019": 0.014024547002039991
+      },
+      "windows": {
+        "validation": {
+          "window": {
+            "start": "2018-01-01",
+            "end": "2019-12-01"
+          },
+          "rank_ic": 0.020433841342200446,
+          "ic_ir": 0.13459590861197945,
+          "net_quantile_spread": -0.0031281264987952917,
+          "quantile_spread": 0.0028718735012047084,
+          "signal_dates": 471
+        },
+        "holdout": {
+          "window": {
+            "start": "2020-01-01",
+            "end": "2022-12-01"
+          },
+          "rank_ic": 0.001309434585629764,
+          "ic_ir": 0.007807814972761224,
+          "net_quantile_spread": -0.006572372953878806,
+          "quantile_spread": -0.0005723729538788057,
+          "signal_dates": 725
+        },
+        "decay": {
+          "window": {
+            "start": "2023-01-01",
+            "end": "2024-12-01"
+          },
+          "rank_ic": 0.0056092661390126745,
+          "ic_ir": 0.03881197399155365,
+          "net_quantile_spread": -0.006215494173432332,
+          "quantile_spread": -0.00021549417343233164,
+          "signal_dates": 470
+        }
+      },
+      "provenance": {
+        "engine": "sandbox-reference",
+        "validation": {
+          "start": "2018-01-01",
+          "end": "2019-12-01"
+        },
+        "yearly_rank_ic": {
+          "2018": 0.026051549528795265,
+          "2019": 0.014024547002039991
         }
       }
     }

@@ -29,12 +29,14 @@ FIELDS = {
     "volume": "Adj_Volume",
     "market_cap": "Adj_MktCap",
 }
-FUNCTIONS = {"return", "delay", "mean", "std", "rank"}
+FUNCTIONS = {"return", "delay", "mean", "std", "rank", "neutralize"}
 # `return` is a Python keyword, so the DSL form return(field,n) is parsed as ret(field,n).
 RETURN_CALL = re.compile(r"\breturn\s*\(")
-PARSED_CALLS = {"ret", "delay", "mean", "std", "rank"}
+PARSED_CALLS = {"ret", "delay", "mean", "std", "rank", "neutralize"}
 PRICE_DIR = "OHLCVolumeMktCap"
 MEMBERSHIP_FILE = "MASTER_UNIVERSE_sp500_membership_extended_asOf20260930_v2.csv"
+SECURITY_FILE = "security_master_with_provisional_classifications.csv"
+CLASSIFICATION_CONTROLS = {"industry": "gind", "sector": "gsector"}
 SPY_FILE = "SPY_OHLCVolume_upTo20260930.csv"
 
 
@@ -74,7 +76,7 @@ def _check(node: ast.AST, depth: int, seen: list[int]) -> None:
         _check(node.operand, depth + 1, seen)
     elif isinstance(node, ast.Call):
         if not isinstance(node.func, ast.Name) or node.func.id not in PARSED_CALLS:
-            raise ExpressionError("only return/delay/mean/std/rank are allowed")
+            raise ExpressionError("only return/delay/mean/std/rank/neutralize are allowed")
         if node.keywords:
             raise ExpressionError("keyword arguments are not allowed")
         name = node.func.id
@@ -82,6 +84,16 @@ def _check(node: ast.AST, depth: int, seen: list[int]) -> None:
             if len(node.args) != 1:
                 raise ExpressionError("rank takes exactly one argument")
             _check(node.args[0], depth + 1, seen)
+            return
+        if name == "neutralize":
+            if len(node.args) != 2:
+                raise ExpressionError("neutralize takes an expression and a field")
+            _check(node.args[0], depth + 1, seen)
+            control = node.args[1]
+            if not isinstance(control, ast.Name) or (
+                control.id not in FIELDS and control.id not in CLASSIFICATION_CONTROLS
+            ):
+                raise ExpressionError("neutralize requires a known control field")
             return
         if len(node.args) != 2:
             raise ExpressionError(f"{name} takes a field and a window")
@@ -192,6 +204,55 @@ def _pct_return(series: Series, window: int) -> Series:
     return output
 
 
+def _group_neutralize(values: Values, control: Values, length: int) -> Values:
+    """Demean rank(expr) within each industry/sector group on each date."""
+    output: Values = {asset: [None] * length for asset in values}
+    for index in range(length):
+        groups: dict[float, list[tuple[str, float]]] = {}
+        for asset, series in values.items():
+            code = control.get(asset, [None] * length)[index]
+            if series[index] is None or code is None:
+                continue
+            groups.setdefault(float(code), []).append((asset, float(series[index])))
+        for items in groups.values():
+            if len(items) < 2:
+                continue
+            ranks = _average_ranks([value for _, value in items])
+            mean = sum(ranks) / len(ranks)
+            for (asset, _), rank in zip(items, ranks, strict=True):
+                output[asset][index] = rank - mean
+    return output
+
+
+def _neutralize(values: Values, control: Values, length: int) -> Values:
+    """Cross-sectional residual of rank(expr) on rank(control), with an intercept."""
+    output: Values = {asset: [None] * length for asset in values}
+    for index in range(length):
+        pairs = [
+            (asset, series[index], control.get(asset, [None] * length)[index])
+            for asset, series in values.items()
+            if series[index] is not None
+            and control.get(asset) is not None
+            and control[asset][index] is not None
+        ]
+        if len(pairs) < 3:
+            continue
+        ys = _average_ranks([float(item[1]) for item in pairs])
+        xs = _average_ranks([float(item[2]) for item in pairs])
+        mean_y = sum(ys) / len(ys)
+        mean_x = sum(xs) / len(xs)
+        centered_x = [value - mean_x for value in xs]
+        var_x = sum(value * value for value in centered_x)
+        if var_x <= 1e-12:
+            residuals = [value - mean_y for value in ys]
+        else:
+            beta = sum((y - mean_y) * x for y, x in zip(ys, centered_x, strict=True)) / var_x
+            residuals = [(y - mean_y) - beta * x for y, x in zip(ys, centered_x, strict=True)]
+        for (asset, _, _), residual in zip(pairs, residuals, strict=True):
+            output[asset][index] = residual
+    return output
+
+
 def _cross_section_rank(values: Values, length: int) -> Values:
     output: Values = {asset: [None] * length for asset in values}
     for index in range(length):
@@ -247,6 +308,15 @@ def _evaluate(node: ast.AST, fields: dict[str, Series], length: int) -> Values |
             if isinstance(inner, (int, float)):
                 raise ExpressionError("rank needs a series, not a constant")
             return _cross_section_rank(inner, length)
+        if name == "neutralize":
+            inner = _evaluate(node.args[0], fields, length)
+            if isinstance(inner, (int, float)):
+                raise ExpressionError("neutralize needs a series, not a constant")
+            control_name = node.args[1].id  # type: ignore[attr-defined]
+            control = fields[control_name]
+            if control_name in CLASSIFICATION_CONTROLS:
+                return _group_neutralize(inner, control, length)
+            return _neutralize(inner, control, length)
         field_name = node.args[0].id  # type: ignore[attr-defined]
         window = node.args[1].value  # type: ignore[attr-defined]
         series = fields[field_name]
@@ -366,8 +436,73 @@ def load_panel(
                         fields[name][asset][index] = float(row[column])  # type: ignore[arg-type]
                     except (TypeError, ValueError):
                         pass
+    fields.update(_classification_fields(data_root / SECURITY_FILE, assets, calendar))
     membership = _membership_by_day(data_root / MEMBERSHIP_FILE, calendar, assets)
     return Panel(dates=calendar, fields=fields, membership=membership)
+
+
+def _classification_fields(
+    path: Path, assets: set[str], calendar: list[date]
+) -> dict[str, dict[str, Series]]:
+    """PIT industry/sector codes from the provisional security master.
+
+    `indfrom`/`indthru` define the interval. A missing classification is left as None so a
+    neutralized factor loses that asset on those dates rather than joining a mixed "unknown"
+    group.
+    """
+    if not path.is_file():
+        return {}
+    intervals: dict[str, list[tuple[date, date | None, str, str]]] = {}
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        if not reader.fieldnames:
+            return {}
+        for row in reader:
+            permno = (row.get("permno") or "").strip()
+            key = f"s{permno}" if permno.isdigit() else permno
+            if key not in assets:
+                continue
+            try:
+                begin = date.fromisoformat((row.get("indfrom") or "").strip())
+            except ValueError:
+                continue
+            raw_end = (row.get("indthru") or "").strip()
+            try:
+                stop = date.fromisoformat(raw_end) if raw_end else None
+            except ValueError:
+                stop = None
+            industry = (row.get("gind") or row.get("ggroup") or row.get("gsector") or "").strip()
+            sector = (row.get("gsector") or "").strip()
+            if not industry and not sector:
+                continue
+            intervals.setdefault(key, []).append((begin, stop, industry, sector))
+
+    output = {
+        name: {asset: [None] * len(calendar) for asset in sorted(assets)}
+        for name in CLASSIFICATION_CONTROLS
+    }
+    code_maps: dict[str, dict[str, float]] = {name: {} for name in CLASSIFICATION_CONTROLS}
+    for asset in sorted(assets):
+        rows = sorted(intervals.get(asset, []), key=lambda item: item[0])
+        if not rows:
+            continue
+        pointer = -1
+        for index, day in enumerate(calendar):
+            while pointer + 1 < len(rows) and rows[pointer + 1][0] <= day:
+                pointer += 1
+            if pointer < 0:
+                continue
+            begin, stop, industry, sector = rows[pointer]
+            if stop is not None and day > stop:
+                continue
+            for name, raw in (("industry", industry), ("sector", sector)):
+                if not raw:
+                    continue
+                mapping = code_maps[name]
+                if raw not in mapping:
+                    mapping[raw] = float(len(mapping))
+                output[name][asset][index] = mapping[raw]
+    return output
 
 
 def _membership_by_day(

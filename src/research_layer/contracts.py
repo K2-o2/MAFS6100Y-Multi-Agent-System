@@ -27,6 +27,7 @@ def _compact_formula(value: str) -> str:
 
 
 Formula = Annotated[str, Field(min_length=1, max_length=300), AfterValidator(_compact_formula)]
+HORIZON_TIERS = {"short": 5, "medium": 10, "long": 20}
 
 
 class Contract(BaseModel):
@@ -49,11 +50,15 @@ class TimeSplits(Contract):
     train: DateRange
     validation: DateRange
     holdout: DateRange
+    # Optional post-acceptance stability window; never used for mining or revision.
+    decay: DateRange | None = None
 
     @model_validator(mode="after")
     def disjoint(self) -> Self:
         if not self.train.end < self.validation.start <= self.validation.end < self.holdout.start:
             raise ValueError("train, validation and holdout must be chronological and disjoint")
+        if self.decay is not None and not self.holdout.end < self.decay.start <= self.decay.end:
+            raise ValueError("decay must follow the holdout window")
         return self
 
 
@@ -118,11 +123,22 @@ class Hypothesis(Contract):
     conceptual_expression: Formula
     required_fields: tuple[Identifier, ...] = Field(min_length=1)
     lookback_days: PositiveInt
+    # short=5, medium=10, long=20 trading days; legacy hypotheses may omit it.
+    horizon_tier: Literal["short", "medium", "long"] | None = None
     holding_period_days: PositiveInt
     direction: Literal["positive", "negative"]
     evidence_ids: tuple[Identifier, ...] = Field(min_length=1)
     assumptions: tuple[Text, ...] = Field(min_length=1)
     falsification: Text
+
+    @model_validator(mode="after")
+    def horizon(self) -> Self:
+        if (
+            self.horizon_tier is not None
+            and self.holding_period_days != HORIZON_TIERS[self.horizon_tier]
+        ):
+            raise ValueError("holding_period_days must match the horizon tier")
+        return self
 
 
 class HypothesisBatch(Contract):
@@ -131,7 +147,7 @@ class HypothesisBatch(Contract):
 
 class ChallengeIssue(Contract):
     issue_id: Identifier
-    category: Literal["leakage", "selection", "economic", "statistical", "cost", "data"]
+    category: Literal["leakage", "selection", "economic", "statistical", "cost", "data", "horizon"]
     severity: Literal["blocking", "test_required", "advisory"]
     concern: Text
     required_test: Text
@@ -299,10 +315,13 @@ class ExperimentPlan(Contract):
         if self.purge_calendar_days < self.holding_period_days:
             raise ValueError("purge gap cannot be shorter than the holding period")
         # Gap is specified in calendar days; B must additionally purge overlapping label intervals.
-        for left, right in (
+        pairs = [
             (self.splits.train, self.splits.validation),
             (self.splits.validation, self.splits.holdout),
-        ):
+        ]
+        if self.splits.decay is not None:
+            pairs.append((self.splits.holdout, self.splits.decay))
+        for left, right in pairs:
             if (right.start - left.end).days <= self.purge_calendar_days:
                 raise ValueError("split gap must exceed purge_calendar_days")
         if len(set(self.costs_bps)) < 2:
