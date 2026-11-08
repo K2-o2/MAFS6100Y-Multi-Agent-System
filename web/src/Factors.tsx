@@ -111,6 +111,28 @@ function FactorReport({
   const meanPercentile = factor.quantile_mean_return_percentile ?? [];
   const medianPercentile = factor.quantile_median_return_percentile ?? [];
   const hac = diagnostics?.hac?.[0];
+  const percentileValues = [...meanPercentile, ...medianPercentile].filter(
+    (value): value is number => value != null && Number.isFinite(value),
+  );
+  const percentileLow = percentileValues.length ? Math.min(...percentileValues) : 0.5;
+  const percentileHigh = percentileValues.length ? Math.max(...percentileValues) : 0.5;
+  const percentilePadding = Math.max(0.005, (percentileHigh - percentileLow) * 0.2);
+  const percentileRange: [number, number] = [
+    Math.max(0, percentileLow - percentilePadding),
+    Math.min(1, percentileHigh + percentilePadding),
+  ];
+  const coverageValues = (diagnostics?.coverage_series ?? []).flatMap((row) => [
+    row.n_universe,
+    row.n_factor,
+    row.n_pairs,
+  ]);
+  const coverageLow = coverageValues.length ? Math.min(...coverageValues) : 0;
+  const coverageHigh = coverageValues.length ? Math.max(...coverageValues) : 1;
+  const coveragePadding = Math.max(2, (coverageHigh - coverageLow) * 0.2);
+  const coverageRange: [number, number] = [
+    Math.max(0, coverageLow - coveragePadding),
+    coverageHigh + coveragePadding,
+  ];
   const windowNames = WINDOW_ORDER.filter((name) => factor.windows?.[name]);
   const window = factor.provenance?.validation as
     | { start?: string; end?: string }
@@ -436,7 +458,7 @@ function FactorReport({
               height={230}
               layout={{
                 ...percentLayout,
-                yaxis: { tickformat: '.1%', gridcolor: '#edf0ed', range: [0, 1] },
+                yaxis: { tickformat: '.1%', gridcolor: '#edf0ed', range: percentileRange },
                 shapes: [
                   {
                     type: 'line',
@@ -521,7 +543,7 @@ function FactorReport({
               height={210}
               layout={{
                 ...dateLayout,
-                yaxis: { tickformat: ',d', gridcolor: '#edf0ed', rangemode: 'tozero' },
+                yaxis: { tickformat: ',d', gridcolor: '#edf0ed', range: coverageRange },
               }}
             />
           </div>
@@ -532,7 +554,9 @@ function FactorReport({
         <div>
           <dt>source</dt>
           <dd>
-            {onOpenRun ? (
+            {factor.run_id === 'sandbox-screen' ? (
+              <span>sandbox screen</span>
+            ) : onOpenRun ? (
               <button className="link" onClick={() => onOpenRun(factor.run_id)}>
                 {factor.run_id}
               </button>

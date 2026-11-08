@@ -162,11 +162,18 @@ python -m research_layer serve --port 8765
 python -m research_layer factor add --run runs/live-deepseek-07 \
   --plan-id us-reversal-debate-H3-r2-plan --name "21-day rank reversal" --status candidate
 python -m research_layer factor list
+
+# 500-name deterministic screen; writes a sandbox-screen factor entry
+python -m research_layer factor screen \
+  --expression "rank(-return(close, 20)) + 0.5 * rank(-return(close, 40))" \
+  --name "20/40-day reversal composite (H20)" --holding 20 --max-assets 500
 ```
 
 因子存在仓库根目录的 `factor_library.json`（约 0.5 MB、可入库），每条记录保留表达式、方向、horizon/tier、10 层指标、来源 run/plan、validation/OOS/decay 窗口和图表数据；不依赖 `runs/` 仍然存在。前端 **Factors** 页是列表 + 全宽报告：左侧目录可折叠（`?collapsed=1`），年度 Rank IC 按 train/validation/OOS/decay 着色并覆盖 2000–2024；另有每日 IC/20 日均值、HAC t/95% CI、正 IC 占比、10 层收益与超额、收益百分位、IC 分布、IC 自相关、非重叠 phase、月度 IC、月度分层稳定性、覆盖率。年度/分层配色沿用 Factor Lab 的 10 层方案。指标来自 sandbox 参考引擎（`engine=sandbox-reference`），不是 B 的 C7 结论。
 
 20 年窗口实测 `live-flash-20y-02`：15 次调用、188,712 token、约 **$0.050**、1 份计划；计划用 `neutralize(..., market_cap)` 和 medium 10 日。validation（2018–2019）IC 0.0204，OOS（2020–2022）0.0013，decay（2023–2024）0.0056，净价差为负——报告把 decay 直接暴露出来，不把“validation 看起来还行”当成有效因子。
+
+确定性 500 只筛选的最强 validation 因子是 `rank(-return(close,20)) + 0.5*rank(-return(close,40))`（H20）：validation IC **0.0513**、ICIR 0.267、HAC t 5.74、10 层净价差 0.73%，但 train 0.0182、OOS **-0.0016**、decay **-0.0177**。它满足 0.05+ 的 validation 门槛，却不是稳健因子；报告和因子库都把它标为 candidate，并保留 OOS/decay。
 
 ## 代码与文档
 

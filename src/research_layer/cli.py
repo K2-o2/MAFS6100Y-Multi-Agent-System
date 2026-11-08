@@ -173,6 +173,16 @@ def parser() -> argparse.ArgumentParser:
     )
     factor_add.add_argument("--notes", default="")
     factor_add.add_argument("--library", type=Path, default=Path("factor_library.json"))
+    factor_screen = factor_sub.add_parser("screen")
+    factor_screen.add_argument("--expression", required=True)
+    factor_screen.add_argument("--name", required=True)
+    factor_screen.add_argument("--holding", type=int, choices=(5, 10, 20), default=20)
+    factor_screen.add_argument("--max-assets", type=int, default=500)
+    factor_screen.add_argument(
+        "--status", choices=("promising", "candidate", "archived"), default="candidate"
+    )
+    factor_screen.add_argument("--notes", default="")
+    factor_screen.add_argument("--library", type=Path, default=Path("factor_library.json"))
     factor_remove = factor_sub.add_parser("remove")
     factor_remove.add_argument("--id", required=True)
     factor_remove.add_argument("--library", type=Path, default=Path("factor_library.json"))
@@ -197,6 +207,18 @@ def main() -> int:
                     name=args.name,
                     status=args.status,
                     notes=args.notes,
+                )
+                saved, created = factors.add(args.library, entry)
+                print("added" if created else "updated", saved["factor_id"], saved["name"])
+            elif args.factor_command == "screen":
+                entry = factors.screen(
+                    args.expression,
+                    name=args.name,
+                    holding=args.holding,
+                    status=args.status,
+                    notes=args.notes,
+                    max_assets=args.max_assets,
+                    library=args.library,
                 )
                 saved, created = factors.add(args.library, entry)
                 print("added" if created else "updated", saved["factor_id"], saved["name"])

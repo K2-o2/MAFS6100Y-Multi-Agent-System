@@ -20537,6 +20537,6841 @@
           "2019": 0.014024547002039995
         }
       }
+    },
+    {
+      "factor_id": "f-b2419fb4c202",
+      "name": "20/40-day reversal composite (H20)",
+      "expression": "rank(-return(close, 20)) + 0.5 * rank(-return(close, 40))",
+      "direction": "positive",
+      "horizon_days": 20,
+      "horizon_tier": "long",
+      "lookback_days": 252,
+      "universe": "Historical S&P 500 members selected by membership intervals on each signal date",
+      "research_id": "sandbox-screen",
+      "run_id": "sandbox-screen",
+      "plan_id": "screen-f-b2419fb4c202",
+      "snapshot_id": "sandbox-screen",
+      "status": "candidate",
+      "notes": "Deterministic 500-name screen. Validation 2018-2019 RankIC 0.0513; train 0.0182, OOS 2020-2022 -0.0016, decay 2023-2024 -0.0177. Validation-window reversal effect, not robust.",
+      "created": "2026-11-08T03:08:40.719668+00:00",
+      "validation": "screened",
+      "metrics": {
+        "rank_ic": 0.051322489725286906,
+        "ic_ir": 0.26717694283580457,
+        "quantile_spread": 0.013322271254834341,
+        "net_quantile_spread": 0.007322271254834341,
+        "monotonicity": 0.9878787878787879,
+        "coverage": 0.9975696819648422,
+        "signal_dates": 461
+      },
+      "quantiles": 10,
+      "quantile_mean_returns": [
+        -0.0023433701263427405,
+        -0.00029617739450518634,
+        0.0011655856539669737,
+        0.00285072841624904,
+        0.0051332342499573694,
+        0.007035248478370405,
+        0.007010115886444049,
+        0.0073035623465505985,
+        0.007853797366882992,
+        0.0109789011284916
+      ],
+      "quantile_mean_excess": [
+        -0.006972236320122934,
+        -0.004925043588285379,
+        -0.0034632805398132197,
+        -0.0017781377775311536,
+        0.0005043680561771757,
+        0.0024063822845902115,
+        0.002381249692663856,
+        0.002674696152770405,
+        0.003224931173102798,
+        0.006350034934711406
+      ],
+      "quantile_mean_return_percentile": [
+        0.4699442337518711,
+        0.4785783703716686,
+        0.48776733564205055,
+        0.49595907015724894,
+        0.5033691636283489,
+        0.5143244126517209,
+        0.5108178383885225,
+        0.5099415184498486,
+        0.5095869582161972,
+        0.5214981696532965
+      ],
+      "quantile_median_return_percentile": [
+        0.4894736762178809,
+        0.4841157056461041,
+        0.4985174912843581,
+        0.5088572869266739,
+        0.5062075272969158,
+        0.5463576225330432,
+        0.5277276145743417,
+        0.5232760911090214,
+        0.5193878610400018,
+        0.526672755149231
+      ],
+      "yearly_rank_ic": {
+        "2018": 0.04164851792071447,
+        "2019": 0.06288518935837109
+      },
+      "yearly_history": [
+        {
+          "year": 2000,
+          "ic": 0.04971314852757993,
+          "window": "train"
+        },
+        {
+          "year": 2001,
+          "ic": 0.07466143386488132,
+          "window": "train"
+        },
+        {
+          "year": 2002,
+          "ic": 0.031491006096841564,
+          "window": "train"
+        },
+        {
+          "year": 2003,
+          "ic": 0.06317991899172776,
+          "window": "train"
+        },
+        {
+          "year": 2004,
+          "ic": 0.046740557892188256,
+          "window": "train"
+        },
+        {
+          "year": 2005,
+          "ic": -0.009228799937317001,
+          "window": "train"
+        },
+        {
+          "year": 2006,
+          "ic": 0.01628285831131567,
+          "window": "train"
+        },
+        {
+          "year": 2007,
+          "ic": -0.04733026573353257,
+          "window": "train"
+        },
+        {
+          "year": 2008,
+          "ic": -0.020904295663833967,
+          "window": "train"
+        },
+        {
+          "year": 2009,
+          "ic": 0.09380847277367739,
+          "window": "train"
+        },
+        {
+          "year": 2010,
+          "ic": -0.0031991552356360636,
+          "window": "train"
+        },
+        {
+          "year": 2011,
+          "ic": -0.007654676592537384,
+          "window": "train"
+        },
+        {
+          "year": 2012,
+          "ic": -0.013884374765688821,
+          "window": "train"
+        },
+        {
+          "year": 2013,
+          "ic": 0.008401097784109844,
+          "window": "train"
+        },
+        {
+          "year": 2014,
+          "ic": -0.030616579895513085,
+          "window": "train"
+        },
+        {
+          "year": 2015,
+          "ic": 0.0052710607583334864,
+          "window": "train"
+        },
+        {
+          "year": 2016,
+          "ic": 0.061174813143851904,
+          "window": "train"
+        },
+        {
+          "year": 2017,
+          "ic": 0.015025647583483773,
+          "window": "train"
+        },
+        {
+          "year": 2018,
+          "ic": 0.04164851792071447,
+          "window": "validation"
+        },
+        {
+          "year": 2019,
+          "ic": 0.06288518935837109,
+          "window": "validation"
+        },
+        {
+          "year": 2020,
+          "ic": -0.05219694109204446,
+          "window": "holdout"
+        },
+        {
+          "year": 2021,
+          "ic": 0.08042391570135167,
+          "window": "holdout"
+        },
+        {
+          "year": 2022,
+          "ic": -0.03902220097845096,
+          "window": "holdout"
+        },
+        {
+          "year": 2023,
+          "ic": -0.004863265921412998,
+          "window": "decay"
+        },
+        {
+          "year": 2024,
+          "ic": -0.032918144501775715,
+          "window": "decay"
+        }
+      ],
+      "diagnostics": {
+        "daily_ic": [
+          {
+            "date": "2018-01-02",
+            "rank_ic": -0.07928963639725706,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-01-03",
+            "rank_ic": -0.06516030849281937,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-04",
+            "rank_ic": 0.04888688957832208,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-05",
+            "rank_ic": 0.10044124582228273,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-08",
+            "rank_ic": -0.05181825858607269,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-09",
+            "rank_ic": -0.008754732445202876,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-10",
+            "rank_ic": 0.12448767597506964,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-11",
+            "rank_ic": 0.27714528399230237,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-12",
+            "rank_ic": 0.3221317908483557,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-16",
+            "rank_ic": 0.2438731657386492,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-17",
+            "rank_ic": 0.1548325807487536,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-18",
+            "rank_ic": 0.24893964861284182,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-19",
+            "rank_ic": 0.2790321088535936,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-22",
+            "rank_ic": 0.23822145892768284,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-23",
+            "rank_ic": 0.1467250150117208,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-24",
+            "rank_ic": 0.15185123899885025,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-25",
+            "rank_ic": 0.0786169740823979,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-26",
+            "rank_ic": 0.09954146241668439,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-29",
+            "rank_ic": 9.437731616472202e-05,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-30",
+            "rank_ic": -0.04368187706989871,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-01-31",
+            "rank_ic": -0.07528950397040698,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-01",
+            "rank_ic": 0.01931820333857969,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-02",
+            "rank_ic": -0.045940799144150266,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-05",
+            "rank_ic": -0.08395568724496523,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-06",
+            "rank_ic": -0.0897183913233868,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-07",
+            "rank_ic": -0.009040991187383374,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-08",
+            "rank_ic": -0.08158372833356273,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-09",
+            "rank_ic": -0.11566882224010275,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-12",
+            "rank_ic": -0.08422182022268127,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-13",
+            "rank_ic": -0.016541528451062073,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-14",
+            "rank_ic": 0.05577328574797036,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-15",
+            "rank_ic": -0.006083007565276962,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-16",
+            "rank_ic": -0.07773803980300535,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-20",
+            "rank_ic": -0.09168031105057949,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-21",
+            "rank_ic": 0.014375798638509667,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-22",
+            "rank_ic": -0.012172845086991409,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-23",
+            "rank_ic": -0.06938736862216467,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-26",
+            "rank_ic": -0.1484551278656964,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-27",
+            "rank_ic": 0.022876607328339606,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-02-28",
+            "rank_ic": 0.12523699136136587,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-03-01",
+            "rank_ic": 0.05161899611525413,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-03-02",
+            "rank_ic": 0.07075782148365417,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-03-05",
+            "rank_ic": 0.07154093298051746,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-06",
+            "rank_ic": 0.15509204741099733,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-07",
+            "rank_ic": 0.20877765924888506,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-08",
+            "rank_ic": 0.1799575059225963,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-09",
+            "rank_ic": 0.28888919675614266,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-12",
+            "rank_ic": 0.2945907583568117,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-13",
+            "rank_ic": 0.223954115464494,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-14",
+            "rank_ic": 0.19898034365542266,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-15",
+            "rank_ic": 0.19144753165330172,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-16",
+            "rank_ic": 0.16719668813201125,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-19",
+            "rank_ic": 0.11529446733157597,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-20",
+            "rank_ic": 0.10855385374934036,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-21",
+            "rank_ic": -0.06437210403618168,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-22",
+            "rank_ic": -0.06553710171248361,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-23",
+            "rank_ic": -0.057539550096789266,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-26",
+            "rank_ic": -0.10927048475238446,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-27",
+            "rank_ic": 0.045427352634091235,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-28",
+            "rank_ic": 0.002955945455438524,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-03-29",
+            "rank_ic": -0.0003942100245216268,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-02",
+            "rank_ic": -0.07076492340074922,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-03",
+            "rank_ic": 0.06667101182032265,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-04",
+            "rank_ic": -0.08943022106015143,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-05",
+            "rank_ic": -0.14647886792037695,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-06",
+            "rank_ic": -0.03817055400060278,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-09",
+            "rank_ic": -0.03145890383194837,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-10",
+            "rank_ic": -0.023105534755729476,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-11",
+            "rank_ic": -0.03004518333169268,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-12",
+            "rank_ic": -0.06823094451632643,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-13",
+            "rank_ic": 0.03341997421360747,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-16",
+            "rank_ic": 0.05442777472815316,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-17",
+            "rank_ic": 0.0650734425935416,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-18",
+            "rank_ic": 0.05089621918299566,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-19",
+            "rank_ic": 0.09517968004122487,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-20",
+            "rank_ic": 0.057445488752775456,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-23",
+            "rank_ic": 0.05175396338227728,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-24",
+            "rank_ic": 0.12145342338804277,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-25",
+            "rank_ic": 0.09470486163249218,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-26",
+            "rank_ic": 0.10024326548971213,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-27",
+            "rank_ic": 0.15354189639013407,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-04-30",
+            "rank_ic": 0.1402876055594768,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-01",
+            "rank_ic": 0.11691542132095227,
+            "n_pairs": 212,
+            "n_universe": 213,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-02",
+            "rank_ic": 0.07588285450734117,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-03",
+            "rank_ic": 0.07749906248895257,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-04",
+            "rank_ic": -0.0052992101565386635,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-07",
+            "rank_ic": -0.08336022816655154,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-08",
+            "rank_ic": -0.06334350665882021,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-09",
+            "rank_ic": -0.10861887266106793,
+            "n_pairs": 212,
+            "n_universe": 213,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-10",
+            "rank_ic": -0.06048721262322818,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-11",
+            "rank_ic": -0.0664870881366471,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-14",
+            "rank_ic": -0.08856431079738522,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-15",
+            "rank_ic": -0.13524276846228717,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-16",
+            "rank_ic": -0.06841278657599703,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-17",
+            "rank_ic": 0.009496997907291188,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-18",
+            "rank_ic": -0.017032981565451938,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-21",
+            "rank_ic": 0.032200657439240415,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-22",
+            "rank_ic": -0.04599874809407117,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-23",
+            "rank_ic": -0.09749347123986861,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-24",
+            "rank_ic": -0.024449837718972335,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-25",
+            "rank_ic": 0.027371777836832315,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-29",
+            "rank_ic": 0.016799896220747536,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-30",
+            "rank_ic": 0.02723827540041285,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-05-31",
+            "rank_ic": 0.061695758023055616,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-06-01",
+            "rank_ic": 0.23529300636151704,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-06-04",
+            "rank_ic": 0.27543063981672383,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-06-05",
+            "rank_ic": 0.2964925383473154,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-06-06",
+            "rank_ic": 0.28864989993614554,
+            "n_pairs": 212,
+            "n_universe": 212,
+            "n_factor": 212
+          },
+          {
+            "date": "2018-06-07",
+            "rank_ic": 0.182973169647403,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-06-08",
+            "rank_ic": 0.15798316614552418,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-06-11",
+            "rank_ic": 0.13337687915537663,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-06-12",
+            "rank_ic": 0.1100248111841566,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-06-13",
+            "rank_ic": 0.05968840729086208,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-06-14",
+            "rank_ic": -0.0025519010731644316,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-06-15",
+            "rank_ic": -0.019231772223891754,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-06-18",
+            "rank_ic": -0.08189553473193241,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-06-19",
+            "rank_ic": -0.05602633611579546,
+            "n_pairs": 213,
+            "n_universe": 213,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-06-20",
+            "rank_ic": 0.0338695507100416,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-06-21",
+            "rank_ic": 0.05575334204750345,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-06-22",
+            "rank_ic": 0.09334590459514312,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-06-25",
+            "rank_ic": 0.04387349963724971,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-06-26",
+            "rank_ic": 0.0463138754281831,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-06-27",
+            "rank_ic": 0.30260598583896336,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-06-28",
+            "rank_ic": 0.3141466490750633,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-06-29",
+            "rank_ic": 0.3439527842998001,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-02",
+            "rank_ic": 0.3540179569046533,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-03",
+            "rank_ic": 0.27017335484325206,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-05",
+            "rank_ic": 0.31883148488846574,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-06",
+            "rank_ic": 0.24943168773751756,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-09",
+            "rank_ic": 0.057334505979562196,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-10",
+            "rank_ic": 0.2228905169776018,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-11",
+            "rank_ic": 0.2230009229535294,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-12",
+            "rank_ic": 0.13126387683014268,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-13",
+            "rank_ic": -0.016558024718767293,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-16",
+            "rank_ic": -0.030124116651247902,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-17",
+            "rank_ic": -0.18154528943901738,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-18",
+            "rank_ic": -0.19268976677698368,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-19",
+            "rank_ic": -0.17897916945605757,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-20",
+            "rank_ic": -0.12313836390422332,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-23",
+            "rank_ic": -0.09633747749957662,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-24",
+            "rank_ic": 0.08112857934970977,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-25",
+            "rank_ic": 0.11045023026758272,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-26",
+            "rank_ic": -0.029771401773254536,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-27",
+            "rank_ic": -0.0777509208120763,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-30",
+            "rank_ic": -0.0457502294374045,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-07-31",
+            "rank_ic": 0.04176286519624853,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-01",
+            "rank_ic": 0.020271289982415928,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-02",
+            "rank_ic": -0.01872962200059708,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-03",
+            "rank_ic": -0.017342947964814757,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-06",
+            "rank_ic": -0.1337081461805177,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-07",
+            "rank_ic": -0.2698072372509344,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-08",
+            "rank_ic": -0.2625938635507896,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-09",
+            "rank_ic": -0.25227155149982705,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-10",
+            "rank_ic": -0.25861799792451734,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-13",
+            "rank_ic": -0.24739202439151317,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-14",
+            "rank_ic": -0.19486455791912966,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-15",
+            "rank_ic": -0.18230880610767408,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-16",
+            "rank_ic": -0.12181858812076983,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-17",
+            "rank_ic": -0.12864747712530344,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-20",
+            "rank_ic": -0.13774776457046997,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-21",
+            "rank_ic": -0.06354221831751211,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-22",
+            "rank_ic": -0.07125517722724087,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-23",
+            "rank_ic": -0.01838853158070352,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-24",
+            "rank_ic": -0.04556327314025426,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-27",
+            "rank_ic": -0.2043015755913442,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-28",
+            "rank_ic": -0.13646791760245358,
+            "n_pairs": 215,
+            "n_universe": 215,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-08-29",
+            "rank_ic": -0.19079910164457,
+            "n_pairs": 215,
+            "n_universe": 215,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-08-30",
+            "rank_ic": -0.13577758662385092,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-08-31",
+            "rank_ic": -0.1298205227889834,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-04",
+            "rank_ic": 0.027150864325269156,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-05",
+            "rank_ic": 0.05360897201286762,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-06",
+            "rank_ic": 0.07203252465690209,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-07",
+            "rank_ic": -0.05448573326619172,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-10",
+            "rank_ic": 0.05843047051511881,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-11",
+            "rank_ic": 0.0790403243427974,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-12",
+            "rank_ic": 0.0035142606124900612,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-13",
+            "rank_ic": 0.00958339800138107,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-14",
+            "rank_ic": -0.00153733642844598,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-17",
+            "rank_ic": 0.03924580608025793,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-18",
+            "rank_ic": 0.07114051226298042,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-19",
+            "rank_ic": 0.14310453183932093,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-20",
+            "rank_ic": 0.1560087379426683,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-21",
+            "rank_ic": 0.14576966028307534,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-24",
+            "rank_ic": 0.0977807546226932,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-25",
+            "rank_ic": 0.06423149591654595,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-26",
+            "rank_ic": 0.12154566243121984,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-27",
+            "rank_ic": 0.134022635168552,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-09-28",
+            "rank_ic": 0.09015778944869506,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-01",
+            "rank_ic": 0.21287384705740492,
+            "n_pairs": 215,
+            "n_universe": 216,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-10-02",
+            "rank_ic": 0.22563777474821095,
+            "n_pairs": 215,
+            "n_universe": 215,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-10-03",
+            "rank_ic": 0.2932938489874469,
+            "n_pairs": 215,
+            "n_universe": 215,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-10-04",
+            "rank_ic": 0.29952295725340744,
+            "n_pairs": 215,
+            "n_universe": 215,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-10-05",
+            "rank_ic": 0.24395303119506598,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-08",
+            "rank_ic": 0.20481410994858246,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-09",
+            "rank_ic": 0.2491150068669939,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-10",
+            "rank_ic": 0.17734665121401577,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-11",
+            "rank_ic": 0.11103651983188349,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-12",
+            "rank_ic": 0.08765194648039386,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-15",
+            "rank_ic": 0.050455353891274986,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-16",
+            "rank_ic": 0.03324524220717116,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-17",
+            "rank_ic": -0.020614195265057575,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-18",
+            "rank_ic": -0.005874442440798646,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-19",
+            "rank_ic": 0.06393380947372514,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-22",
+            "rank_ic": 0.015433980839658813,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-23",
+            "rank_ic": -0.03144592671490906,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-24",
+            "rank_ic": 0.06439180466960473,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-25",
+            "rank_ic": 0.11175093588682598,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-26",
+            "rank_ic": -0.012417473728277435,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-29",
+            "rank_ic": 0.09006309099981327,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-30",
+            "rank_ic": -0.02828840025591497,
+            "n_pairs": 214,
+            "n_universe": 214,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-10-31",
+            "rank_ic": -0.10980282914614398,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-01",
+            "rank_ic": -0.09216551209014574,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-02",
+            "rank_ic": -0.16223233773429535,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-05",
+            "rank_ic": -0.3598329818073842,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-06",
+            "rank_ic": -0.34074235069670844,
+            "n_pairs": 215,
+            "n_universe": 216,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-11-07",
+            "rank_ic": -0.31279432007534597,
+            "n_pairs": 215,
+            "n_universe": 216,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-11-08",
+            "rank_ic": -0.20186795141152888,
+            "n_pairs": 215,
+            "n_universe": 216,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-11-09",
+            "rank_ic": -0.3132362529884808,
+            "n_pairs": 215,
+            "n_universe": 216,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-11-12",
+            "rank_ic": -0.26179212248545003,
+            "n_pairs": 215,
+            "n_universe": 216,
+            "n_factor": 215
+          },
+          {
+            "date": "2018-11-13",
+            "rank_ic": -0.283048694252015,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-14",
+            "rank_ic": -0.2836315436631963,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-15",
+            "rank_ic": -0.2839609270489269,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-16",
+            "rank_ic": -0.25637721132270697,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-19",
+            "rank_ic": -0.14759742983001245,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-20",
+            "rank_ic": -0.30146600096121173,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-21",
+            "rank_ic": -0.14480930355005495,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-23",
+            "rank_ic": -0.19116174989515444,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-26",
+            "rank_ic": -0.1244499817859559,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-27",
+            "rank_ic": -0.1277585093258967,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-28",
+            "rank_ic": -0.21514061548163135,
+            "n_pairs": 214,
+            "n_universe": 215,
+            "n_factor": 214
+          },
+          {
+            "date": "2018-11-29",
+            "rank_ic": -0.236864849829004,
+            "n_pairs": 213,
+            "n_universe": 214,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-11-30",
+            "rank_ic": -0.2585876748766271,
+            "n_pairs": 213,
+            "n_universe": 214,
+            "n_factor": 213
+          },
+          {
+            "date": "2018-12-03",
+            "rank_ic": -0.15864918610605033,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-04",
+            "rank_ic": 0.005264411340930471,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-06",
+            "rank_ic": 0.08004977434834899,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-07",
+            "rank_ic": 0.22468712416199288,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-10",
+            "rank_ic": 0.20581693042308197,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-11",
+            "rank_ic": 0.24011121828076068,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-12",
+            "rank_ic": 0.2585122471093964,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-13",
+            "rank_ic": 0.4681265554483859,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-14",
+            "rank_ic": 0.45797282653996835,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-17",
+            "rank_ic": 0.4138058324104836,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-18",
+            "rank_ic": 0.48205503756891604,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-19",
+            "rank_ic": 0.5076793007775754,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-20",
+            "rank_ic": 0.5418628466640469,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-21",
+            "rank_ic": 0.5977946867669298,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-24",
+            "rank_ic": 0.581718048559759,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-26",
+            "rank_ic": 0.5912287595708451,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-27",
+            "rank_ic": 0.5729992021814978,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-28",
+            "rank_ic": 0.5960704461829743,
+            "n_pairs": 216,
+            "n_universe": 217,
+            "n_factor": 216
+          },
+          {
+            "date": "2018-12-31",
+            "rank_ic": 0.6076897579130957,
+            "n_pairs": 217,
+            "n_universe": 217,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-01-02",
+            "rank_ic": 0.47434581718940316,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-03",
+            "rank_ic": 0.5059589033231021,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-04",
+            "rank_ic": 0.37378772211896955,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-07",
+            "rank_ic": 0.26649674313672655,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-08",
+            "rank_ic": 0.17915941040234115,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-09",
+            "rank_ic": 0.1827130735537616,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-10",
+            "rank_ic": 0.13572433396325526,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-11",
+            "rank_ic": 0.11584443804805669,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-14",
+            "rank_ic": 0.05307849970086913,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-15",
+            "rank_ic": 0.04014376814548706,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-16",
+            "rank_ic": 0.04051210741607106,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-17",
+            "rank_ic": 0.09204022311166761,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-18",
+            "rank_ic": -0.09920662269375312,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-22",
+            "rank_ic": -0.07049816728046893,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-23",
+            "rank_ic": -0.053614792412442686,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-24",
+            "rank_ic": 0.020017154416972795,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-25",
+            "rank_ic": -0.010104426499809749,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-28",
+            "rank_ic": 0.08540664134237656,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-29",
+            "rank_ic": 0.10939965911242977,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-30",
+            "rank_ic": 0.059948374587138586,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-01-31",
+            "rank_ic": -0.02205923659948722,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-01",
+            "rank_ic": -0.07574178953812225,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-04",
+            "rank_ic": 0.00818049087578453,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-05",
+            "rank_ic": 0.0909236223039853,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-06",
+            "rank_ic": 0.18545940188883914,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-07",
+            "rank_ic": 0.06465570413321835,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-08",
+            "rank_ic": 0.0744722931841598,
+            "n_pairs": 218,
+            "n_universe": 219,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-11",
+            "rank_ic": 0.10146530690016442,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-12",
+            "rank_ic": 0.0999907915182354,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-13",
+            "rank_ic": 0.060259957177664046,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-14",
+            "rank_ic": 0.010736858077604914,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-15",
+            "rank_ic": -0.07705165263290185,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-02-19",
+            "rank_ic": -0.05011367920755881,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-02-20",
+            "rank_ic": -0.023357364013390156,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-02-21",
+            "rank_ic": -0.0025100826030824775,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-02-22",
+            "rank_ic": 0.08658242599426463,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-02-25",
+            "rank_ic": -0.014178482068390326,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-02-26",
+            "rank_ic": 0.008453391524900888,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-02-27",
+            "rank_ic": -0.024172199047400915,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-02-28",
+            "rank_ic": 0.004294440509635658,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-01",
+            "rank_ic": 0.014545993683919182,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-04",
+            "rank_ic": -0.011868588953970293,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-05",
+            "rank_ic": -0.06694566485489382,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-06",
+            "rank_ic": -0.027776169020334928,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-07",
+            "rank_ic": 0.07139299477755914,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-08",
+            "rank_ic": 0.05390868674017149,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-11",
+            "rank_ic": -0.08099351989292679,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-12",
+            "rank_ic": -0.054483517107216266,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-13",
+            "rank_ic": -0.06734064258986523,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-14",
+            "rank_ic": 0.00909902245305846,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-15",
+            "rank_ic": 0.031561926460717135,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-18",
+            "rank_ic": -0.013337240663960493,
+            "n_pairs": 218,
+            "n_universe": 218,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-19",
+            "rank_ic": 0.0493302422178194,
+            "n_pairs": 218,
+            "n_universe": 220,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-20",
+            "rank_ic": 0.11351278096728441,
+            "n_pairs": 218,
+            "n_universe": 220,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-21",
+            "rank_ic": 0.14338764407075125,
+            "n_pairs": 218,
+            "n_universe": 220,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-22",
+            "rank_ic": 0.2831677640590061,
+            "n_pairs": 218,
+            "n_universe": 220,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-25",
+            "rank_ic": 0.34057656678842324,
+            "n_pairs": 218,
+            "n_universe": 220,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-26",
+            "rank_ic": 0.3070183109791164,
+            "n_pairs": 218,
+            "n_universe": 220,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-27",
+            "rank_ic": 0.23799523823037305,
+            "n_pairs": 218,
+            "n_universe": 220,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-28",
+            "rank_ic": 0.20510763788543143,
+            "n_pairs": 218,
+            "n_universe": 220,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-03-29",
+            "rank_ic": 0.1898424075488701,
+            "n_pairs": 218,
+            "n_universe": 220,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-04-01",
+            "rank_ic": -0.0017299204421924526,
+            "n_pairs": 218,
+            "n_universe": 220,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-04-02",
+            "rank_ic": 0.0027445908856879924,
+            "n_pairs": 218,
+            "n_universe": 221,
+            "n_factor": 218
+          },
+          {
+            "date": "2019-04-03",
+            "rank_ic": -0.055468650911089504,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-04",
+            "rank_ic": 5.871935436895484e-05,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-05",
+            "rank_ic": 0.11116395853004317,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-08",
+            "rank_ic": 0.10693438136340196,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-09",
+            "rank_ic": 0.007426284714527452,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-10",
+            "rank_ic": 0.014332312588929077,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-11",
+            "rank_ic": 0.05173673735324609,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-12",
+            "rank_ic": 0.04906022223059643,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-15",
+            "rank_ic": -0.002281266340717152,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-16",
+            "rank_ic": 0.061706995119247265,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-17",
+            "rank_ic": 0.15974130601239214,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-18",
+            "rank_ic": 0.16325742095200516,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-22",
+            "rank_ic": 0.25659300910854627,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-23",
+            "rank_ic": 0.24320382192533715,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-24",
+            "rank_ic": 0.24089497691154987,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-25",
+            "rank_ic": 0.08753881349323787,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-26",
+            "rank_ic": 0.07676381196653466,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-29",
+            "rank_ic": 0.08385006365178013,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-04-30",
+            "rank_ic": -0.1256300586723789,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-01",
+            "rank_ic": -0.09046303734081183,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-02",
+            "rank_ic": -0.12411744810383461,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-03",
+            "rank_ic": -0.13315670551539152,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-06",
+            "rank_ic": -0.1752267741465729,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-07",
+            "rank_ic": -0.25794825180738173,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-08",
+            "rank_ic": -0.18837168881560715,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-09",
+            "rank_ic": -0.24545394758475553,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-10",
+            "rank_ic": -0.23735185106892712,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-13",
+            "rank_ic": -0.23844755422145184,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-14",
+            "rank_ic": -0.2634490809246654,
+            "n_pairs": 217,
+            "n_universe": 220,
+            "n_factor": 217
+          },
+          {
+            "date": "2019-05-15",
+            "rank_ic": -0.2880882470551944,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-05-16",
+            "rank_ic": -0.2819472848378215,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-05-17",
+            "rank_ic": -0.13847612736641265,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-05-20",
+            "rank_ic": -0.04654220983239458,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-05-21",
+            "rank_ic": -0.06533298296525644,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-05-22",
+            "rank_ic": 0.04164543512287637,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-05-23",
+            "rank_ic": 0.06792075588104242,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-05-24",
+            "rank_ic": 0.05548802083928388,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-05-28",
+            "rank_ic": 0.15128588892570294,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-05-29",
+            "rank_ic": 0.20209992345219188,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-05-30",
+            "rank_ic": 0.33312793742597013,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-05-31",
+            "rank_ic": 0.5291272462333263,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-06-03",
+            "rank_ic": 0.4441039647695339,
+            "n_pairs": 220,
+            "n_universe": 221,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-06-04",
+            "rank_ic": 0.17037224870947035,
+            "n_pairs": 220,
+            "n_universe": 221,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-06-05",
+            "rank_ic": 0.32087029311797033,
+            "n_pairs": 220,
+            "n_universe": 221,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-06-06",
+            "rank_ic": 0.36182275338667264,
+            "n_pairs": 220,
+            "n_universe": 221,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-06-07",
+            "rank_ic": 0.22542545082236023,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-10",
+            "rank_ic": 0.12084156888731477,
+            "n_pairs": 219,
+            "n_universe": 220,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-11",
+            "rank_ic": 0.06664800575822317,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-12",
+            "rank_ic": 0.20527265872245135,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-13",
+            "rank_ic": 0.22261930604270683,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-14",
+            "rank_ic": 0.27518594262341906,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-17",
+            "rank_ic": 0.10679447484776126,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-18",
+            "rank_ic": -0.07811532441418077,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-19",
+            "rank_ic": 0.012357329738252196,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-20",
+            "rank_ic": 0.12502427822271986,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-21",
+            "rank_ic": 0.03657956973276817,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-24",
+            "rank_ic": 0.044889005678247856,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-25",
+            "rank_ic": 0.07053823391639151,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-26",
+            "rank_ic": 0.010466484627600626,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-27",
+            "rank_ic": 0.007707336022027489,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-06-28",
+            "rank_ic": 0.1433351994241777,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-01",
+            "rank_ic": 0.03349937733499377,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-02",
+            "rank_ic": 0.06048990597187154,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-03",
+            "rank_ic": 0.011191975047699566,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-05",
+            "rank_ic": 0.10947821814982805,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-08",
+            "rank_ic": 0.06644349743507717,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-09",
+            "rank_ic": 0.04866384087195951,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-10",
+            "rank_ic": -0.023008900110822947,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-11",
+            "rank_ic": -0.00500302763718624,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-12",
+            "rank_ic": 0.05008168907879854,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-15",
+            "rank_ic": 0.035286254527174474,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-16",
+            "rank_ic": 0.07645755024163972,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-17",
+            "rank_ic": -0.15608212323054602,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-18",
+            "rank_ic": -0.14523861208541364,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-19",
+            "rank_ic": -0.02391947627589201,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-22",
+            "rank_ic": 0.06888388725764621,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-23",
+            "rank_ic": 0.1509922652438676,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-24",
+            "rank_ic": 0.22813303323545878,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-25",
+            "rank_ic": 0.039250745484250574,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-26",
+            "rank_ic": 0.052598626709472504,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-29",
+            "rank_ic": -0.055951877706307766,
+            "n_pairs": 219,
+            "n_universe": 221,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-07-30",
+            "rank_ic": -0.030387179299346905,
+            "n_pairs": 220,
+            "n_universe": 221,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-07-31",
+            "rank_ic": -0.026086564523309083,
+            "n_pairs": 220,
+            "n_universe": 221,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-01",
+            "rank_ic": -0.18592382637507537,
+            "n_pairs": 220,
+            "n_universe": 221,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-02",
+            "rank_ic": -0.3148836658909181,
+            "n_pairs": 220,
+            "n_universe": 221,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-05",
+            "rank_ic": -0.37273234420696144,
+            "n_pairs": 220,
+            "n_universe": 221,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-06",
+            "rank_ic": -0.3787888179507841,
+            "n_pairs": 220,
+            "n_universe": 221,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-07",
+            "rank_ic": -0.33947546888723357,
+            "n_pairs": 221,
+            "n_universe": 221,
+            "n_factor": 221
+          },
+          {
+            "date": "2019-08-08",
+            "rank_ic": -0.28210610810965336,
+            "n_pairs": 221,
+            "n_universe": 221,
+            "n_factor": 221
+          },
+          {
+            "date": "2019-08-09",
+            "rank_ic": 0.14406416250750803,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-12",
+            "rank_ic": 0.39368280415527257,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-13",
+            "rank_ic": 0.4016792327435267,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-14",
+            "rank_ic": 0.4815802612277903,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-15",
+            "rank_ic": 0.5364076432192909,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-16",
+            "rank_ic": 0.5095592295896343,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-19",
+            "rank_ic": 0.4861194344878024,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-20",
+            "rank_ic": 0.48867766271497903,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-21",
+            "rank_ic": 0.4931627654644315,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-22",
+            "rank_ic": 0.473576715230708,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-23",
+            "rank_ic": 0.5198681066579188,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-26",
+            "rank_ic": 0.48144851661022914,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-27",
+            "rank_ic": 0.5747745575044573,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-28",
+            "rank_ic": 0.45184402962855924,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-29",
+            "rank_ic": 0.3938572678435432,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-08-30",
+            "rank_ic": 0.43751843710703403,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-03",
+            "rank_ic": 0.3180117692627619,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-04",
+            "rank_ic": 0.14286503191291494,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-05",
+            "rank_ic": -0.0019778887812634985,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-06",
+            "rank_ic": -0.08467944159461956,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-09",
+            "rank_ic": -0.11240888539965427,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-10",
+            "rank_ic": 0.08780765432768786,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-11",
+            "rank_ic": 0.046914806035243964,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-12",
+            "rank_ic": 0.0878387211683264,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-13",
+            "rank_ic": 0.16949582332705224,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-16",
+            "rank_ic": 0.19700499262126575,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-17",
+            "rank_ic": -0.07043052743023555,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-18",
+            "rank_ic": -0.05202915214904989,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-19",
+            "rank_ic": -0.03238733391946152,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-20",
+            "rank_ic": -0.06899744254803387,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-23",
+            "rank_ic": -0.14772746539614054,
+            "n_pairs": 221,
+            "n_universe": 221,
+            "n_factor": 221
+          },
+          {
+            "date": "2019-09-24",
+            "rank_ic": -0.23143930877062835,
+            "n_pairs": 221,
+            "n_universe": 221,
+            "n_factor": 221
+          },
+          {
+            "date": "2019-09-25",
+            "rank_ic": -0.29257855539392363,
+            "n_pairs": 221,
+            "n_universe": 221,
+            "n_factor": 221
+          },
+          {
+            "date": "2019-09-26",
+            "rank_ic": -0.25312342132116866,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-27",
+            "rank_ic": -0.176206057036264,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-09-30",
+            "rank_ic": -0.17715090073431913,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-01",
+            "rank_ic": -0.20754222589584848,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-02",
+            "rank_ic": -0.07939570076565529,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-03",
+            "rank_ic": 0.02770397476920087,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-04",
+            "rank_ic": 0.07534405976864252,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-07",
+            "rank_ic": 0.30112911656357316,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-08",
+            "rank_ic": 0.44254487804609816,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-09",
+            "rank_ic": 0.40593738043743666,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-10",
+            "rank_ic": 0.2786305901862187,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-11",
+            "rank_ic": 0.12701829500817685,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-14",
+            "rank_ic": 0.12330703097634126,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-15",
+            "rank_ic": -0.06642499963524263,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-16",
+            "rank_ic": -0.085146475643188,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-17",
+            "rank_ic": -0.12371070699623564,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-18",
+            "rank_ic": -0.0828554845557553,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-21",
+            "rank_ic": -0.139865108925847,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-22",
+            "rank_ic": -0.13282122326852172,
+            "n_pairs": 220,
+            "n_universe": 220,
+            "n_factor": 220
+          },
+          {
+            "date": "2019-10-23",
+            "rank_ic": -0.11439278390159972,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-10-24",
+            "rank_ic": -0.13815435633325712,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-10-25",
+            "rank_ic": -0.07633859459831048,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-10-28",
+            "rank_ic": -0.10656917210942364,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-10-29",
+            "rank_ic": -0.12611841160287304,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          },
+          {
+            "date": "2019-10-30",
+            "rank_ic": -0.17097969500393123,
+            "n_pairs": 219,
+            "n_universe": 219,
+            "n_factor": 219
+          }
+        ],
+        "monthly_ic": [
+          {
+            "month": "2018-01",
+            "rank_ic": 0.10432507618866732,
+            "n_days": 21,
+            "positive_ratio": 0.7142857142857143
+          },
+          {
+            "month": "2018-02",
+            "rank_ic": -0.036558293775065455,
+            "n_days": 19,
+            "positive_ratio": 0.2631578947368421
+          },
+          {
+            "month": "2018-03",
+            "rank_ic": 0.09894865551086543,
+            "n_days": 21,
+            "positive_ratio": 0.7619047619047619
+          },
+          {
+            "month": "2018-04",
+            "rank_ic": 0.027972070207484705,
+            "n_days": 21,
+            "positive_ratio": 0.6190476190476191
+          },
+          {
+            "month": "2018-05",
+            "rank_ic": -0.019076832805093688,
+            "n_days": 22,
+            "positive_ratio": 0.4090909090909091
+          },
+          {
+            "month": "2018-06",
+            "rank_ic": 0.13400326501772325,
+            "n_days": 21,
+            "positive_ratio": 0.8095238095238095
+          },
+          {
+            "month": "2018-07",
+            "rank_ic": 0.05179243911712651,
+            "n_days": 21,
+            "positive_ratio": 0.5238095238095238
+          },
+          {
+            "month": "2018-08",
+            "rank_ic": -0.13919544344092846,
+            "n_days": 23,
+            "positive_ratio": 0.043478260869565216
+          },
+          {
+            "month": "2018-09",
+            "rank_ic": 0.06896554372464196,
+            "n_days": 19,
+            "positive_ratio": 0.8947368421052632
+          },
+          {
+            "month": "2018-10",
+            "rank_ic": 0.10113376713045122,
+            "n_days": 23,
+            "positive_ratio": 0.7391304347826086
+          },
+          {
+            "month": "2018-11",
+            "rank_ic": -0.23331039624341587,
+            "n_days": 21,
+            "positive_ratio": 0.0
+          },
+          {
+            "month": "2018-12",
+            "rank_ic": 0.38288399053383887,
+            "n_days": 19,
+            "positive_ratio": 0.9473684210526315
+          },
+          {
+            "month": "2019-01",
+            "rank_ic": 0.11805207733726986,
+            "n_days": 21,
+            "positive_ratio": 0.7619047619047619
+          },
+          {
+            "month": "2019-02",
+            "rank_ic": 0.027807864998821596,
+            "n_days": 19,
+            "positive_ratio": 0.631578947368421
+          },
+          {
+            "month": "2019-03",
+            "rank_ic": 0.08227151779901586,
+            "n_days": 21,
+            "positive_ratio": 0.6666666666666666
+          },
+          {
+            "month": "2019-04",
+            "rank_ic": 0.07294750141881208,
+            "n_days": 21,
+            "positive_ratio": 0.8095238095238095
+          },
+          {
+            "month": "2019-05",
+            "rank_ic": -0.06334899925936752,
+            "n_days": 22,
+            "positive_ratio": 0.3181818181818182
+          },
+          {
+            "month": "2019-06",
+            "rank_ic": 0.14463693903179442,
+            "n_days": 20,
+            "positive_ratio": 0.95
+          },
+          {
+            "month": "2019-07",
+            "rank_ic": 0.02571695935095061,
+            "n_days": 22,
+            "positive_ratio": 0.6363636363636364
+          },
+          {
+            "month": "2019-08",
+            "rank_ic": 0.24517775433054814,
+            "n_days": 22,
+            "positive_ratio": 0.7272727272727273
+          },
+          {
+            "month": "2019-09",
+            "rank_ic": -0.03255987909097547,
+            "n_days": 20,
+            "positive_ratio": 0.35
+          },
+          {
+            "month": "2019-10",
+            "rank_ic": 0.005968199387272677,
+            "n_days": 22,
+            "positive_ratio": 0.36363636363636365
+          }
+        ],
+        "monthly_stability": [
+          {
+            "month": "2018-01",
+            "monotonicity": 0.5393939393939394,
+            "n_days": 21
+          },
+          {
+            "month": "2018-02",
+            "monotonicity": 0.16363636363636364,
+            "n_days": 19
+          },
+          {
+            "month": "2018-03",
+            "monotonicity": 0.696969696969697,
+            "n_days": 21
+          },
+          {
+            "month": "2018-04",
+            "monotonicity": 0.2606060606060606,
+            "n_days": 21
+          },
+          {
+            "month": "2018-05",
+            "monotonicity": -0.030303030303030304,
+            "n_days": 22
+          },
+          {
+            "month": "2018-06",
+            "monotonicity": 0.8303030303030303,
+            "n_days": 21
+          },
+          {
+            "month": "2018-07",
+            "monotonicity": 0.47878787878787876,
+            "n_days": 21
+          },
+          {
+            "month": "2018-08",
+            "monotonicity": -0.6242424242424243,
+            "n_days": 23
+          },
+          {
+            "month": "2018-09",
+            "monotonicity": 0.503030303030303,
+            "n_days": 19
+          },
+          {
+            "month": "2018-10",
+            "monotonicity": 0.9515151515151515,
+            "n_days": 23
+          },
+          {
+            "month": "2018-11",
+            "monotonicity": -0.9515151515151515,
+            "n_days": 21
+          },
+          {
+            "month": "2018-12",
+            "monotonicity": 0.9878787878787879,
+            "n_days": 19
+          },
+          {
+            "month": "2019-01",
+            "monotonicity": 0.8909090909090909,
+            "n_days": 21
+          },
+          {
+            "month": "2019-02",
+            "monotonicity": 0.24848484848484848,
+            "n_days": 19
+          },
+          {
+            "month": "2019-03",
+            "monotonicity": 0.7212121212121212,
+            "n_days": 21
+          },
+          {
+            "month": "2019-04",
+            "monotonicity": 0.6727272727272727,
+            "n_days": 21
+          },
+          {
+            "month": "2019-05",
+            "monotonicity": -0.6121212121212121,
+            "n_days": 22
+          },
+          {
+            "month": "2019-06",
+            "monotonicity": 0.8424242424242424,
+            "n_days": 20
+          },
+          {
+            "month": "2019-07",
+            "monotonicity": 0.6363636363636364,
+            "n_days": 22
+          },
+          {
+            "month": "2019-08",
+            "monotonicity": 0.9878787878787879,
+            "n_days": 22
+          },
+          {
+            "month": "2019-09",
+            "monotonicity": -0.4303030303030303,
+            "n_days": 20
+          },
+          {
+            "month": "2019-10",
+            "monotonicity": 0.47878787878787876,
+            "n_days": 22
+          }
+        ],
+        "quantile_summary": [
+          {
+            "quantile": 1,
+            "n": 10147,
+            "dates": 461,
+            "mean_forward_return": -0.0023433701263427405,
+            "mean_excess_return": -0.006972236320122934,
+            "mean_return_percentile": 0.4699442337518711,
+            "median_return_percentile": 0.4894736762178809
+          },
+          {
+            "quantile": 2,
+            "n": 9910,
+            "dates": 461,
+            "mean_forward_return": -0.00029617739450518634,
+            "mean_excess_return": -0.004925043588285379,
+            "mean_return_percentile": 0.4785783703716686,
+            "median_return_percentile": 0.4841157056461041
+          },
+          {
+            "quantile": 3,
+            "n": 10005,
+            "dates": 461,
+            "mean_forward_return": 0.0011655856539669737,
+            "mean_excess_return": -0.0034632805398132197,
+            "mean_return_percentile": 0.48776733564205055,
+            "median_return_percentile": 0.4985174912843581
+          },
+          {
+            "quantile": 4,
+            "n": 9932,
+            "dates": 461,
+            "mean_forward_return": 0.00285072841624904,
+            "mean_excess_return": -0.0017781377775311536,
+            "mean_return_percentile": 0.49595907015724894,
+            "median_return_percentile": 0.5088572869266739
+          },
+          {
+            "quantile": 5,
+            "n": 9847,
+            "dates": 461,
+            "mean_forward_return": 0.0051332342499573694,
+            "mean_excess_return": 0.0005043680561771757,
+            "mean_return_percentile": 0.5033691636283489,
+            "median_return_percentile": 0.5062075272969158
+          },
+          {
+            "quantile": 6,
+            "n": 10079,
+            "dates": 461,
+            "mean_forward_return": 0.007035248478370405,
+            "mean_excess_return": 0.0024063822845902115,
+            "mean_return_percentile": 0.5143244126517209,
+            "median_return_percentile": 0.5463576225330432
+          },
+          {
+            "quantile": 7,
+            "n": 9943,
+            "dates": 461,
+            "mean_forward_return": 0.007010115886444049,
+            "mean_excess_return": 0.002381249692663856,
+            "mean_return_percentile": 0.5108178383885225,
+            "median_return_percentile": 0.5277276145743417
+          },
+          {
+            "quantile": 8,
+            "n": 9994,
+            "dates": 461,
+            "mean_forward_return": 0.0073035623465505985,
+            "mean_excess_return": 0.002674696152770405,
+            "mean_return_percentile": 0.5099415184498486,
+            "median_return_percentile": 0.5232760911090214
+          },
+          {
+            "quantile": 9,
+            "n": 9921,
+            "dates": 461,
+            "mean_forward_return": 0.007853797366882992,
+            "mean_excess_return": 0.003224931173102798,
+            "mean_return_percentile": 0.5095869582161972,
+            "median_return_percentile": 0.5193878610400018
+          },
+          {
+            "quantile": 10,
+            "n": 9747,
+            "dates": 461,
+            "mean_forward_return": 0.0109789011284916,
+            "mean_excess_return": 0.006350034934711406,
+            "mean_return_percentile": 0.5214981696532965,
+            "median_return_percentile": 0.526672755149231
+          }
+        ],
+        "acf": [
+          {
+            "lag": 1,
+            "correlation": 0.905503984771154,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 2,
+            "correlation": 0.7962314270681412,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 3,
+            "correlation": 0.6948675636573253,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 4,
+            "correlation": 0.5932485668776368,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 5,
+            "correlation": 0.4820804066479561,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 6,
+            "correlation": 0.37416377277125695,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 7,
+            "correlation": 0.27351849440235915,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 8,
+            "correlation": 0.18954392054531177,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 9,
+            "correlation": 0.12497463882898205,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 10,
+            "correlation": 0.06390125255217079,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 11,
+            "correlation": 0.001986034266273759,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 12,
+            "correlation": -0.041518180896066334,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 13,
+            "correlation": -0.07434050481363608,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 14,
+            "correlation": -0.10643174598688926,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 15,
+            "correlation": -0.13596566664336981,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 16,
+            "correlation": -0.16002808637705204,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 17,
+            "correlation": -0.17374213261783925,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 18,
+            "correlation": -0.2002401942549205,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 19,
+            "correlation": -0.2178748841450145,
+            "ci": 0.09128630083519397
+          },
+          {
+            "lag": 20,
+            "correlation": -0.22776323067587917,
+            "ci": 0.09128630083519397
+          }
+        ],
+        "phases": [
+          {
+            "phase": 0,
+            "mean": 0.0017893609201193638,
+            "n_days": 24
+          },
+          {
+            "phase": 1,
+            "mean": 0.0043495524674992455,
+            "n_days": 23
+          },
+          {
+            "phase": 2,
+            "mean": 0.02695166104971519,
+            "n_days": 23
+          },
+          {
+            "phase": 3,
+            "mean": 0.05056387548542176,
+            "n_days": 23
+          },
+          {
+            "phase": 4,
+            "mean": 0.07533027865098652,
+            "n_days": 23
+          },
+          {
+            "phase": 5,
+            "mean": 0.10618199650922466,
+            "n_days": 23
+          },
+          {
+            "phase": 6,
+            "mean": 0.10709183618832822,
+            "n_days": 23
+          },
+          {
+            "phase": 7,
+            "mean": 0.11136158368641713,
+            "n_days": 23
+          },
+          {
+            "phase": 8,
+            "mean": 0.1291745155937495,
+            "n_days": 23
+          },
+          {
+            "phase": 9,
+            "mean": 0.08339317614562403,
+            "n_days": 23
+          },
+          {
+            "phase": 10,
+            "mean": 0.08749377976870319,
+            "n_days": 23
+          },
+          {
+            "phase": 11,
+            "mean": 0.08672599498876304,
+            "n_days": 23
+          },
+          {
+            "phase": 12,
+            "mean": 0.03992240020132718,
+            "n_days": 23
+          },
+          {
+            "phase": 13,
+            "mean": 0.03137130672575559,
+            "n_days": 23
+          },
+          {
+            "phase": 14,
+            "mean": 0.03721203822109009,
+            "n_days": 23
+          },
+          {
+            "phase": 15,
+            "mean": 0.028997188483982767,
+            "n_days": 23
+          },
+          {
+            "phase": 16,
+            "mean": 0.010075876303135393,
+            "n_days": 23
+          },
+          {
+            "phase": 17,
+            "mean": -0.0030881657226048335,
+            "n_days": 23
+          },
+          {
+            "phase": 18,
+            "mean": 0.010786739431890178,
+            "n_days": 23
+          },
+          {
+            "phase": 19,
+            "mean": 0.002918413702486682,
+            "n_days": 23
+          }
+        ],
+        "hac": [
+          {
+            "lag": 0,
+            "se": 0.008936896550216173,
+            "t": 5.742764217634977,
+            "ci_low": 0.03380617248686321,
+            "ci_high": 0.0688388069637106
+          },
+          {
+            "lag": 19,
+            "se": 0.025154180829642183,
+            "t": 2.0403164814974803,
+            "ci_low": 0.002020295299188228,
+            "ci_high": 0.10062468415138559
+          },
+          {
+            "lag": 39,
+            "se": 0.02064101169542851,
+            "t": 2.4864328591342066,
+            "ci_low": 0.010866106802247026,
+            "ci_high": 0.09177887264832679
+          }
+        ],
+        "coverage_series": [
+          {
+            "date": "2018-01-02",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-01-03",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-04",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-05",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-08",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-09",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-10",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-11",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-12",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-16",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-17",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-18",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-19",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-22",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-23",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-24",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-25",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-26",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-29",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-30",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-01-31",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-01",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-02",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-05",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-06",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-07",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-08",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-09",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-12",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-13",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-14",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-15",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-16",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-20",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-21",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-22",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-23",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-26",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-27",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-02-28",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-03-01",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-03-02",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-03-05",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-06",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-07",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-08",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-09",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-12",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-13",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-14",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-15",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-16",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-19",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-20",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-21",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-22",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-23",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-26",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-27",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-28",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-03-29",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-02",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-03",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-04",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-05",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-06",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-09",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-10",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-11",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-12",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-13",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-16",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-17",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-18",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-19",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-20",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-23",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-24",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-25",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-26",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-27",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-04-30",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-01",
+            "n_universe": 213,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-02",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-03",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-04",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-07",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-08",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-09",
+            "n_universe": 213,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-10",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-11",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-14",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-15",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-16",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-17",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-18",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-21",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-22",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-23",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-24",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-25",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-29",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-30",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-05-31",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-06-01",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-06-04",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-06-05",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-06-06",
+            "n_universe": 212,
+            "n_factor": 212,
+            "n_pairs": 212
+          },
+          {
+            "date": "2018-06-07",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-06-08",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-06-11",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-06-12",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-06-13",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-06-14",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-06-15",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-06-18",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-06-19",
+            "n_universe": 213,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-06-20",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-06-21",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-06-22",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-06-25",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-06-26",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-06-27",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-06-28",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-06-29",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-02",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-03",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-05",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-06",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-09",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-10",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-11",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-12",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-13",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-16",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-17",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-18",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-19",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-20",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-23",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-24",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-25",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-26",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-27",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-30",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-07-31",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-01",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-02",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-03",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-06",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-07",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-08",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-09",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-10",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-13",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-14",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-15",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-16",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-17",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-20",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-21",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-22",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-23",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-24",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-27",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-28",
+            "n_universe": 215,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-08-29",
+            "n_universe": 215,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-08-30",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-08-31",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-04",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-05",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-06",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-07",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-10",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-11",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-12",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-13",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-14",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-17",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-18",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-19",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-20",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-21",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-24",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-25",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-26",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-27",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-09-28",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-01",
+            "n_universe": 216,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-10-02",
+            "n_universe": 215,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-10-03",
+            "n_universe": 215,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-10-04",
+            "n_universe": 215,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-10-05",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-08",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-09",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-10",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-11",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-12",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-15",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-16",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-17",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-18",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-19",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-22",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-23",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-24",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-25",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-26",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-29",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-30",
+            "n_universe": 214,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-10-31",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-01",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-02",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-05",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-06",
+            "n_universe": 216,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-11-07",
+            "n_universe": 216,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-11-08",
+            "n_universe": 216,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-11-09",
+            "n_universe": 216,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-11-12",
+            "n_universe": 216,
+            "n_factor": 215,
+            "n_pairs": 215
+          },
+          {
+            "date": "2018-11-13",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-14",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-15",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-16",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-19",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-20",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-21",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-23",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-26",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-27",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-28",
+            "n_universe": 215,
+            "n_factor": 214,
+            "n_pairs": 214
+          },
+          {
+            "date": "2018-11-29",
+            "n_universe": 214,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-11-30",
+            "n_universe": 214,
+            "n_factor": 213,
+            "n_pairs": 213
+          },
+          {
+            "date": "2018-12-03",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-04",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-06",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-07",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-10",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-11",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-12",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-13",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-14",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-17",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-18",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-19",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-20",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-21",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-24",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-26",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-27",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-28",
+            "n_universe": 217,
+            "n_factor": 216,
+            "n_pairs": 216
+          },
+          {
+            "date": "2018-12-31",
+            "n_universe": 217,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-01-02",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-03",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-04",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-07",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-08",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-09",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-10",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-11",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-14",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-15",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-16",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-17",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-18",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-22",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-23",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-24",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-25",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-28",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-29",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-30",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-01-31",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-01",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-04",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-05",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-06",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-07",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-08",
+            "n_universe": 219,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-11",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-12",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-13",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-14",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-15",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-02-19",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-02-20",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-02-21",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-02-22",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-02-25",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-02-26",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-02-27",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-02-28",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-01",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-04",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-05",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-06",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-07",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-08",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-11",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-12",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-13",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-14",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-15",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-18",
+            "n_universe": 218,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-19",
+            "n_universe": 220,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-20",
+            "n_universe": 220,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-21",
+            "n_universe": 220,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-22",
+            "n_universe": 220,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-25",
+            "n_universe": 220,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-26",
+            "n_universe": 220,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-27",
+            "n_universe": 220,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-28",
+            "n_universe": 220,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-03-29",
+            "n_universe": 220,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-04-01",
+            "n_universe": 220,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-04-02",
+            "n_universe": 221,
+            "n_factor": 218,
+            "n_pairs": 218
+          },
+          {
+            "date": "2019-04-03",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-04",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-05",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-08",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-09",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-10",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-11",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-12",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-15",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-16",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-17",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-18",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-22",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-23",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-24",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-25",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-26",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-29",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-04-30",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-01",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-02",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-03",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-06",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-07",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-08",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-09",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-10",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-13",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-14",
+            "n_universe": 220,
+            "n_factor": 217,
+            "n_pairs": 217
+          },
+          {
+            "date": "2019-05-15",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-05-16",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-05-17",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-05-20",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-05-21",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-05-22",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-05-23",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-05-24",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-05-28",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-05-29",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-05-30",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-05-31",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-06-03",
+            "n_universe": 221,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-06-04",
+            "n_universe": 221,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-06-05",
+            "n_universe": 221,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-06-06",
+            "n_universe": 221,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-06-07",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-10",
+            "n_universe": 220,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-11",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-12",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-13",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-14",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-17",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-18",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-19",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-20",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-21",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-24",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-25",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-26",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-27",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-06-28",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-01",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-02",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-03",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-05",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-08",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-09",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-10",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-11",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-12",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-15",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-16",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-17",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-18",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-19",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-22",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-23",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-24",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-25",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-26",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-29",
+            "n_universe": 221,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-07-30",
+            "n_universe": 221,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-07-31",
+            "n_universe": 221,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-01",
+            "n_universe": 221,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-02",
+            "n_universe": 221,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-05",
+            "n_universe": 221,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-06",
+            "n_universe": 221,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-07",
+            "n_universe": 221,
+            "n_factor": 221,
+            "n_pairs": 221
+          },
+          {
+            "date": "2019-08-08",
+            "n_universe": 221,
+            "n_factor": 221,
+            "n_pairs": 221
+          },
+          {
+            "date": "2019-08-09",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-12",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-13",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-14",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-15",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-16",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-19",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-20",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-21",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-22",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-23",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-26",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-27",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-28",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-29",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-08-30",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-03",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-04",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-05",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-06",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-09",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-10",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-11",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-12",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-13",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-16",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-17",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-18",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-19",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-20",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-23",
+            "n_universe": 221,
+            "n_factor": 221,
+            "n_pairs": 221
+          },
+          {
+            "date": "2019-09-24",
+            "n_universe": 221,
+            "n_factor": 221,
+            "n_pairs": 221
+          },
+          {
+            "date": "2019-09-25",
+            "n_universe": 221,
+            "n_factor": 221,
+            "n_pairs": 221
+          },
+          {
+            "date": "2019-09-26",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-27",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-09-30",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-01",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-02",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-03",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-04",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-07",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-08",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-09",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-10",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-11",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-14",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-15",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-16",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-17",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-18",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-21",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-22",
+            "n_universe": 220,
+            "n_factor": 220,
+            "n_pairs": 220
+          },
+          {
+            "date": "2019-10-23",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-10-24",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-10-25",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-10-28",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-10-29",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          },
+          {
+            "date": "2019-10-30",
+            "n_universe": 219,
+            "n_factor": 219,
+            "n_pairs": 219
+          }
+        ],
+        "positive_ratio": 0.5835140997830802
+      },
+      "windows": {
+        "train": {
+          "window": {
+            "start": "2000-01-01",
+            "end": "2017-12-01"
+          },
+          "rank_ic": 0.018217967478775868,
+          "ic_ir": 0.1040750343198053,
+          "net_quantile_spread": -0.0035964457933121523,
+          "quantile_spread": 0.002403554206687848,
+          "signal_dates": 4448
+        },
+        "validation": {
+          "window": {
+            "start": "2018-01-01",
+            "end": "2019-12-01"
+          },
+          "rank_ic": 0.051322489725286906,
+          "ic_ir": 0.26717694283580457,
+          "net_quantile_spread": 0.007322271254834341,
+          "quantile_spread": 0.013322271254834341,
+          "signal_dates": 461
+        },
+        "holdout": {
+          "window": {
+            "start": "2020-01-01",
+            "end": "2022-12-01"
+          },
+          "rank_ic": -0.0015855406224074534,
+          "ic_ir": -0.007081666377307562,
+          "net_quantile_spread": -0.0009045279836737176,
+          "quantile_spread": 0.0050954720163262825,
+          "signal_dates": 715
+        },
+        "decay": {
+          "window": {
+            "start": "2023-01-01",
+            "end": "2024-12-01"
+          },
+          "rank_ic": -0.017670927882013368,
+          "ic_ir": -0.0998583443441651,
+          "net_quantile_spread": -0.010464221136077262,
+          "quantile_spread": -0.004464221136077261,
+          "signal_dates": 460
+        }
+      },
+      "provenance": {
+        "engine": "sandbox-screen",
+        "validation": {
+          "start": "2018-01-01",
+          "end": "2019-12-01"
+        },
+        "screening": {
+          "max_assets": 500,
+          "cost_bps": 30,
+          "windows": [
+            "train",
+            "validation",
+            "holdout",
+            "decay"
+          ]
+        }
+      }
     }
   ]
 }

@@ -83,3 +83,10 @@ def test_unknown_plan_is_rejected(tmp_path):
         assert "missing" in str(exc)
     else:  # pragma: no cover
         raise AssertionError("missing plan must fail")
+
+
+def test_screen_rejects_non_tier_holding():
+    import pytest
+
+    with pytest.raises(ValueError, match="holding"):
+        factors.screen("close", name="bad", holding=7)

@@ -176,6 +176,112 @@ def from_run(
     }
 
 
+def screen(
+    expression: str,
+    *,
+    name: str,
+    holding: int,
+    status: str = "candidate",
+    notes: str = "",
+    max_assets: int = 500,
+    quantiles: int = 10,
+    library: Path = DEFAULT_PATH,
+) -> dict:
+    """Evaluate a pre-declared expression on train/validation/holdout/decay.
+
+    This is a deterministic screen, not a debate artifact. The entry is labeled
+    ``run_id=sandbox-screen`` and never pretends to be a C6/C7 result.
+    """
+    from sandbox.diagnostics import build_report
+    from sandbox.engine import load_panel, max_window, parse
+
+    from .sample import sample_request
+
+    if status not in STATUSES:
+        raise ValueError(f"status must be one of {STATUSES}")
+    if holding not in (5, 10, 20):
+        raise ValueError("holding must be one of the short/medium/long tiers")
+    request = sample_request()
+    splits = request.splits
+    lookback = max(252, max_window(parse(expression)))
+    panel = load_panel(
+        Path("data"),
+        splits.train.start,
+        splits.decay.end if splits.decay else splits.holdout.end,
+        lookback=lookback,
+        holding=holding,
+        lag=1,
+        max_assets=max_assets,
+    )
+    reports = {}
+    for window in ("train", "validation", "holdout", "decay"):
+        period = getattr(splits, window, None)
+        if period is None:
+            continue
+        reports[window] = build_report(
+            panel,
+            expression,
+            start=period.start,
+            end=period.end,
+            direction="positive",
+            lag=1,
+            holding=holding,
+            cost_bps=30,
+            quantiles=quantiles,
+        )
+    report = reports["validation"]
+    fid = factor_id(expression, "positive", holding)
+    yearly_history = sorted(
+        [
+            {"year": int(year), "ic": value, "window": window}
+            for window, window_report in reports.items()
+            for year, value in (window_report.get("yearly_rank_ic") or {}).items()
+        ],
+        key=lambda row: row["year"],
+    )
+    return {
+        "factor_id": fid,
+        "name": name,
+        "expression": expression,
+        "direction": "positive",
+        "horizon_days": holding,
+        "horizon_tier": {5: "short", 10: "medium", 20: "long"}[holding],
+        "lookback_days": lookback,
+        "universe": request.universe,
+        "research_id": "sandbox-screen",
+        "run_id": "sandbox-screen",
+        "plan_id": f"screen-{fid}",
+        "snapshot_id": "sandbox-screen",
+        "status": status,
+        "notes": notes,
+        "created": datetime.now(UTC).isoformat(),
+        "validation": "screened",
+        "metrics": {
+            **report["metrics"],
+            "coverage": report.get("mean_coverage"),
+            "signal_dates": report.get("n_signal_dates"),
+        },
+        "quantiles": quantiles,
+        "quantile_mean_returns": report.get("quantile_mean_returns"),
+        "quantile_mean_excess": report.get("quantile_mean_excess"),
+        "quantile_mean_return_percentile": report.get("quantile_mean_return_percentile"),
+        "quantile_median_return_percentile": report.get("quantile_median_return_percentile"),
+        "yearly_rank_ic": report.get("yearly_rank_ic"),
+        "yearly_history": yearly_history,
+        "diagnostics": _diagnostics(report),
+        "windows": {name: _window_summary(item) for name, item in reports.items()},
+        "provenance": {
+            "engine": "sandbox-screen",
+            "validation": report.get("window"),
+            "screening": {
+                "max_assets": max_assets,
+                "cost_bps": 30,
+                "windows": list(reports),
+            },
+        },
+    }
+
+
 def add(path: Path, entry: dict) -> tuple[dict, bool]:
     data = load(path)
     for index, existing in enumerate(data["factors"]):
