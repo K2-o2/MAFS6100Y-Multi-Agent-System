@@ -78,3 +78,7 @@ validation RankIC is below target, raise one new blocking `statistical` issue (f
 the same generic issue twice: name what must change. A structural issue still outranks a metric
 miss, but a metric miss is blocking for this research objective. If the target is met, do not raise
 a performance issue.
+
+Provisional research: shared `data_readiness` gaps are C5/C7 test requirements, not candidate-
+specific blocking defects. Do not raise them again as new blocking issues. The blocking signal
+for this research objective is a sustained performance gap or a formula-specific defect.

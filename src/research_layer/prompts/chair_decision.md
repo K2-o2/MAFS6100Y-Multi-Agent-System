@@ -69,3 +69,8 @@ the revision changed the design that caused it and the challenger did not re-rai
 
 A sustained performance gap is a blocking issue even when it is not a data defect. Do not advance
 below the pre-registered train/validation RankIC target; ask for a different approach instead.
+
+Provisional research: do not reject solely for shared packet limitations that apply to every
+candidate. If the only sustained blocking issue is a performance gap and the formula is valid,
+choose revise so the exploration budget is used; reject only for a candidate-specific structural
+defect that cannot be repaired.

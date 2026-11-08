@@ -28,6 +28,7 @@
     "Require point-in-time membership and explicit transaction costs.",
     "The conceptual expression must be writable in C6's first-version DSL; rank-based combinations are allowed.",
     "Treat the proposed conceptual expression as a proposal for C6, not an executed or validated factor.",
-    "The candidate is viable only if sandbox train RankIC >= 0.05 and validation RankIC >= 0.03; a miss is a blocking research gap until a materially different, more complex expression is tested."
+    "The candidate is viable only if sandbox train RankIC >= 0.05 and validation RankIC >= 0.03; a miss is a blocking research gap until a materially different, more complex expression is tested.",
+    "The sandbox metric feedback is a provisional research diagnostic, not C7. Shared packet limitations (adjusted-price mapping, membership endpoints, delisting) are C5/C7 test requirements and must not by themselves terminate a debate; only candidate-specific structural defects or a sustained performance gap should force revision."
   ]
 }

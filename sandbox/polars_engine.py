@@ -178,7 +178,7 @@ def _check(node: ast.AST, depth: int, seen: list[int]) -> None:
             return
         if len(node.args) != 2:
             raise ExpressionError(f"{name} takes a field and a window")
-        if name in {"mean", "std", "max", "min"}:
+        if name in {"mean", "std", "max", "min", "delay"}:
             _check(node.args[0], depth + 1, seen)
         else:
             field = node.args[0]
@@ -529,10 +529,12 @@ class _Compiler:
                 control = pl.col(control_name)
             return self._regression_neutralize(frame, pl.col(column), control)
         window = node.args[1].value  # type: ignore[attr-defined]
-        if name in {"mean", "std", "max", "min"}:
+        if name in {"mean", "std", "max", "min", "delay"}:
             frame, inner = self.compile(frame, node.args[0])
             frame, column = self._materialise(frame, inner)
             series = pl.col(column)
+            if name == "delay":
+                return frame, _lagged(series, window)
             if name == "mean":
                 return frame, series.rolling_mean(window, min_samples=window).over(
                     "asset", order_by="date"
