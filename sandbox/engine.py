@@ -485,6 +485,11 @@ def evaluate_window(
     for index, day in enumerate(panel.dates):
         if not start <= day <= end:
             continue
+        # The label must exit inside the evaluated split; otherwise the last H+lag
+        # signals would read prices from the validation/holdout buffer.
+        exit_index = index + lag + holding
+        if exit_index >= len(panel.dates) or panel.dates[exit_index] > end:
+            continue
         day_labels = labels.get(day)
         if not day_labels:
             continue

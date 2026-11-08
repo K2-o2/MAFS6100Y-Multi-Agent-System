@@ -90,7 +90,7 @@ uv run research run \
 - 讨论质量：C4 抓到了 rank-difference 不等于残差化、`delay(market_cap,1)` 仍混入 5 日收益、regime 预测与公式不一致、成分区间端点、成本模型缺失、重叠标签推断等真实问题；C3 基本全部 accept 并给出具体修改。
 - 收敛：H3 把公式从 `rank(-return(close,21)) * rank(volume/mean(volume,21))` 收窄为 `rank(-return(close,21))`，C4 明确把旧的 blocking issue 标为 resolved，C1 才推进；C5 生成的计划 revision=2、覆盖全部 7 条 sustained issue。
 - 卡住：H1/H2 三轮里公式未变，但 C4 每轮都提出新的 data/membership/cost blocker，C1 持续要求修订，最终撞到轮数上限。这类“数据无法支撑的 claim”应由 C1 更早裁决为不可检验，或收窄 claim，而不是继续修订。
-- Sandbox 评价该计划：2018–2021、100 只样本、H=21，Rank IC 0.0286、ICIR 0.129、15 bps 净价差 0.64%，但 2020 年 IC 为 −0.0396，正好对应 C4 提出的子期稳定性问题。
+- Sandbox 评价该计划：2018–2021、150 只样本、H=21、L=1，965 个有效信号日，Rank IC **0.0269**、ICIR 0.127、15 bps 净价差 0.525%；2020 年 IC 为 −0.051、2021 年为 0.094，正好对应 C4 提出的子期稳定性问题。
 - **3 轮全 flash 对照**（`runs/live-flash-3r-02`）：18 次调用、189,787 token、约 $0.050、0 计划。H1 在第 2 轮被 C1 按数据 blocker 判为不可检验并 reject；H2 第 3 轮仍在修订，撞到轮数上限。多一轮没有强行产生计划，说明瓶颈是数据/claim 而不是轮数。
 
 OpenAI 适配器仍保留（Responses API + Structured Outputs），供通用性对照。
@@ -107,7 +107,9 @@ python -m sandbox.run --data-root data \
 
 可用 `--evidence-out evidence.json` 把 validation 观测写成 `EvidencePacket`，再用 `research run --evidence evidence.json` 进行第二轮带数据取证的辩论。这会引入 validation snooping 风险，报告与 `limitations` 中明确标注；正式证据仍必须来自 B。
 
-实测示例：`-return(close, 5)` 在 2018–2021、30 只样本上 Rank IC 0.0197、ICIR 0.072、987 个信号日、覆盖率 99.95%；这是样本受限的开发观测，不是因子有效性结论。完整口径与偏差见 [`sandbox/README.md`](sandbox/README.md)。
+实测示例：`-return(close, 5)` 在 2018–2021、30 只样本上 Rank IC **0.0193**、ICIR 0.070、981 个信号日、覆盖率 99.95%；这是样本受限的开发观测，不是因子有效性结论。
+
+**边界口径**：信号使用 t 日及之前的 `Adj_Close`；标签使用 `Adj_Open[t+L] → Adj_Open[t+L+H]`，且只在 `t+L+H` 不晚于 evaluation end 时计入。最后 `H+L` 个信号日被剔除，避免读到 validation 之后的 buffer/holdout。完整口径与偏差见 [`sandbox/README.md`](sandbox/README.md)。
 
 ## C4 种子缺陷基准
 

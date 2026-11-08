@@ -90,7 +90,7 @@ def test_rank_ic_and_quantiles_on_synthetic_panel():
         panel,
         "close",
         start=DATES[0],
-        end=DATES[2],
+        end=DATES[4],
         lag=1,
         holding=1,
         cost_bps=10,
@@ -167,3 +167,17 @@ def test_load_panel_requires_real_membership(tmp_path):
     (tmp_path / "OHLCVolumeMktCap").mkdir()
     with pytest.raises(ValueError, match="trading calendar"):
         load_panel(tmp_path, date(2020, 1, 1), date(2020, 1, 2), lookback=1, holding=1, lag=1)
+
+
+def test_labels_must_exit_inside_the_evaluated_window():
+    panel = growth_panel()
+    truncated = evaluate_window(
+        panel,
+        "close",
+        start=DATES[0],
+        end=DATES[2],
+        lag=1,
+        holding=1,
+    )
+    assert truncated["n_signal_dates"] == 1
+    assert truncated["window"]["end"] == "2020-01-03"

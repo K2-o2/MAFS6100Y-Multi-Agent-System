@@ -45,8 +45,8 @@ rank(expr)         当日截面百分位，(平均名次)/(N-1)，单只股票�
 
 | 指标 | 实现 |
 | --- | --- |
-| 前向收益 | `open[t+lag+H] / open[t+lag] - 1` |
-| Rank IC | 每个信号日，因子（按 direction 取一次符号）与 H 日前向收益在 PIT 成员交集上的 Spearman 相关；再取时间均值 |
+| 前向收益 | `open[t+lag+H] / open[t+lag] - 1`；仅当 `t+lag+H` 不晚于 evaluation end 时计入 |
+| Rank IC | 每个信号日，因子（按 direction 取一次符号）与 H 日前向收益在 PIT 成员交集上的 Spearman 相关；再取时间均值。因子用 `Adj_Close`，标签用 `Adj_Open` |
 | ICIR | 日度 IC 均值 / 样本标准差（ddof=1），不年化 |
 | 分层 | 当日因子排序后分 5 组，组内等权，取 H 日收益均值 |
 | 分位价差 | 最高组减最低组；净价差再扣一次往返成本 `2 × bps`（简化） |

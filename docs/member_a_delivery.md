@@ -34,13 +34,13 @@
 - [x] 纯标准库，不进 wheel、不进 A/B 契约；实现 B 提案首版 DSL 与 Rank IC/ICIR/分层/单调性。
 - [x] 只评价 validation，拒绝超过 validation 的窗口；`--max-assets` 取样并在限制中标注偏差。
 - [x] `--evidence-out` 导出 `kind="observation"` 的 EvidencePacket，可交给 `research run --evidence` 做第二轮取证。
-- [x] 实测 `-return(close, 5)`：2018–2021、30 只样本、Rank IC 0.0197、ICIR 0.072、987 个信号日。
+- [x] 实测 `-return(close, 5)`：2018–2021、30 只样本、Rank IC 0.0193、ICIR 0.070、981 个信号日；只保留标签退出日在 evaluation end 内的信号。
 
 ### 5. 文档与测试
 
 - [x] `docs/debate_protocol.md`：对象、状态机、校验、停止规则、预算、失败语义、评估计划。
 - [x] README、architecture、interface_contract、`sandbox/README.md` 同步；`.env.example` 增加 DeepSeek 变量。
-- [x] 115 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、gateway 契约与 workbench API 测试。
+- [x] 116 项测试；新增 ledger、辩论场景、DeepSeek Responses、美股证据、sandbox 数学、gateway 契约与 workbench API 测试。
 
 ### 6. 真实 API 运行与修复
 
@@ -94,7 +94,7 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| `pytest -q` | 115 passed |
+| `pytest -q` | 116 passed |
 | `ruff check .` | All checks passed |
 | `ruff format --check .` | 通过 |
 | 离线 Demo `pass` | 2 plans / 10 calls / `plans_ready` |
@@ -104,10 +104,10 @@
 | 离线 Demo `stable` | 0 plans / 12 calls / `inconclusive`（stable） |
 | 离线 Demo `defense_wins` | 2 plans / 10 calls / `plans_ready`（blocking 被推翻） |
 | 真实目录 `inspect-data --as-of 2021-12-01` | 0.16 s，无价格行进入 JSON |
-| Sandbox `-return(close,5)`，2018–2021，30 只 | Rank IC 0.0197 / ICIR 0.072 / 987 信号日 / 覆盖率 99.95% |
+| Sandbox `-return(close,5)`，2018–2021，30 只 | Rank IC 0.0193 / ICIR 0.070 / 981 信号日 / 覆盖率 99.95% |
 | Sandbox 证据回灌 | `sandbox --evidence-out` → `research run --evidence` 成功 |
 | 真实 DeepSeek 调用 | 已完成 `runs/live-deepseek-07`：25 次调用、319,771 token、约 $0.248、1 份计划、`inconclusive` |
-| Sandbox 评价该计划 | Rank IC 0.0232（150 只）/ 0.0286（100 只）、2020 年 IC 为负 |
+| Sandbox 评价该计划 | Rank IC 0.0269（150 只，965 日）、ICIR 0.127、15 bps 净价差 0.525%、2020 年 IC 为负 |
 | 全 flash `live-flash-09` | 15 calls / 223,094 token / 约 $0.059 / 0 plans / `inconclusive` |
 | 全 flash 3 轮 `live-flash-3r-02` | 18 calls / 189,787 token / 约 $0.050 / 0 plans；H1 判不可检验，H2 round_limit |
 | `run --execute sandbox` | 2 份计划全部生成 `ExecutionBundle`（`is_mock=True`） |
