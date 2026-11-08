@@ -16,8 +16,10 @@ def config_dir() -> Path:
     override = os.environ.get("MAFS_CONFIG_DIR")
     if override:
         return Path(override).expanduser()
-    base = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-    return base / "mafs-research"
+    # Keep the secret inside the already-gitignored workspace-local directory; writing to
+    # ~/.config is not always permitted by the execution sandbox.
+    repository_root = Path(__file__).resolve().parents[2]
+    return repository_root / ".local"
 
 
 def config_path() -> Path:

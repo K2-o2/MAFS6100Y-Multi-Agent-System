@@ -143,7 +143,7 @@ python -m research_layer run ... --execute sandbox
 ```bash
 npm --prefix web install
 npm --prefix web run build
-python -m research_layer config set-key   # 本地 ~/.config/mafs-research/env，mode 600
+python -m research_layer config set-key   # 本地 .local/env，mode 600
 python -m research_layer serve --port 8765
 ```
 

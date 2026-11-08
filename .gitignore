@@ -20,3 +20,4 @@ build/
 dist/
 .DS_Store
 factor_library.tmp
+.local/
