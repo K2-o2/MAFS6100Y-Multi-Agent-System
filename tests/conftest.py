@@ -1,19 +1,18 @@
 """Expose repository-local development packages when pytest runs as a uv console script."""
 
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 import json
+import sys
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from research_layer.mock import MockProvider
 from research_layer.runtime import AgentRuntime, AuditLog, RunLimits
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 class RecordingProvider:
