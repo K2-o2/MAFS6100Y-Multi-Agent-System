@@ -63,3 +63,8 @@ the next revision must try a materially different approach and increase expressi
 (for example a ts_rank/RSI/Bollinger/KDJ/MACD or a rank interaction), using `frontier` and
 `search_probes` as evidence. Do not submit a revision whose formula is unchanged; "same formula,
 new prose" is invalid. You may keep the same hypothesis ID while exploring different expressions.
+
+
+`incumbent` is the best-so-far expression from the frontier. If the current formula's train
+RankIC is below the incumbent, the next revision must adopt or mutate the incumbent; do not
+replace it with a lower-performing idea unless the incumbent is structurally invalid.

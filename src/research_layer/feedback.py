@@ -202,6 +202,7 @@ class SandboxMetricFeedback:
                 ),
                 reverse=True,
             )[:8]
+            result["incumbent"] = result["frontier"][0] if result["frontier"] else None
         except Exception as exc:  # noqa: BLE001 - invalid formulas must not crash the debate
             result = {"error": f"{type(exc).__name__}: {exc}"}
         self._cache[key] = result
