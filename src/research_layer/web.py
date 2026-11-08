@@ -523,7 +523,7 @@ class Handler(BaseHTTPRequestHandler):
                     validation_start=body.get("validation_start") or None,
                     validation_end=body.get("validation_end") or None,
                     max_candidates=int(body.get("max_candidates", 2)),
-                    max_rounds=int(body.get("max_rounds", 2)),
+                    max_rounds=int(body.get("max_rounds", 3)),
                     runs_root=self.runs_root,
                     data_root=self.data_root,
                     repo_root=Path(__file__).resolve().parents[2],

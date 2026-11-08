@@ -228,7 +228,7 @@ export function App() {
             <RunHead detail={detail} />
             {error && <div className="alert error">{error}</div>}
             <MetricStrip detail={detail} candidates={candidates.size} />
-            <Matrix blocks={detail.matrix} filter={filter} />
+            <Matrix blocks={detail.matrix} plans={plans} filter={filter} />
             <div className="workbench">
               <section className="panel debate-panel">
                 <div className="panel-title">
@@ -924,86 +924,108 @@ function DebatePanel({
   );
 }
 
-function Matrix({ blocks, filter }: { blocks: MatrixBlock[]; filter?: string | null }) {
+function Matrix({
+  blocks,
+  plans,
+  filter,
+}: {
+  blocks: MatrixBlock[];
+  plans: Record<string, any>[];
+  filter?: string | null;
+}) {
   if (!blocks.length) return null;
+  const coveredIds = new Set(
+    plans.flatMap((plan) =>
+      (plan.tests ?? []).flatMap((test: Record<string, any>) => test.addresses_issue_ids ?? []),
+    ),
+  );
+  const finalState = (issue: any) => {
+    if (issue.status === 'resolved') return { label: 'resolved', kind: 'resolved' };
+    if (issue.status === 'overruled') return { label: 'overruled', kind: 'overruled' };
+    if (issue.status === 'sustained' && coveredIds.has(issue.issue_id)) {
+      return { label: 'covered', kind: 'covered' };
+    }
+    if (issue.status === 'sustained' && issue.severity === 'blocking') {
+      return { label: 'blocking', kind: 'blocking' };
+    }
+    if (issue.status === 'sustained') return { label: 'test', kind: 'test' };
+    return { label: issue.status, kind: issue.status };
+  };
   return (
     <section className="panel matrix-panel">
       <div className="panel-title">
         <h2>Issues</h2>
         <div className="issue-legend">
-          {[
-            ["open", "open"],
-            ["answered", "answered"],
-            ["sustained", "sustained"],
-            ["overruled", "overruled"],
-            ["resolved", "resolved"],
-          ].map(([state, label]) => (
-            <span key={state}>
-              <i className={`cell ${state}`} />
-              {label}
-            </span>
-          ))}
+          <span><i className="pipe-dot open" />open</span>
+          <span><i className="pipe-dot answered" />answered</span>
+          <span><i className="pipe-dot blocking" />sustained blocking</span>
+          <span><i className="pipe-dot test" />sustained test</span>
+          <span><i className="pipe-dot resolved" />resolved</span>
+          <span><i className="pipe-dot covered" />covered</span>
         </div>
       </div>
-      <details className="issue-matrix-details">
-        <summary>
-          round matrix · {blocks.length} candidates ·{' '}
-          {blocks.reduce((total, block) => total + block.issues.length, 0)} issues
-        </summary>
-      <div className="matrix-wrap">
+      <div className="issue-pipeline">
         {blocks.map((block) => {
-          const counts = block.issues.reduce<Record<string, number>>((acc, issue) => {
-            acc[issue.status] = (acc[issue.status] ?? 0) + 1;
-            return acc;
-          }, {});
+          const relevant = block.issues.filter((issue) => issue.status !== 'overruled');
+          const blocking = block.issues.filter(
+            (issue) => issue.severity === 'blocking' && issue.status === 'sustained',
+          ).length;
+          const test = block.issues.filter(
+            (issue) => issue.severity === 'test_required' && issue.status === 'sustained',
+          ).length;
+          const covered = block.issues.filter((issue) => coveredIds.has(issue.issue_id)).length;
           return (
             <div
-              className={`candidate ${filter && block.hypothesis_id !== filter ? 'dim' : ''}`}
+              className={`pipe-candidate ${filter && block.hypothesis_id !== filter ? 'dim' : ''}`}
               key={block.hypothesis_id}
             >
-              <div className="candidate-head">
+              <div className="pipe-candidate-head">
                 <strong>{block.hypothesis_id}</strong>
                 <span>
-                  {counts.sustained ?? 0} sustained · {counts.resolved ?? 0} resolved
+                  {blocking} blocking · {test} test · {covered} covered
                 </span>
               </div>
-              <div
-                className="matrix"
-                style={{
-                  gridTemplateColumns: `minmax(170px, 1fr) repeat(${block.rounds.length}, 18px)`,
-                }}
-              >
-                <div className="mrow head">
-                  <span />
-                  {block.rounds.map((round) => (
-                    <span key={round}>R{round}</span>
-                  ))}
-                </div>
-                {block.issues.map((issue) => (
-                  <div className="mrow" key={issue.issue_id}>
-                    <span
-                      className="ilabel"
-                      title={`${issue.issue_id} · ${issue.category} · ${issue.concern ?? ''}`}
-                    >
+              {relevant.map((issue) => {
+                const final = finalState(issue);
+                const severity =
+                  issue.severity === 'blocking'
+                    ? 'blocking'
+                    : issue.severity === 'test_required'
+                      ? 'test'
+                      : 'advisory';
+                return (
+                  <div className="pipe-issue" key={issue.issue_id}>
+                    <div className="pipe-label" title={issue.concern}>
                       <i className={`sevdot ${issue.severity}`} />
-                      <span className="ilabel-text">{issueLabel(issue)}</span>
-                      {issue.repeats > 0 && <em>×{issue.repeats + 1}</em>}
-                    </span>
-                    {block.rounds.map((round, index) => (
-                      <span
-                        className={`cell ${issue.cells[index] ?? ''}`}
-                        key={round}
-                        title={`${issue.issue_id} · R${round} · ${issue.cells[index] || '—'}`}
-                      />
-                    ))}
+                      <span>{issueLabel(issue)}</span>
+                      <em className={`pipe-sev ${severity}`}>
+                        {severity === 'test' ? 'test_required' : severity}
+                      </em>
+                    </div>
+                    <div className="pipe-track">
+                      {block.rounds.map((round, index) => {
+                        const state = issue.cells[index];
+                        if (!state) return null;
+                        return (
+                          <span
+                            className={`pipe-step ${state} ${severity}`}
+                            key={round}
+                            title={`${issue.issue_id} · R${round} · ${state}`}
+                          >
+                            <em>R{round}</em>
+                            {state}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <span className={`pipe-final ${final.kind}`}>{final.label}</span>
                   </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
           );
         })}
       </div>
-      </details>
     </section>
   );
 }

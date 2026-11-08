@@ -96,7 +96,7 @@ def launch(
     validation_start: str | None = None,
     validation_end: str | None = None,
     max_candidates: int = 2,
-    max_rounds: int = 2,
+    max_rounds: int = 3,
     runs_root: Path = Path("runs"),
     data_root: Path = Path("data"),
     repo_root: Path = Path("."),
