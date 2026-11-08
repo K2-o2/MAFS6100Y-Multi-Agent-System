@@ -769,6 +769,16 @@ function DebatePanel({
   const topBlockers = allIssues
     .filter((issue) => issue.severity === 'blocking' && issue.status === 'sustained')
     .slice(0, 3);
+  const planBlock = plan
+    ? matrix.find((block) => block.hypothesis_id === plan.hypothesis_id)
+    : undefined;
+  const planSustained = (planBlock?.issues ?? [])
+    .filter((issue) => issue.status === 'sustained')
+    .map((issue) => issue.issue_id);
+  const planCoveredIds = new Set(
+    (plan?.tests ?? []).flatMap((test: Record<string, any>) => test.addresses_issue_ids ?? []),
+  );
+  const planCovered = planSustained.filter((id) => planCoveredIds.has(id)).length;
 
   return (
     <section className="panel factor-panel debate-summary">
@@ -864,7 +874,9 @@ function DebatePanel({
               <div className="chips">
                 <span className="chip">H {plan.holding_period_days}</span>
                 <span className="chip">lag {plan.signal_lag_days}</span>
-                <span className="chip">{plan.tests.length} tests</span>
+                <span className="chip">
+                  {plan.tests.length} tests · covers {planCovered}/{planSustained.length}
+                </span>
               </div>
               {plans.length > 1 && (
                 <select

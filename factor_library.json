@@ -13620,7 +13620,7 @@
     },
     {
       "factor_id": "f-21b13f89060f",
-      "name": "volume-confirmed 10d reversal (size-neutral)",
+      "name": "plan-us-reversal-simple-h2-r2",
       "expression": "neutralize(rank(-return(close, 5)) * rank(volume / mean(volume, 20)), market_cap)",
       "direction": "positive",
       "horizon_days": 10,
@@ -13631,8 +13631,8 @@
       "run_id": "live-flash-20y-02",
       "plan_id": "plan-us-reversal-simple-h2-r2",
       "snapshot_id": "content-36091623e63e2eb9c34bd3a7",
-      "status": "archived",
-      "notes": "Archived historical record from the pre-train-first protocol. Train RankIC 0.0155 is below the 0.03 relaxed threshold.",
+      "status": "candidate",
+      "notes": "",
       "created": "2026-11-08T02:21:29.800262+00:00",
       "validation": "inconclusive",
       "metrics": {
