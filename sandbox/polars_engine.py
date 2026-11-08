@@ -33,7 +33,7 @@ from .engine import (
 )
 
 RETURN_CALL = re.compile(r"\breturn\s*\(")
-WINDOW_FUNCTIONS = {"ret", "delay", "mean", "std"}
+WINDOW_FUNCTIONS = {"ret", "delay", "mean", "std", "max", "min"}
 PARSED_CALLS = WINDOW_FUNCTIONS | {"rank", "neutralize", "sqrt"}
 CONTROL_FIELDS = set(FIELDS) | set(CLASSIFICATION_CONTROLS)
 MIN_CROSS_SECTION = 5
@@ -99,7 +99,7 @@ def _check(node: ast.AST, depth: int, seen: list[int]) -> None:
             return
         if len(node.args) != 2:
             raise ExpressionError(f"{name} takes a field and a window")
-        if name in {"mean", "std"}:
+        if name in {"mean", "std", "max", "min"}:
             _check(node.args[0], depth + 1, seen)
         else:
             field = node.args[0]
@@ -251,7 +251,7 @@ class _Compiler:
                 control = pl.col(control_name)
             return self._regression_neutralize(frame, pl.col(column), control)
         window = node.args[1].value  # type: ignore[attr-defined]
-        if name in {"mean", "std"}:
+        if name in {"mean", "std", "max", "min"}:
             frame, inner = self.compile(frame, node.args[0])
             frame, column = self._materialise(frame, inner)
             series = pl.col(column)

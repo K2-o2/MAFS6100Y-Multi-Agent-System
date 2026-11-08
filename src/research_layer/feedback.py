@@ -36,6 +36,83 @@ class SandboxMetricFeedback:
             )
         return self._panel
 
+    def _measure(
+        self, request: ResearchRequest, expression: str, holding: int, direction: str
+    ) -> dict:
+        from sandbox.polars_engine import evaluate_window
+
+        panel = self._load(request)
+        result = {"holding": holding, "windows": {}}
+        for name, period in (
+            ("train", request.splits.train),
+            ("validation", request.splits.validation),
+        ):
+            report = evaluate_window(
+                panel,
+                expression,
+                start=period.start,
+                end=period.end,
+                direction=direction,
+                lag=1,
+                holding=holding,
+                cost_bps=30,
+            )
+            result["windows"][name] = {
+                "rank_ic": report["metrics"]["rank_ic"],
+                "ic_ir": report["metrics"]["ic_ir"],
+                "signal_dates": report["n_signal_dates"],
+            }
+        return result
+
+    @staticmethod
+    def _variants(hypothesis: Hypothesis):
+        expr = hypothesis.conceptual_expression
+        direction = hypothesis.direction
+        overlays = (
+            "rank(-close)",
+            "rank(-mean(close, 20) / mean(close, 60))",
+            "rank(-std(close, 20) / mean(close, 20))",
+            "rank(-volume / mean(volume, 20))",
+            "rank(-return(close, 40))",
+            "rank(1 / (volume * close))",
+        )
+        for holding in (5, 10, 20):
+            yield expr, holding, direction, "horizon"
+        for holding in (5, 10, 20):
+            for overlay in overlays:
+                yield (
+                    f"0.5 * rank(({expr})) + 0.5 * {overlay}",
+                    holding,
+                    direction,
+                    f"blend {overlay.split('(')[0]}",
+                )
+        # Reference-library motifs adapted to fields that actually exist here.
+        for holding in (10, 20):
+            yield (
+                "rank(-close) * (0.5 + 0.5 * rank(-return(close, 40)))",
+                holding,
+                "positive",
+                "low-price x 40d reversal",
+            )
+            yield (
+                "0.5 * rank(-close) + 0.5 * rank(-mean(close, 20) / mean(close, 60))",
+                holding,
+                "positive",
+                "low-price + trend",
+            )
+            yield (
+                "(1 - rank(volume / mean(volume, 20))) * (0.5 + 0.5 * rank(-return(close, 5)))",
+                holding,
+                "positive",
+                "quiet reversal",
+            )
+            yield (
+                "neutralize(rank(-return(close, 20)), rank(market_cap))",
+                holding,
+                "positive",
+                "reversal x size control",
+            )
+
     def __call__(self, hypothesis: Hypothesis, request: ResearchRequest) -> dict:
         key = (
             hypothesis.conceptual_expression,
@@ -45,33 +122,51 @@ class SandboxMetricFeedback:
         if key in self._cache:
             return self._cache[key]
         try:
-            from sandbox.polars_engine import evaluate_window
-
-            panel = self._load(request)
-            result = {"holding": hypothesis.holding_period_days, "windows": {}}
-            for name, period in (
-                ("train", request.splits.train),
-                ("validation", request.splits.validation),
-            ):
-                report = evaluate_window(
-                    panel,
-                    hypothesis.conceptual_expression,
-                    start=period.start,
-                    end=period.end,
-                    direction=hypothesis.direction,
-                    lag=1,
-                    holding=hypothesis.holding_period_days,
-                    cost_bps=30,
-                )
-                result["windows"][name] = {
-                    "rank_ic": report["metrics"]["rank_ic"],
-                    "ic_ir": report["metrics"]["ic_ir"],
-                    "signal_dates": report["n_signal_dates"],
-                }
+            result = self._measure(
+                request,
+                hypothesis.conceptual_expression,
+                hypothesis.holding_period_days,
+                hypothesis.direction,
+            )
             result["target"] = {
                 "train_rank_ic": TARGET_TRAIN_IC,
                 "validation_rank_ic": TARGET_VALIDATION_IC,
             }
+            probes = []
+            seen = {
+                (
+                    hypothesis.conceptual_expression,
+                    hypothesis.holding_period_days,
+                    hypothesis.direction,
+                )
+            }
+            for expression, holding, direction, motif in self._variants(hypothesis):
+                probe_key = (expression, holding, direction)
+                if probe_key in seen:
+                    continue
+                seen.add(probe_key)
+                try:
+                    report = self._measure(request, expression, holding, direction)
+                except Exception:  # noqa: BLE001 - a broken probe must not break the round
+                    continue
+                probes.append(
+                    {
+                        "expression": expression,
+                        "holding": holding,
+                        "direction": direction,
+                        "motif": motif,
+                        **report["windows"],
+                    }
+                )
+            probes.sort(
+                key=lambda row: (
+                    row["train"]["rank_ic"] >= TARGET_TRAIN_IC
+                    and row["validation"]["rank_ic"] >= TARGET_VALIDATION_IC,
+                    row["train"]["rank_ic"],
+                ),
+                reverse=True,
+            )
+            result["search_probes"] = probes[:6]
         except Exception as exc:  # noqa: BLE001 - invalid formulas must not crash the debate
             result = {"error": f"{type(exc).__name__}: {exc}"}
         self._cache[key] = result

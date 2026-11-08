@@ -52,3 +52,8 @@ exactly one.
 The development DSL now accepts `mean(expr, n)`, `std(expr, n)`, `sqrt(expr)`, and a computed
 control in `neutralize(expr, control_expr)`, in addition to the field-only forms. This makes
 rolling range/volatility, demeaned ranks and trend-conditioned composites expressible.
+
+Directional iteration rule: when `metric_feedback.search_probes` is present, compare the current
+formula with the top probes. A revision that has a lower train RankIC than an available probe is
+only acceptable when a structural issue (data validity, sign, cost, coverage) explains why the
+probe is not usable; state that reason. Otherwise adopt or explicitly mutate the best probe.

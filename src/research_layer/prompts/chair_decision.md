@@ -61,3 +61,8 @@ Use `data_readiness` when deciding whether a blocking issue is a shared scope li
 candidate-specific defect; do not request another revision just to rediscover a known gap.
 
 `metric_feedback` is diagnostic; do not mark an issue resolved just because RankIC improved.
+
+Before choosing `advance`, enumerate `unresolved_blocking`. If that list is non-empty, `advance`
+is invalid: either identify the concrete revision that resolved each blocking issue and list it
+in `resolved_issue_ids`, or choose `revise`/`reject`. A blocking issue may only be resolved when
+the revision changed the design that caused it and the challenger did not re-raise it.

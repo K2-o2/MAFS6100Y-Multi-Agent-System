@@ -389,6 +389,11 @@ class ResearchOrchestrator:
                             "issue_ledger": list(ledgers[h.hypothesis_id].view()),
                             "data_readiness": readiness,
                             "metric_feedback": feedback.get(h.hypothesis_id),
+                            "unresolved_blocking": [
+                                row
+                                for row in ledgers[h.hypothesis_id].view()
+                                if row["severity"] == "blocking" and row["status"] == "sustained"
+                            ],
                             "prior_issue_verdicts": [
                                 dump(v) for v in canonical[h.hypothesis_id].prior_issue_verdicts
                             ],
