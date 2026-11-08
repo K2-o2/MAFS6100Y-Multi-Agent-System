@@ -143,18 +143,20 @@ python -m research_layer run ... --execute sandbox
 ```bash
 npm --prefix web install
 npm --prefix web run build
-python -m research_layer serve --port 8765
+DEEPSEEK_API_KEY=... python -m research_layer serve --port 8765
 ```
+
+Launch 的 key 只从服务器进程环境读取，不写入请求、因子库或页面。
 
 打开 `http://127.0.0.1:8765`。
 
-![Research workbench](docs/assets/workbench.png)
+![Launch](docs/assets/launch.png)
 
-![Seed benchmark](docs/assets/benchmarks.png)
+![Research workbench](docs/assets/workbench.png)
 
 ![Factor library](docs/assets/factors.png)
 
-左侧三个视图：**Runs**（辩论与评估）、**Benchmarks**（种子缺陷基准）、**Factors**（因子库）。Runs 里选择 run；顶部是 issue 矩阵（每个候选 × 每轮的状态），中间是 C1–C5 的辩论时间线，右侧是因子公式、Rank IC/ICIR/净价差/覆盖率与年度 IC、分层收益图；没有评估时可直接点 evaluate 调用 sandbox。前端用 esbuild 构建（`web/build.mjs`），Vite 只用于 `npm run dev` 的 HMR；构建产物在 `web/dist`，被 Git 忽略。
+左侧两个模块：**Launch**（经济 idea、研究周期、候选/轮数，全部可留空；最近 run 与 run 详情）和 **Factors**（已保存因子；报告页可在 **metrics** 与 **debate** 之间切换）。因子报告包含年度 IC、每日 IC、10 层、HAC、ACF、phase、月度、覆盖率；回测计划与评估在这个 run 详情里。Benchmark 保留为内部/CI 诊断，不再占一级导航。前端用 esbuild 构建（`web/build.mjs`），Vite 只用于 `npm run dev` 的 HMR；构建产物在 `web/dist`，被 Git 忽略。
 
 ## 因子库
 
@@ -173,7 +175,7 @@ python -m research_layer factor screen \
 
 20 年窗口实测 `live-flash-20y-02`：15 次调用、188,712 token、约 **$0.050**、1 份计划；计划用 `neutralize(..., market_cap)` 和 medium 10 日。validation（2018–2019）IC 0.0204，OOS（2020–2022）0.0013，decay（2023–2024）0.0056，净价差为负——报告把 decay 直接暴露出来，不把“validation 看起来还行”当成有效因子。
 
-确定性 500 只筛选的最强 validation 因子是 `rank(-return(close,20)) + 0.5*rank(-return(close,40))`（H20）：validation IC **0.0513**、ICIR 0.267、HAC t 5.74、10 层净价差 0.73%，但 train 0.0182、OOS **-0.0016**、decay **-0.0177**。它满足 0.05+ 的 validation 门槛，却不是稳健因子；报告和因子库都把它标为 candidate，并保留 OOS/decay。
+按新的 train-first 规则（train IC ≥ 0.05，validation IC ≥ 0.03），当前价量网格没有因子通过：`rank(-return(close,20)) + 0.5*rank(-return(close,40))` 的 validation 是 0.0513，但 train 只有 0.0182，已归档；train 最高的 low-price 类因子约 0.041，validation 为负。`research factor screen` 现在强制这两个门槛，不通过不会写入因子库。
 
 ## 代码与文档
 
@@ -192,7 +194,8 @@ python -m research_layer factor screen \
 | `src/research_layer/us_data.py` | 美股只读元数据与 PIT 成分证据 |
 | `sandbox/` | 开发用美股参考执行器与 `ExecutionGateway` 适配器 |
 | `benchmarks/seed_defects.py` | C4 种子缺陷基准 |
-| `src/research_layer/factors.py` | 因子库的读写、去重与 provenance |
+| `src/research_layer/factors.py` | 因子库的读写、去重、train-first screen 与 provenance |
+| `src/research_layer/launcher.py` | Launch 表单 → ResearchRequest + 后台 run |
 | `src/research_layer/preflight.py` | C4/C1 共享的 data readiness flags |
 | `sandbox/polars_engine.py` | Polars 评价器（可选，Python 引擎回退） |
 | `sandbox/diagnostics.py` | 因子报告的日度 IC、10 层、ACF、phase、HAC、月度与覆盖诊断 |

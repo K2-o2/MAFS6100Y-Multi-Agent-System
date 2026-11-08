@@ -20551,8 +20551,8 @@
       "run_id": "sandbox-screen",
       "plan_id": "screen-f-b2419fb4c202",
       "snapshot_id": "sandbox-screen",
-      "status": "candidate",
-      "notes": "Deterministic 500-name screen. Validation 2018-2019 RankIC 0.0513; train 0.0182, OOS 2020-2022 -0.0016, decay 2023-2024 -0.0177. Validation-window reversal effect, not robust.",
+      "status": "archived",
+      "notes": "Archived: fails the train-first rule. Validation RankIC 0.0513, but train 2000-2017 RankIC 0.0182 (< 0.05). OOS -0.0016, decay -0.0177. Kept only as a record of the validation-window effect.",
       "created": "2026-11-08T03:08:40.719668+00:00",
       "validation": "screened",
       "metrics": {

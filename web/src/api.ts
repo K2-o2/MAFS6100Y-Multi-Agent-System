@@ -52,3 +52,18 @@ export function saveFactor(
 export function removeFactor(factorId: string): Promise<{ removed: boolean }> {
   return request(`/api/factors/${encodeURIComponent(factorId)}`, { method: 'DELETE' });
 }
+
+export function launchRun(payload: {
+  idea?: string;
+  train_start?: string;
+  validation_start?: string;
+  validation_end?: string;
+  max_candidates?: number;
+  max_rounds?: number;
+}): Promise<{ run_id: string; pid: number }> {
+  return request('/api/launch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}

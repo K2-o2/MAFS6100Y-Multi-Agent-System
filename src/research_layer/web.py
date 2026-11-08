@@ -510,6 +510,28 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         parts = unquote(parsed.path).split("/")
+        if len(parts) == 3 and parts[1] == "api" and parts[2] == "launch":
+            from .launcher import launch
+
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length) or b"{}")
+                result = launch(
+                    idea=body.get("idea", ""),
+                    question=body.get("question", ""),
+                    train_start=body.get("train_start") or None,
+                    validation_start=body.get("validation_start") or None,
+                    validation_end=body.get("validation_end") or None,
+                    max_candidates=int(body.get("max_candidates", 2)),
+                    max_rounds=int(body.get("max_rounds", 2)),
+                    runs_root=self.runs_root,
+                    data_root=self.data_root,
+                    repo_root=Path(__file__).resolve().parents[2],
+                )
+                self._send(result, 201)
+            except Exception as exc:  # noqa: BLE001
+                self._send({"error": f"{type(exc).__name__}: {exc}"}, 400)
+            return
         if len(parts) == 3 and parts[1] == "api" and parts[2] == "factors":
             from . import factors
 

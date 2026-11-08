@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Data } from 'plotly.js';
 import { Chart } from './Chart';
 import { evaluatePlan, getRun, listRuns, saveFactor } from './api';
-import { Benchmarks } from './Benchmarks';
 import { Factors } from './Factors';
+import { Launch } from './Launch';
 import type { Entry, MatrixBlock, RunDetail, RunSummary } from './types';
 
-type View = 'runs' | 'benchmarks' | 'factors';
+type View = 'launch' | 'runs' | 'factors';
 
 const ROLE_NAME: Record<string, string> = {
   C1: 'chair',
@@ -84,8 +84,8 @@ export function App() {
   const params = new URLSearchParams(window.location.search);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [view, setView] = useState<View>(() => {
-    const raw = params.get('view');
-    return raw === 'benchmarks' || raw === 'factors' ? raw : 'runs';
+    if (params.get('run')) return 'runs';
+    return params.get('view') === 'factors' ? 'factors' : 'launch';
   });
   const [selected, setSelected] = useState<string | null>(params.get('run'));
   const [detail, setDetail] = useState<RunDetail | null>(null);
@@ -109,6 +109,7 @@ export function App() {
   }, [selected, planId]);
 
   useEffect(() => {
+    setDetail(null);
     if (!selected) return;
     let active = true;
     const load = () => {
@@ -122,7 +123,9 @@ export function App() {
               : (next.plans[0]?.plan_id ?? null),
           );
         })
-        .catch((exc) => active && setError(String(exc)));
+        .catch((exc) => {
+          if (active && !/unknown run/i.test(String(exc))) setError(String(exc));
+        });
     };
     load();
     const timer = setInterval(load, 6000);
@@ -156,7 +159,8 @@ export function App() {
     const query = new URLSearchParams();
     const run = runId ?? selected;
     if (run && next === 'runs') query.set('run', run);
-    if (next !== 'runs') query.set('view', next);
+    if (next === 'launch') query.set('view', 'launch');
+    if (next === 'factors') query.set('view', 'factors');
     history.replaceState(null, '', query.toString() ? `?${query}` : '');
   };
 
@@ -195,23 +199,19 @@ export function App() {
 
   return (
     <div className="app">
-      <Sidebar
-        view={view}
-        onView={navigate}
-        runs={runs}
-        selected={selected}
-        onSelect={(id) => navigate('runs', id)}
-      />
+      <Sidebar view={view} onView={navigate} runCount={runs.length} />
       <main>
         <div className="topbar">
           <div className="crumb">
-            {view === 'runs' ? (
+            {view === 'launch' ? (
+              'launch'
+            ) : view === 'runs' ? (
               <>
-                runs<span>/</span>
-                {detail?.summary.research_id ?? '—'}
+                launch<span>/</span>
+                {detail?.summary.research_id ?? selected ?? '—'}
               </>
             ) : (
-              view
+              'factors'
             )}
           </div>
           {view === 'runs' && detail && (
@@ -222,8 +222,12 @@ export function App() {
             </div>
           )}
         </div>
-        {view === 'benchmarks' ? (
-          <Benchmarks />
+        {view === 'launch' ? (
+          <Launch
+            runs={runs}
+            onOpenRun={(runId) => navigate('runs', runId)}
+            onLaunched={(runId) => navigate('runs', runId)}
+          />
         ) : view === 'factors' ? (
           <Factors onOpenRun={(runId) => navigate('runs', runId)} />
         ) : !detail ? (
@@ -285,21 +289,12 @@ export function App() {
 function Sidebar({
   view,
   onView,
-  runs,
-  selected,
-  onSelect,
+  runCount,
 }: {
   view: View;
   onView: (view: View) => void;
-  runs: RunSummary[];
-  selected: string | null;
-  onSelect: (id: string) => void;
+  runCount: number;
 }) {
-  const nav: { id: View; label: string }[] = [
-    { id: 'runs', label: 'Runs' },
-    { id: 'benchmarks', label: 'Benchmarks' },
-    { id: 'factors', label: 'Factors' },
-  ];
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -310,34 +305,21 @@ function Sidebar({
         </div>
       </div>
       <nav className="nav">
-        {nav.map((item) => (
-          <button
-            key={item.id}
-            className={`navitem ${view === item.id ? 'active' : ''}`}
-            onClick={() => onView(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
+        <button
+          className={`navitem ${view === 'launch' || view === 'runs' ? 'active' : ''}`}
+          onClick={() => onView('launch')}
+        >
+          Launch
+        </button>
+        <button
+          className={`navitem ${view === 'factors' ? 'active' : ''}`}
+          onClick={() => onView('factors')}
+        >
+          Factors
+        </button>
       </nav>
-      {view === 'runs' && <div className="navlabel">Recent</div>}
-      {view === 'runs' && <div className="runlist">
-        {runs.map((run) => (
-          <button
-            key={run.id}
-            className={`runlink ${selected === run.id ? 'active' : ''}`}
-            onClick={() => onSelect(run.id)}
-          >
-            <i className={`dot ${statusClass(run.status)}`} />
-            <span className="runlabel" title={run.research_id}>
-              {run.id}
-            </span>
-            <small>{run.plans}</small>
-          </button>
-        ))}
-      </div>}
       <div className="sidebar-foot">
-        <span>{runs.length} runs</span>
+        <span>{runCount} runs</span>
         <span>icap-1</span>
       </div>
     </aside>

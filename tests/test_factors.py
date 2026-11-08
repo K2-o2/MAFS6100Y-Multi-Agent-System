@@ -90,3 +90,9 @@ def test_screen_rejects_non_tier_holding():
 
     with pytest.raises(ValueError, match="holding"):
         factors.screen("close", name="bad", holding=7)
+
+
+def test_train_first_thresholds():
+    assert factors.screen_passes(0.05, 0.03)
+    assert not factors.screen_passes(0.049, 0.05)
+    assert not factors.screen_passes(0.06, 0.029)

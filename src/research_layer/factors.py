@@ -16,6 +16,26 @@ from pathlib import Path
 
 DEFAULT_PATH = Path(os.environ.get("RESEARCH_FACTOR_LIBRARY", "factor_library.json"))
 STATUSES = ("promising", "candidate", "archived")
+MIN_TRAIN_IC = 0.05
+MIN_VALIDATION_IC = 0.03
+
+
+class ScreenRejected(ValueError):
+    """The train-first screen did not clear both required thresholds."""
+
+
+def screen_passes(
+    train_ic: float | None,
+    validation_ic: float | None,
+    min_train_ic: float = MIN_TRAIN_IC,
+    min_validation_ic: float = MIN_VALIDATION_IC,
+) -> bool:
+    return (
+        train_ic is not None
+        and validation_ic is not None
+        and train_ic >= min_train_ic
+        and validation_ic >= min_validation_ic
+    )
 
 
 def _read_json(path: Path, default=None):
@@ -185,6 +205,8 @@ def screen(
     notes: str = "",
     max_assets: int = 500,
     quantiles: int = 10,
+    min_train_ic: float = MIN_TRAIN_IC,
+    min_validation_ic: float = MIN_VALIDATION_IC,
     library: Path = DEFAULT_PATH,
 ) -> dict:
     """Evaluate a pre-declared expression on train/validation/holdout/decay.
@@ -214,7 +236,7 @@ def screen(
         max_assets=max_assets,
     )
     reports = {}
-    for window in ("train", "validation", "holdout", "decay"):
+    for window in ("train", "validation"):
         period = getattr(splits, window, None)
         if period is None:
             continue
@@ -230,6 +252,14 @@ def screen(
             quantiles=quantiles,
         )
     report = reports["validation"]
+    train_ic = reports["train"]["metrics"]["rank_ic"]
+    validation_ic = report["metrics"]["rank_ic"]
+    if not screen_passes(train_ic, validation_ic, min_train_ic, min_validation_ic):
+        raise ScreenRejected(
+            f"train-first screen failed: train RankIC {train_ic!r} "
+            f"< required {min_train_ic}; validation RankIC {validation_ic!r} "
+            f"< required {min_validation_ic}"
+        )
     fid = factor_id(expression, "positive", holding)
     yearly_history = sorted(
         [
@@ -277,6 +307,8 @@ def screen(
                 "max_assets": max_assets,
                 "cost_bps": 30,
                 "windows": list(reports),
+                "min_train_ic": min_train_ic,
+                "min_validation_ic": min_validation_ic,
             },
         },
     }

@@ -100,4 +100,4 @@ B 在当前分支提出了 `DataService`、`FactorEngineer`、`Evaluator`、`Sta
 
 ## 工作台
 
-`src/research_layer/web.py` 是一个只读 API + 静态服务器：列出 run、把 `calls/` 与 `events.jsonl` 归一化成 C1–C5 辩论时间线、计算每个候选 × 每轮的 issue 矩阵、聚合 token 成本，并可在请求时调用 sandbox 评价一个计划（写入 `sandbox/` 与 `execution/`）；`/api/factors` 读取因子库并支持保存/移除，前端有 Runs/Benchmarks/Factors 三个视图。前端 `web/` 用 React + Plotly，esbuild 构建，`web/dist` 由 `research serve` 托管；它不持有模型密钥，也不发起模型调用。
+`src/research_layer/web.py` 是本地 API + 静态服务器：列出 run、把 `calls/` 与 `events.jsonl` 归一化成 C1–C5 辩论时间线、计算每个候选 × 每轮的 issue 矩阵、聚合 token 成本，并可在请求时调用 sandbox 评价一个计划（写入 `sandbox/` 与 `execution/`）；`/api/factors` 读取因子库并支持保存/移除，`/api/launch` 从表单构造 `ResearchRequest` 并启动后台 run（key 只来自服务器环境）。前端 `web/` 用 React + Plotly，esbuild 构建，`web/dist` 由 `research serve` 托管；一级导航是 Launch 与 Factors，run 详情在 Launch 下，因子报告有 metrics/debate tabs。Benchmark 保留为内部/CI 诊断。

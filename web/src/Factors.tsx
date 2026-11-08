@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Data, Layout } from 'plotly.js';
 import { Chart } from './Chart';
+import { InlineDebate } from './InlineDebate';
 import { listFactors, removeFactor } from './api';
 import type { FactorEntry } from './types';
 
@@ -99,6 +100,11 @@ function FactorReport({
   onOpenRun?: (runId: string) => void;
   onRemove: () => void;
 }) {
+  const [tab, setTab] = useState<'performance' | 'debate'>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'debate'
+      ? 'debate'
+      : 'performance',
+  );
   const diagnostics = factor.diagnostics;
   const daily = diagnostics?.daily_ic ?? [];
   const yearly = yearlyRows(factor);
@@ -134,7 +140,7 @@ function FactorReport({
     coverageHigh + coveragePadding,
   ];
   const windowNames = WINDOW_ORDER.filter((name) => factor.windows?.[name]);
-  const window = factor.provenance?.validation as
+  const validationWindow = factor.provenance?.validation as
     | { start?: string; end?: string }
     | undefined;
 
@@ -326,6 +332,23 @@ function FactorReport({
         <code>{factor.expression}</code>
       </pre>
 
+      <div className="factor-tabs">
+        <button
+          className={tab === 'performance' ? 'active' : ''}
+          onClick={() => setTab('performance')}
+        >
+          metrics
+        </button>
+        <button
+          className={tab === 'debate' ? 'active' : ''}
+          onClick={() => setTab('debate')}
+        >
+          debate
+        </button>
+      </div>
+
+      {tab === 'performance' ? (
+        <>
       <div className="factor-report-metrics">
         <div className="fmetric">
           <span>Rank IC</span>
@@ -569,7 +592,7 @@ function FactorReport({
         <div>
           <dt>validation window</dt>
           <dd>
-            {window?.start ?? '—'} → {window?.end ?? '—'}
+            {validationWindow?.start ?? '—'} → {validationWindow?.end ?? '—'}
           </dd>
         </div>
         <div>
@@ -583,13 +606,19 @@ function FactorReport({
       </dl>
 
       {factor.notes && <p className="factor-note">{factor.notes}</p>}
+        </>
+      ) : (
+        <InlineDebate runId={factor.run_id} onOpenRun={onOpenRun} />
+      )}
     </article>
   );
 }
 
 export function Factors({ onOpenRun }: { onOpenRun?: (runId: string) => void }) {
   const [factors, setFactors] = useState<FactorEntry[]>([]);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(
+    () => new URLSearchParams(window.location.search).get('factor'),
+  );
   const [collapsed, setCollapsed] = useState(
     () => new URLSearchParams(window.location.search).get('collapsed') === '1',
   );
