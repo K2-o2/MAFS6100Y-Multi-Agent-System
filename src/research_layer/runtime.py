@@ -38,6 +38,23 @@ class ProviderError(ResearchError):
     pass
 
 
+def error_diagnostics(error: BaseException) -> list[dict[str, Any]]:
+    """Bounded diagnostics without inputs, provider bodies or arbitrary exception text."""
+    if isinstance(error, BaseExceptionGroup):
+        return [item for child in error.exceptions for item in error_diagnostics(child)][:8]
+    details: dict[str, Any] = {"error_type": type(error).__name__}
+    if isinstance(error, ResearchError):
+        details["detail"] = str(error)[:512]
+    if isinstance(error, ValidationError):
+        details["validation_codes"] = sorted({item["type"] for item in error.errors()})[:16]
+    result = [details]
+    if error.__cause__ is not None and isinstance(
+        error.__cause__, (ResearchError, ValidationError)
+    ):
+        result.extend(error_diagnostics(error.__cause__))
+    return result[:8]
+
+
 class RunLimits(Contract):
     max_rounds: int = Field(default=2, ge=1, le=5)
     max_hypotheses: int = Field(default=3, ge=1, le=8)
@@ -156,6 +173,7 @@ class AgentRuntime:
                     reservation_tokens=reservation,
                     provider=self.provider.name,
                     model=self._model_for(role),
+                    provider_settings=getattr(self.provider, "audit_settings", None),
                 )
                 call_dir = self.audit.directory / "calls"
                 (call_dir / f"{call_id:04d}-input.json").write_text(
@@ -231,6 +249,7 @@ class AgentRuntime:
                         operation=operation,
                         status="failed" if error else "succeeded",
                         error_type=type(error).__name__ if error else None,
+                        error_diagnostics=error_diagnostics(error) if error else None,
                         elapsed_seconds=round(time.monotonic() - start, 6),
                         charged_tokens=charged,
                         observed_tokens=observed,

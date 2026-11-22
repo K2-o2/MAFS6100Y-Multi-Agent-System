@@ -1,0 +1,41 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "evaluate",
+        "retain",
+        "revise",
+        "stop"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "overruled_issue_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Overruled Issue Ids",
+      "type": "array"
+    },
+    "rationale": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Rationale",
+      "type": "string"
+    }
+  },
+  "required": [
+    "action",
+    "overruled_issue_ids",
+    "rationale"
+  ],
+  "title": "Review",
+  "type": "object"
+}

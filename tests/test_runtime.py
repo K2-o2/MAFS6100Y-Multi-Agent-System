@@ -12,6 +12,7 @@ from research_layer.runtime import (
     InvalidResponse,
     ProviderError,
     TransientProviderError,
+    error_diagnostics,
 )
 from research_layer.sample import sample_evidence, sample_request
 
@@ -82,6 +83,21 @@ async def test_invalid_output_stops_after_retry_limit(runtime_factory):
     with pytest.raises(InvalidResponse):
         await brief(runtime)
     assert runtime.calls == 2
+
+
+async def test_failed_call_archives_safe_validation_diagnostics(runtime_factory):
+    runtime = runtime_factory(FaultProvider(["missing_field"]), max_retries=0)
+    with pytest.raises(InvalidResponse) as caught:
+        await brief(runtime)
+    nested = ExceptionGroup("task failed", [caught.value, ValueError("private provider text")])
+    details = json.dumps(error_diagnostics(nested))
+    assert "missing" in details and "private provider text" not in details
+    assert "only-one-field" not in details
+    rows = [
+        json.loads(line)
+        for line in (runtime.audit.directory / "events.jsonl").read_text().splitlines()
+    ]
+    assert rows[-1]["error_diagnostics"][1]["validation_codes"] == ["missing"]
 
 
 async def test_call_budget_stops_pipeline(runtime_factory):

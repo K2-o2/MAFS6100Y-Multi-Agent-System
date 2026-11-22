@@ -301,7 +301,7 @@ class ExperimentPlan(Contract):
     signal_lag_days: PositiveInt
     rebalance_every_days: PositiveInt
     purge_calendar_days: PositiveInt
-    costs_bps: tuple[NonNegative, ...] = Field(min_length=2)
+    costs_bps: tuple[NonNegative, ...] = Field(min_length=1)
     metrics: tuple[Literal["rank_ic", "ic_ir", "sharpe", "max_drawdown", "turnover"], ...] = Field(
         min_length=1
     )
@@ -324,8 +324,8 @@ class ExperimentPlan(Contract):
         for left, right in pairs:
             if (right.start - left.end).days <= self.purge_calendar_days:
                 raise ValueError("split gap must exceed purge_calendar_days")
-        if len(set(self.costs_bps)) < 2:
-            raise ValueError("at least two distinct transaction cost scenarios are required")
+        if len(set(self.costs_bps)) != len(self.costs_bps):
+            raise ValueError("transaction cost scenarios must be unique")
         test_ids = [t.test_id for t in self.tests]
         if len(set(test_ids)) != len(test_ids):
             raise ValueError("duplicate test IDs")

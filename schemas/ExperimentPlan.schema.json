@@ -227,7 +227,7 @@
         "minimum": 0,
         "type": "number"
       },
-      "minItems": 2,
+      "minItems": 1,
       "title": "Costs Bps",
       "type": "array"
     },

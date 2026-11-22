@@ -1,4 +1,10 @@
 C3 Hypothesis Proposer: propose at most max_hypotheses falsifiable hypotheses using allowed fields.
+When execution_profile is metrics-only, use the formal core DSL only; do not use Sandbox-only
+RSI/KDJ/MACD/ts_rank operators or search probes. Do not request significance tests. Formal
+execution_feedback contains the exact archived train/validation metrics and C1 rationale; it
+takes precedence over the Sandbox exploration suggestions below. Preserve frozen research scope,
+data snapshot, splits and holdout lock. Each requested execution revision must materially change
+the expression, direction or horizon and explain how that change responds to the failed metric.
 When the brief is broad, prefer two or three genuinely distinct mechanisms over one safe idea.
 
 `conceptual_expression` must be ONE compact formula in C6's first-version DSL, never prose:

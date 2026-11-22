@@ -253,14 +253,22 @@
           "type": "string"
         },
         "proposal_version": {
-          "const": "b-phase1-draft-1",
           "default": "b-phase1-draft-1",
+          "enum": [
+            "b-phase1-draft-1",
+            "b-c6-v1",
+            "b-c7-metrics-v1"
+          ],
           "title": "Proposal Version",
           "type": "string"
         },
         "protocol_version": {
-          "const": "daily-open-v1-draft",
           "default": "daily-open-v1-draft",
+          "enum": [
+            "daily-open-v1-draft",
+            "local-long-short-v2",
+            "local-long-short-v3"
+          ],
           "title": "Protocol Version",
           "type": "string"
         },
@@ -309,7 +317,10 @@
             "TOOL_TIMEOUT",
             "TOOL_FAILED",
             "CONTRACT_MISMATCH",
-            "HOLDOUT_LOCKED"
+            "HOLDOUT_LOCKED",
+            "INSUFFICIENT_CAPITAL",
+            "INSUFFICIENT_DATA",
+            "UNSUPPORTED_PLAN"
           ],
           "title": "Code",
           "type": "string"
@@ -349,14 +360,22 @@
           "type": "string"
         },
         "proposal_version": {
-          "const": "b-phase1-draft-1",
           "default": "b-phase1-draft-1",
+          "enum": [
+            "b-phase1-draft-1",
+            "b-c6-v1",
+            "b-c7-metrics-v1"
+          ],
           "title": "Proposal Version",
           "type": "string"
         },
         "protocol_version": {
-          "const": "daily-open-v1-draft",
           "default": "daily-open-v1-draft",
+          "enum": [
+            "daily-open-v1-draft",
+            "local-long-short-v2",
+            "local-long-short-v3"
+          ],
           "title": "Protocol Version",
           "type": "string"
         },

@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "InputFile": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "size"
+      ],
+      "title": "InputFile",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "source_kind": {
+      "enum": [
+        "market",
+        "synthetic"
+      ],
+      "title": "Source Kind",
+      "type": "string"
+    },
+    "research_as_of": {
+      "format": "date",
+      "title": "Research As Of",
+      "type": "string"
+    },
+    "adjustment_status": {
+      "const": "unverified",
+      "default": "unverified",
+      "title": "Adjustment Status",
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/InputFile"
+      },
+      "title": "Files",
+      "type": "array"
+    }
+  },
+  "required": [
+    "snapshot_id",
+    "source_kind",
+    "research_as_of",
+    "files"
+  ],
+  "title": "DataManifest",
+  "type": "object"
+}

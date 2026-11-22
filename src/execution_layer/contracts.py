@@ -52,8 +52,10 @@ class EvidenceDecision(Contract):
 
 
 class ExecutionEnvelope(Contract):
-    proposal_version: Literal["b-phase1-draft-1"] = "b-phase1-draft-1"
-    protocol_version: Literal["daily-open-v1-draft"] = "daily-open-v1-draft"
+    proposal_version: Literal["b-phase1-draft-1", "b-c6-v1", "b-c7-metrics-v1"] = "b-phase1-draft-1"
+    protocol_version: Literal[
+        "daily-open-v1-draft", "local-long-short-v2", "local-long-short-v3"
+    ] = "daily-open-v1-draft"
     run_id: Identifier
     research_id: Identifier
     plan_id: Identifier
@@ -115,6 +117,9 @@ class ExecutionFailure(ExecutionEnvelope):
         "TOOL_FAILED",
         "CONTRACT_MISMATCH",
         "HOLDOUT_LOCKED",
+        "INSUFFICIENT_CAPITAL",
+        "INSUFFICIENT_DATA",
+        "UNSUPPORTED_PLAN",
     ]
     detail: Text
     retryable: bool

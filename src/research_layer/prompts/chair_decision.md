@@ -67,8 +67,14 @@ is invalid: either identify the concrete revision that resolved each blocking is
 in `resolved_issue_ids`, or choose `revise`/`reject`. A blocking issue may only be resolved when
 the revision changed the design that caused it and the challenger did not re-raise it.
 
-A sustained performance gap is a blocking issue even when it is not a data defect. Do not advance
-below the pre-registered train/validation RankIC target; ask for a different approach instead.
+A sustained performance gap measured for this exact signal is a blocking issue even when it
+is not a data defect. In Sandbox exploration, do not advance below the pre-registered
+train/validation RankIC target; ask for a different approach instead. In metrics-only formal
+execution, a materially changed signal has no observed performance until C6/C7 measures it.
+Do not apply its predecessor's results to it. If C4 verifies that the required signal change
+resolves the old performance-gap design issue, resolve that issue for experiment design only;
+this is permission for C5/C6 to test it, never acceptance of the factor. Preserve the rule that
+C1 cannot resolve an issue C4 still marks open.
 
 Provisional research: do not reject solely for shared packet limitations that apply to every
 candidate. If the only sustained blocking issue is a performance gap and the formula is valid,

@@ -1,0 +1,62 @@
+{
+  "$defs": {
+    "Concern": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "issue_id": {
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "concern": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Concern",
+          "type": "string"
+        },
+        "blocking": {
+          "title": "Blocking",
+          "type": "boolean"
+        },
+        "required_capability": {
+          "title": "Required Capability",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issue_id",
+        "concern",
+        "blocking",
+        "required_capability"
+      ],
+      "title": "Concern",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/Concern"
+      },
+      "title": "Issues",
+      "type": "array"
+    }
+  },
+  "required": [
+    "issues"
+  ],
+  "title": "Challenge",
+  "type": "object"
+}

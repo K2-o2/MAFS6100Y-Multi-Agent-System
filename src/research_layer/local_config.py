@@ -1,15 +1,23 @@
-"""Local-only secrets for the research CLI and server.
+"""Provider-specific local secrets; ignored config files never enter research artifacts.
 
-The DeepSeek key is stored under the user's config directory, never in the repository, request
-JSON, factor library, logs or the UI. Environment variables take precedence.
+DeepSeek and HKUST have separate files and environment names. Environment values take precedence.
 """
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Literal
 
 ENV_NAME = "DEEPSEEK_API_KEY"
+KeyProvider = Literal["deepseek", "hkust"]
+KEY_NAMES = {"deepseek": ENV_NAME, "hkust": "HKUST_API_KEY"}
+
+
+def key_name(provider: KeyProvider) -> str:
+    if provider not in KEY_NAMES:
+        raise ValueError("unknown key provider")
+    return KEY_NAMES[provider]
 
 
 def config_dir() -> Path:
@@ -22,15 +30,17 @@ def config_dir() -> Path:
     return repository_root / ".local"
 
 
-def config_path() -> Path:
-    return config_dir() / "env"
+def config_path(provider: KeyProvider = "deepseek") -> Path:
+    key_name(provider)
+    return config_dir() / ("hkust.env" if provider == "hkust" else "env")
 
 
-def load_local_env(path: Path | None = None) -> bool:
-    """Load only DEEPSEEK_API_KEY if the environment does not already provide it."""
-    if os.environ.get(ENV_NAME):
+def load_local_env(path: Path | None = None, *, provider: KeyProvider = "deepseek") -> bool:
+    """Load only the selected provider's key; environment values take precedence."""
+    name = key_name(provider)
+    if os.environ.get(name):
         return True
-    target = path or config_path()
+    target = path or config_path(provider)
     try:
         lines = target.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
@@ -40,43 +50,47 @@ def load_local_env(path: Path | None = None) -> bool:
         if not text or text.startswith("#") or "=" not in text:
             continue
         key, value = text.split("=", 1)
-        if key.strip() == ENV_NAME and value.strip():
-            os.environ[ENV_NAME] = value.strip()
+        if key.strip() == name and value.strip():
+            os.environ[name] = value.strip()
             return True
     return False
 
 
-def has_local_key(path: Path | None = None) -> bool:
-    if os.environ.get(ENV_NAME):
+def has_local_key(path: Path | None = None, *, provider: KeyProvider = "deepseek") -> bool:
+    name = key_name(provider)
+    if os.environ.get(name):
         return True
-    target = path or config_path()
+    target = path or config_path(provider)
     try:
         return any(
-            line.strip().startswith(f"{ENV_NAME}=") and line.split("=", 1)[1].strip()
+            line.strip().startswith(f"{name}=") and line.split("=", 1)[1].strip()
             for line in target.read_text(encoding="utf-8").splitlines()
         )
     except FileNotFoundError:
         return False
 
 
-def set_key(value: str, path: Path | None = None) -> Path:
+def set_key(value: str, path: Path | None = None, *, provider: KeyProvider = "deepseek") -> Path:
+    name = key_name(provider)
     key = value.strip()
     if not key:
         raise ValueError("empty key")
-    target = path or config_path()
+    if any(char.isspace() or ord(char) < 32 for char in key):
+        raise ValueError("API key must be one uninterrupted value")
+    target = path or config_path(provider)
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
         target.parent.chmod(0o700)
     except OSError:
         pass
-    target.write_text(f"{ENV_NAME}={key}\n", encoding="utf-8")
+    target.write_text(f"{name}={key}\n", encoding="utf-8")
     target.chmod(0o600)
-    os.environ[ENV_NAME] = key
+    os.environ[name] = key
     return target
 
 
-def clear_key(path: Path | None = None) -> bool:
-    target = path or config_path()
+def clear_key(path: Path | None = None, *, provider: KeyProvider = "deepseek") -> bool:
+    target = path or config_path(provider)
     try:
         target.unlink()
         return True

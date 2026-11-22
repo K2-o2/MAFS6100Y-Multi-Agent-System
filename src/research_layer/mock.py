@@ -12,6 +12,7 @@ Scenarios exercise the debate protocol, not market outcomes:
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Literal
 
 from .contracts import (
@@ -62,8 +63,9 @@ def _issue(
 class MockProvider:
     name = "deterministic-mock"
 
-    def __init__(self, scenario: Scenario = "pass"):
+    def __init__(self, scenario: Scenario = "pass", *, metrics_only: bool = False):
         self.scenario = scenario
+        self.metrics_only = metrics_only
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
         p = json.loads(request.payload_json)
@@ -104,6 +106,13 @@ class MockProvider:
             value = self._chair(p)
         elif operation == "design":
             value = self._design(p)
+        elif operation == "execution_review":
+            value = request.response_type.model_validate(
+                {
+                    "action": p["recommended_action"],
+                    "rationale": "Fixture follows the evidence and remaining limits.",
+                }
+            )
         else:
             raise ValueError(f"unknown mock operation: {operation}")
         # Synthetic usage is explicitly a test accounting fixture, not a tokenizer measurement.
@@ -129,6 +138,10 @@ class MockProvider:
                         }
                     )
                 )
+                if self.metrics_only and item.get("execution_feedback"):
+                    hypotheses[-1] = hypotheses[-1].model_copy(
+                        update={"conceptual_expression": f"-({old.conceptual_expression})"}
+                    )
             return HypothesisBatch(hypotheses=tuple(hypotheses))
         hypotheses = []
         for index in range(1, min(p["max_hypotheses"], 2) + 1):
@@ -165,6 +178,16 @@ class MockProvider:
 
     def _challenge(self, p: dict) -> ChallengeReport:
         h = Hypothesis.model_validate(p["hypothesis"])
+        if self.metrics_only:
+            return ChallengeReport(
+                challenge_id=f"fixture-{h.hypothesis_id}-r{h.revision}",
+                hypothesis_id=h.hypothesis_id,
+                revision=h.revision,
+                verdict="pass",
+                issues=(),
+                alternative_explanation="Mock structural review establishes no empirical result.",
+                no_issue_justification="Workflow fixture; formal metrics run separately.",
+            )
         evidence_id = p["evidence"]["items"][0]["evidence_id"]
         if self.scenario == "pass":
             issues = (
@@ -400,6 +423,34 @@ class MockProvider:
         r = ResearchRequest.model_validate(p["request"])
         h = Hypothesis.model_validate(p["hypothesis"])
         sustained = p.get("sustained_issues", [])
+        if p.get("execution_profile") == "metrics-only":
+            from execution_layer.metric_validation import REJECTION_CRITERIA, metric_tests
+
+            return ExperimentPlan(
+                plan_id=f"plan-{h.hypothesis_id}-r{h.revision}",
+                research_id=r.research_id,
+                hypothesis_id=h.hypothesis_id,
+                revision=h.revision,
+                snapshot_id=p["evidence"]["snapshot_id"],
+                universe=r.universe,
+                factor=FactorProposal(
+                    conceptual_expression=h.conceptual_expression,
+                    required_fields=h.required_fields,
+                    lookback_days=h.lookback_days,
+                    direction=h.direction,
+                ),
+                splits=r.splits,
+                holding_period_days=h.holding_period_days,
+                signal_lag_days=1,
+                rebalance_every_days=h.holding_period_days,
+                purge_calendar_days=10,
+                costs_bps=(1.0,),
+                metrics=("rank_ic", "ic_ir", "sharpe", "max_drawdown", "turnover"),
+                tests=metric_tests(),
+                point_in_time_membership=True,
+                holdout_policy="locked_until_spec_and_parameters_frozen",
+                rejection_criteria=REJECTION_CRITERIA,
+            )
         tests = tuple(
             PlannedTest(
                 test_id=f"test-{row['issue_id']}",
@@ -452,3 +503,130 @@ class MockProvider:
                 "Reject on temporal-integrity failures or unstable subperiod signs.",
             ),
         )
+
+
+class WalkthroughProvider(MockProvider):
+    """Teaching fixture: one explicit boundary issue, linked to an actual C7 procedure."""
+
+    name = "deterministic-walkthrough"
+
+    def __init__(self):
+        super().__init__(metrics_only=True)
+
+    def _hypotheses(self, p):
+        batch = super()._hypotheses(p)
+        return batch.model_copy(
+            update={
+                "hypotheses": tuple(
+                    h.model_copy(
+                        update={
+                            "title": "Five-day short-term reversal",
+                            "mechanism": (
+                                "Teaching hypothesis: temporary liquidity shocks may displace "
+                                "prices and lead to reversal. This scripted mechanism has not "
+                                "been established by real market evidence."
+                            ),
+                            "prediction": "Stocks with larger five-day declines may rank higher "
+                            "in subsequent five-day returns.",
+                            "assumptions": (
+                                "Synthetic prices and scripted roles only exercise the workflow.",
+                            ),
+                        }
+                    )
+                    if h.conceptual_expression == "-return(close, 5)"
+                    else h
+                    for h in batch.hypotheses
+                )
+            }
+        )
+
+    def _challenge(self, p):
+        h = Hypothesis.model_validate(p["hypothesis"])
+        return ChallengeReport(
+            challenge_id=f"walkthrough-{h.hypothesis_id}-r{h.revision}",
+            hypothesis_id=h.hypothesis_id,
+            revision=h.revision,
+            verdict="pass",
+            issues=(
+                _issue(
+                    "DEMO-LABEL-BOUNDARY",
+                    "leakage",
+                    "test_required",
+                    "Forward labels that cross the training / validation boundary mix sample "
+                    "information. Verify the boundary during execution.",
+                    "Check sample dates and forward-label boundaries using the frozen "
+                    "C7 boundary procedure.",
+                ),
+            ),
+            alternative_explanation="A scripted challenge does not establish reversal. "
+            "Synthetic data cannot qualify a real research candidate.",
+        )
+
+    def _defense(self, p):
+        report = super()._defense(p)
+        return report.model_copy(
+            update={
+                "defenses": tuple(
+                    d.model_copy(
+                        update={
+                            "argument": "Accept the concern: C5 will register the boundary check, "
+                            "and C6 will generate labels within each sample.",
+                            "proposed_change": "Link this issue to the C7 c7-boundaries procedure.",
+                        }
+                    )
+                    for d in report.defenses
+                )
+            }
+        )
+
+    def _chair(self, p):
+        report = super()._chair(p)
+        return report.model_copy(
+            update={
+                "decisions": tuple(
+                    d.model_copy(
+                        update={
+                            "rationale": (
+                                "Retain the boundary issue as a required experimental check. "
+                                "Advance to C5 design; a research conclusion still requires "
+                                "execution evidence."
+                            ),
+                        }
+                    )
+                    for d in report.decisions
+                )
+            }
+        )
+
+    def _design(self, p):
+        plan = super()._design(p)
+        issue_ids = tuple(row["issue_id"] for row in p.get("sustained_issues", []))
+        return plan.model_copy(
+            update={
+                "tests": tuple(
+                    test.model_copy(update={"addresses_issue_ids": issue_ids})
+                    if test.test_id == "c7-boundaries"
+                    else test
+                    for test in plan.tests
+                )
+            }
+        )
+
+    async def generate(self, request):
+        response = await super().generate(request)
+        output = json.loads(response.content)
+        if request.operation == "evidence":
+            output["claims"][0]["claim"] = (
+                "Only the snapshot, fields and file availability are established. "
+                "There is no factor-performance evidence yet."
+            )
+        elif request.operation == "execution_review":
+            payload = json.loads(request.payload_json)
+            if payload["evidence_verdict"] == "insufficient":
+                output["rationale"] = (
+                    "C6 and C7 completed the calculations, but synthetic inputs cannot "
+                    "qualify a real research candidate. Stop this teaching run and retain "
+                    "the metrics, ledgers and decision for C8 archiving."
+                )
+        validated = request.response_type.model_validate(output)
+        return replace(response, content=validated.model_dump_json())

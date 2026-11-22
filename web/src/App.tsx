@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { evaluatePlan, getRun, listRuns, saveFactor } from './api';
 import { Factors } from './Factors';
 import { Launch } from './Launch';
+import { Workflows } from './Workflows';
+import { Discovery } from './Discovery';
 import type { Entry, MatrixBlock, RunDetail, RunSummary } from './types';
 
-type View = 'launch' | 'runs' | 'factors';
+type View = 'launch' | 'runs' | 'factors' | 'workflows' | 'discovery';
 
 const ROLE_NAME: Record<string, string> = {
   C1: 'chair',
@@ -74,6 +76,8 @@ export function App() {
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [view, setView] = useState<View>(() => {
     if (params.get('run')) return 'runs';
+    if (params.get('view') === 'workflows') return 'workflows';
+    if (params.get('view') === 'discovery') return 'discovery';
     return params.get('view') === 'factors' ? 'factors' : 'launch';
   });
   const [selected, setSelected] = useState<string | null>(params.get('run'));
@@ -150,6 +154,8 @@ export function App() {
     if (run && next === 'runs') query.set('run', run);
     if (next === 'launch') query.set('view', 'launch');
     if (next === 'factors') query.set('view', 'factors');
+    if (next === 'workflows') query.set('view', 'workflows');
+    if (next === 'discovery') query.set('view', 'discovery');
     history.replaceState(null, '', query.toString() ? `?${query}` : '');
   };
 
@@ -200,7 +206,7 @@ export function App() {
                 {detail?.summary.research_id ?? selected ?? '—'}
               </>
             ) : (
-              'factors'
+              view === 'workflows' ? 'Research Workflow' : view === 'discovery' ? 'Knowledge & Benchmark' : 'factors'
             )}
           </div>
           {view === 'runs' && detail && (
@@ -217,6 +223,10 @@ export function App() {
             onOpenRun={(runId) => navigate('runs', runId)}
             onLaunched={(runId) => navigate('runs', runId)}
           />
+        ) : view === 'discovery' ? (
+          <Discovery />
+        ) : view === 'workflows' ? (
+          <Workflows />
         ) : view === 'factors' ? (
           <Factors onOpenRun={(runId) => navigate('runs', runId)} />
         ) : !detail ? (
@@ -298,6 +308,10 @@ function Sidebar({
         </div>
       </div>
       <nav className="nav">
+        <button className={`navitem ${view === 'discovery' ? 'active' : ''}`}
+          onClick={() => onView('discovery')}>Knowledge & Benchmark</button>
+        <button className={`navitem ${view === 'workflows' ? 'active' : ''}`}
+          onClick={() => onView('workflows')}>Research Workflow</button>
         <button
           className={`navitem ${view === 'launch' || view === 'runs' ? 'active' : ''}`}
           onClick={() => onView('launch')}

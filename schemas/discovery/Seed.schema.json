@@ -1,0 +1,36 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "mechanism": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Mechanism",
+      "type": "string"
+    },
+    "theme": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Theme",
+      "type": "string"
+    },
+    "falsification": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Falsification",
+      "type": "string"
+    }
+  },
+  "required": [
+    "mechanism",
+    "theme",
+    "falsification"
+  ],
+  "title": "Seed",
+  "type": "object"
+}
