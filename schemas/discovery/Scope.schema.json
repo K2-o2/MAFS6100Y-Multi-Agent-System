@@ -1,0 +1,22 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "objective": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Objective",
+      "type": "string"
+    }
+  },
+  "required": [
+    "objective"
+  ],
+  "title": "Scope",
+  "type": "object"
+}

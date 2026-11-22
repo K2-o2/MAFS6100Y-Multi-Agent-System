@@ -1,0 +1,206 @@
+{
+  "additionalProperties": false,
+  "description": "Version two makes the agreed accounting details explicit; v1 hashes stay intact.",
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "protocol_version": {
+      "const": "local-long-short-v2",
+      "default": "local-long-short-v2",
+      "title": "Protocol Version",
+      "type": "string"
+    },
+    "long_exposure": {
+      "const": 0.1,
+      "default": 0.1,
+      "title": "Long Exposure",
+      "type": "number"
+    },
+    "short_exposure": {
+      "const": 0.1,
+      "default": 0.1,
+      "title": "Short Exposure",
+      "type": "number"
+    },
+    "long_selection_fraction": {
+      "const": 0.1,
+      "default": 0.1,
+      "title": "Long Selection Fraction",
+      "type": "number"
+    },
+    "short_selection_fraction": {
+      "const": 0.1,
+      "default": 0.1,
+      "title": "Short Selection Fraction",
+      "type": "number"
+    },
+    "weighting": {
+      "const": "equal_within_leg",
+      "default": "equal_within_leg",
+      "title": "Weighting",
+      "type": "string"
+    },
+    "exposure_reset": {
+      "const": "scheduled_rebalance_only",
+      "default": "scheduled_rebalance_only",
+      "title": "Exposure Reset",
+      "type": "string"
+    },
+    "signal_time": {
+      "const": "after_close",
+      "default": "after_close",
+      "title": "Signal Time",
+      "type": "string"
+    },
+    "execution_price": {
+      "const": "open_after_registered_lag",
+      "default": "open_after_registered_lag",
+      "title": "Execution Price",
+      "type": "string"
+    },
+    "valuation_price": {
+      "const": "daily_close",
+      "default": "daily_close",
+      "title": "Valuation Price",
+      "type": "string"
+    },
+    "label_price": {
+      "const": "open_to_open",
+      "default": "open_to_open",
+      "title": "Label Price",
+      "type": "string"
+    },
+    "holding_policy": {
+      "const": "holding_equals_rebalance",
+      "default": "holding_equals_rebalance",
+      "title": "Holding Policy",
+      "type": "string"
+    },
+    "transaction_cost": {
+      "const": "one_way_actual_notional",
+      "default": "one_way_actual_notional",
+      "title": "Transaction Cost",
+      "type": "string"
+    },
+    "borrow_rate_annual": {
+      "const": 0.0,
+      "default": 0.0,
+      "title": "Borrow Rate Annual",
+      "type": "number"
+    },
+    "cash_rate_annual": {
+      "const": 0.0,
+      "default": 0.0,
+      "title": "Cash Rate Annual",
+      "type": "number"
+    },
+    "collateral_rate_annual": {
+      "const": 0.0,
+      "default": 0.0,
+      "title": "Collateral Rate Annual",
+      "type": "number"
+    },
+    "short_proceeds_rate_annual": {
+      "const": 0.0,
+      "default": 0.0,
+      "title": "Short Proceeds Rate Annual",
+      "type": "number"
+    },
+    "missing_price_policy": {
+      "const": "fail_execution",
+      "default": "fail_execution",
+      "title": "Missing Price Policy",
+      "type": "string"
+    },
+    "min_train_rank_ic": {
+      "const": 0.05,
+      "default": 0.05,
+      "title": "Min Train Rank Ic",
+      "type": "number"
+    },
+    "min_validation_rank_ic": {
+      "const": 0.03,
+      "default": 0.03,
+      "title": "Min Validation Rank Ic",
+      "type": "number"
+    },
+    "max_feedback_revisions": {
+      "const": 2,
+      "default": 2,
+      "title": "Max Feedback Revisions",
+      "type": "integer"
+    },
+    "holdout_policy": {
+      "const": "locked",
+      "default": "locked",
+      "title": "Holdout Policy",
+      "type": "string"
+    },
+    "price_basis": {
+      "const": "adjusted_simulation_units",
+      "default": "adjusted_simulation_units",
+      "title": "Price Basis",
+      "type": "string"
+    },
+    "selection": {
+      "const": "floor_count_permno_ties",
+      "default": "floor_count_permno_ties",
+      "title": "Selection",
+      "type": "string"
+    },
+    "rebalance_trades": {
+      "const": "net_delta",
+      "default": "net_delta",
+      "title": "Rebalance Trades",
+      "type": "string"
+    },
+    "target_nav": {
+      "const": "open_before_transaction_cost",
+      "default": "open_before_transaction_cost",
+      "title": "Target Nav",
+      "type": "string"
+    },
+    "end_policy": {
+      "const": "complete_cycles_then_cash",
+      "default": "complete_cycles_then_cash",
+      "title": "End Policy",
+      "type": "string"
+    },
+    "collateral_policy": {
+      "const": "restricted_proceeds_plus_short_market_value",
+      "default": "restricted_proceeds_plus_short_market_value",
+      "title": "Collateral Policy",
+      "type": "string"
+    },
+    "dsl_version": {
+      "const": "research-core-v1",
+      "default": "research-core-v1",
+      "title": "Dsl Version",
+      "type": "string"
+    },
+    "initial_nav": {
+      "default": 1000000,
+      "exclusiveMinimum": 0,
+      "title": "Initial Nav",
+      "type": "number"
+    },
+    "annualization_days": {
+      "const": 252,
+      "default": 252,
+      "title": "Annualization Days",
+      "type": "integer"
+    },
+    "sharpe_reference_rate": {
+      "const": 0.0,
+      "default": 0.0,
+      "title": "Sharpe Reference Rate",
+      "type": "number"
+    }
+  },
+  "title": "C6Protocol",
+  "type": "object"
+}

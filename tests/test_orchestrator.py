@@ -296,6 +296,27 @@ async def test_scope_punctuation_is_tolerated_but_scope_changes_are_not(runtime_
     assert result.status == "plans_ready"
 
 
+async def test_request_constraints_are_restored_before_downstream_roles(runtime_factory):
+    def drop_constraints(op, obj):
+        if op == "chair_brief":
+            obj["constraints"] = []
+
+    provider = RecordingProvider(mutate=drop_constraints)
+    runtime = runtime_factory(provider)
+    request = sample_request()
+    result = await ResearchOrchestrator(runtime).run(request, sample_evidence())
+    assert set(request.constraints) <= set(result.brief.constraints)
+    evidence_call = next(r for r in provider.requests if r.operation == "evidence")
+    assert set(request.constraints) <= set(
+        json.loads(evidence_call.payload_json)["brief"]["constraints"]
+    )
+    assert '"request_constraints_restored"' in (runtime.audit.directory / "events.jsonl").read_text(
+        encoding="utf-8"
+    )
+    raw = json.loads((runtime.audit.directory / "calls/0001-output.json").read_bytes())
+    assert raw["constraints"] == []
+
+
 async def test_data_blocker_is_rejected_after_one_failed_revision(runtime_factory):
     runtime = runtime_factory(MockProvider("data_blocker"))
     result = await ResearchOrchestrator(runtime).run(sample_request(), sample_evidence())

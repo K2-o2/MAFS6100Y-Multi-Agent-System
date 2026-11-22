@@ -1,0 +1,36 @@
+{
+  "schema_version": "0.1.0",
+  "version": "alpha101-discovery-v1",
+  "train": {
+    "schema_version": "0.1.0",
+    "start": "2000-01-01",
+    "end": "2019-12-01"
+  },
+  "validation": {
+    "schema_version": "0.1.0",
+    "start": "2020-01-01",
+    "end": "2022-12-01"
+  },
+  "test": {
+    "schema_version": "0.1.0",
+    "start": "2023-01-01",
+    "end": "2026-09-30"
+  },
+  "horizon": 5,
+  "signal_lag": 1,
+  "cost_bps": 1.0,
+  "batches": 3,
+  "candidates_per_batch": 5,
+  "max_revisions": 2,
+  "min_rank_ic": 0.01,
+  "min_percentile": 60.0,
+  "similarity_limit": null,
+  "warmup_sessions": 252,
+  "min_daily_coverage": 0.95,
+  "min_similarity_overlap": 0.9,
+  "min_similarity_days": 60,
+  "significance_tests": false,
+  "similarity_window": "train",
+  "knowledge_mode": "hypothesis_then_retrieval",
+  "final_test_action": "mark_all_frozen_candidates"
+}

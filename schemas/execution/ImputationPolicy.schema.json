@@ -1,0 +1,105 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "kind": {
+      "const": "user-authorized-causal-forward-fill-v1",
+      "title": "Kind",
+      "type": "string"
+    },
+    "purpose": {
+      "const": "workflow_integration",
+      "title": "Purpose",
+      "type": "string"
+    },
+    "parent_snapshot_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Parent Snapshot Id",
+      "type": "string"
+    },
+    "root_original_snapshot_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Root Original Snapshot Id",
+      "type": "string"
+    },
+    "cutoff": {
+      "format": "date",
+      "title": "Cutoff",
+      "type": "string"
+    },
+    "fields": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Fields",
+      "type": "array"
+    },
+    "holding_tail_sessions": {
+      "minimum": 0,
+      "title": "Holding Tail Sessions",
+      "type": "integer"
+    },
+    "filled_cells": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Filled Cells",
+      "type": "object"
+    },
+    "added_rows": {
+      "minimum": 0,
+      "title": "Added Rows",
+      "type": "integer"
+    },
+    "unfilled_leading_cells": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Unfilled Leading Cells",
+      "type": "object"
+    },
+    "patches_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Patches Sha256",
+      "type": "string"
+    },
+    "existing_nonmissing_unchanged": {
+      "const": true,
+      "default": true,
+      "title": "Existing Nonmissing Unchanged",
+      "type": "boolean"
+    },
+    "post_cutoff_unchanged": {
+      "const": true,
+      "default": true,
+      "title": "Post Cutoff Unchanged",
+      "type": "boolean"
+    },
+    "execution_on_imputed_prices": {
+      "const": true,
+      "default": true,
+      "title": "Execution On Imputed Prices",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "kind",
+    "purpose",
+    "parent_snapshot_id",
+    "root_original_snapshot_id",
+    "cutoff",
+    "fields",
+    "holding_tail_sessions",
+    "filled_cells",
+    "added_rows",
+    "unfilled_leading_cells",
+    "patches_sha256"
+  ],
+  "title": "ImputationPolicy",
+  "type": "object"
+}

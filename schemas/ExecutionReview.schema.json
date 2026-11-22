@@ -1,0 +1,33 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "accept_candidate",
+        "revise_hypothesis",
+        "repair_execution",
+        "stop"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "rationale": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Rationale",
+      "type": "string"
+    }
+  },
+  "required": [
+    "action",
+    "rationale"
+  ],
+  "title": "ExecutionReview",
+  "type": "object"
+}

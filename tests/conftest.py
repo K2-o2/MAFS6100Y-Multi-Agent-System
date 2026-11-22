@@ -15,6 +15,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
+@pytest.fixture(autouse=True)
+def isolated_history_index(tmp_path, monkeypatch):
+    monkeypatch.setenv("MAFS_HISTORY_INDEX", str(tmp_path / "history/index.sqlite3"))
+
+
 class RecordingProvider:
     name = "recording-mock"
 

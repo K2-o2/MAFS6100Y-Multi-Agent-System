@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "IdempotencyLink": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "key": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Key",
+          "type": "string"
+        },
+        "record_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+          "title": "Record Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "record_id"
+      ],
+      "title": "IdempotencyLink",
+      "type": "object"
+    },
+    "PackageFile": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "maximum": 67108864,
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "size"
+      ],
+      "title": "PackageFile",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "package_version": {
+      "const": "research-package-v1",
+      "default": "research-package-v1",
+      "title": "Package Version",
+      "type": "string"
+    },
+    "registration_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$",
+      "title": "Registration Id",
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/PackageFile"
+      },
+      "maxItems": 10000,
+      "minItems": 3,
+      "title": "Files",
+      "type": "array"
+    },
+    "idempotency_keys": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/IdempotencyLink"
+      },
+      "maxItems": 10000,
+      "title": "Idempotency Keys",
+      "type": "array"
+    }
+  },
+  "required": [
+    "registration_id",
+    "files"
+  ],
+  "title": "PackageManifest",
+  "type": "object"
+}

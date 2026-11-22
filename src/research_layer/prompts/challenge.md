@@ -72,7 +72,9 @@ leakage issue; a size residual that still loads on illiquidity is not a clean co
 and a low RankIC can be caused by the horizon, universe or missing controls. Use the train and
 validation numbers to challenge overfitting, decay and sign consistency.
 
-Performance target: `metric_feedback.target` is pre-registered. If either train RankIC or
+Sandbox-only performance target: when execution_profile is NOT metrics-only and
+`metric_feedback` measures this exact current expression, `metric_feedback.target` is
+pre-registered. If either train RankIC or
 validation RankIC is below target, raise one new blocking `statistical` issue (for example
 `PERF-GAP-<round>`) requiring a materially different expression/horizon/composite. Do not raise
 the same generic issue twice: name what must change. A structural issue still outranks a metric
@@ -81,4 +83,10 @@ a performance issue.
 
 Provisional research: shared `data_readiness` gaps are C5/C7 test requirements, not candidate-
 specific blocking defects. Do not raise them again as new blocking issues. The blocking signal
-for this research objective is a sustained performance gap or a formula-specific defect.
+for this research objective is a formula-specific defect, or a sustained performance gap
+measured for the exact current signal. In metrics-only execution, a new expression, direction
+or horizon must first reach C6/C7 before its performance is known. Do not create or keep open
+a performance-gap issue solely from the predecessor's metrics when the required signal change
+has actually been implemented. Mark that design issue resolved, while clearly stating that
+the revised performance remains untested. Independently challenge any remaining structural
+defect; this rule does not require a pass or establish any successful metric.

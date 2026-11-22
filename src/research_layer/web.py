@@ -6,9 +6,11 @@ sandbox reference evaluator on a plan. No model calls happen in this server.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import mimetypes
 import re
+import sqlite3
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -471,6 +473,49 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
+        if path == "/api/discovery":
+            from .discovery.web import overview
+
+            self._send(overview(Path(__file__).resolve().parents[2]))
+            return
+        if path == "/api/hkust":
+            from .hkust import configuration
+
+            try:
+                self._send(configuration())
+            except ValueError:
+                self._send({"error": "HKUST_MODEL 配置无效，请检查学校模型名称。"}, 400)
+            return
+        if path == "/api/workflows":
+            from .workflow_web import list_workflows
+
+            self._send({"jobs": list_workflows(self.runs_root)})
+            return
+        if path.startswith("/api/workflows/"):
+            from .workflow_web import package_path, workflow_detail
+
+            parts = path.split("/")
+            try:
+                if len(parts) == 4:
+                    self._send(workflow_detail(self.runs_root, parts[3]))
+                elif len(parts) == 6 and parts[4] == "packages":
+                    package = package_path(self.runs_root, parts[3], parts[5])
+                    body = package.read_bytes()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/zip")
+                    self.send_header(
+                        "Content-Disposition", f'attachment; filename="{package.name}"'
+                    )
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                else:
+                    self._send({"error": "not found"}, 404)
+            except KeyError:
+                self._send({"error": "unknown workflow or package"}, 404)
+            except (ValueError, OSError, sqlite3.Error):
+                self._send({"error": "workflow evidence could not be read"}, 409)
+            return
         if path == "/api/runs":
             self._send({"runs": [summarize(path) for path in _runs(self.runs_root)]})
             return
@@ -510,6 +555,70 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         parts = unquote(parsed.path).split("/")
+        if parts == ["", "api", "hkust", "check"]:
+            from .hkust import ConnectionCheck, check_connection
+            from .runtime import ResearchError
+
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 32768:
+                    self._send({"error": "invalid check request size"}, 400)
+                    return
+                raw = self.rfile.read(length)
+                origin = self.headers.get("Origin")
+                if (
+                    origin and urlparse(origin).netloc != self.headers.get("Host")
+                ) or self.headers.get_content_type() != "application/json":
+                    self._send({"error": "school check requires a same-origin JSON request"}, 403)
+                    return
+                options = ConnectionCheck.model_validate_json(raw)
+                self._send(
+                    asyncio.run(
+                        check_connection(
+                            options.model,
+                            probe=options.probe,
+                            timeout_seconds=options.timeout_seconds,
+                        )
+                    )
+                )
+            except ResearchError as exc:
+                self._send({"error": str(exc)}, 502)
+            except (ValueError, OSError):
+                self._send({"error": "学校接口检查配置无效，请检查模型名称和本机设置。"}, 400)
+            return
+        if parts == ["", "api", "workflows"]:
+            from .workflow_web import WorkflowLaunch, WorkflowLaunchError, launch_workflow
+
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 32768:
+                    self._send({"error": "workflow request must be at most 32 KiB"}, 400)
+                    return
+                raw_payload = self.rfile.read(length)
+                origin = self.headers.get("Origin")
+                if (
+                    origin and urlparse(origin).netloc != self.headers.get("Host")
+                ) or self.headers.get_content_type() != "application/json":
+                    self._send(
+                        {"error": "workflow launch requires a same-origin JSON request"}, 403
+                    )
+                    return
+                payload = WorkflowLaunch.model_validate_json(raw_payload)
+                result = launch_workflow(
+                    payload, self.runs_root, self.data_root, Path(__file__).resolve().parents[2]
+                )
+                self._send(result, 200 if result["reused"] else 201)
+            except WorkflowLaunchError as exc:
+                self._send({"error": str(exc)}, 400)
+            except (ValueError, OSError):
+                self._send(
+                    {
+                        "error": "Cannot launch workflow: check dates, data, model key and "
+                        "whether this request ID was used for different input."
+                    },
+                    400,
+                )
+            return
         if len(parts) == 3 and parts[1] == "api" and parts[2] == "launch":
             from .launcher import launch
 

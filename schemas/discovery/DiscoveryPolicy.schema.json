@@ -1,0 +1,202 @@
+{
+  "$defs": {
+    "DateRange": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "start": {
+          "format": "date",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "format": "date",
+          "title": "End",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "DateRange",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "version": {
+      "default": "alpha101-discovery-v2",
+      "enum": [
+        "alpha101-discovery-v1",
+        "alpha101-discovery-v2"
+      ],
+      "title": "Version",
+      "type": "string"
+    },
+    "train": {
+      "$ref": "#/$defs/DateRange",
+      "default": {
+        "schema_version": "0.1.0",
+        "start": "2000-01-01",
+        "end": "2019-12-01"
+      }
+    },
+    "validation": {
+      "$ref": "#/$defs/DateRange",
+      "default": {
+        "schema_version": "0.1.0",
+        "start": "2020-01-01",
+        "end": "2022-12-01"
+      }
+    },
+    "test": {
+      "$ref": "#/$defs/DateRange",
+      "default": {
+        "schema_version": "0.1.0",
+        "start": "2023-01-01",
+        "end": "2026-09-30"
+      }
+    },
+    "horizon": {
+      "const": 5,
+      "default": 5,
+      "title": "Horizon",
+      "type": "integer"
+    },
+    "signal_lag": {
+      "const": 1,
+      "default": 1,
+      "title": "Signal Lag",
+      "type": "integer"
+    },
+    "cost_bps": {
+      "const": 1.0,
+      "default": 1.0,
+      "title": "Cost Bps",
+      "type": "number"
+    },
+    "batches": {
+      "const": 3,
+      "default": 3,
+      "title": "Batches",
+      "type": "integer"
+    },
+    "candidates_per_batch": {
+      "const": 5,
+      "default": 5,
+      "title": "Candidates Per Batch",
+      "type": "integer"
+    },
+    "max_revisions": {
+      "const": 2,
+      "default": 2,
+      "title": "Max Revisions",
+      "type": "integer"
+    },
+    "min_rank_ic": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": -1,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Min Rank Ic"
+    },
+    "min_percentile": {
+      "default": 50.0,
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Min Percentile",
+      "type": "number"
+    },
+    "require_positive_net_return": {
+      "default": false,
+      "title": "Require Positive Net Return",
+      "type": "boolean"
+    },
+    "similarity_limit": {
+      "anyOf": [
+        {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Similarity Limit"
+    },
+    "warmup_sessions": {
+      "default": 252,
+      "maximum": 1500,
+      "minimum": 252,
+      "title": "Warmup Sessions",
+      "type": "integer"
+    },
+    "min_daily_coverage": {
+      "default": 0.95,
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "title": "Min Daily Coverage",
+      "type": "number"
+    },
+    "min_similarity_overlap": {
+      "default": 0.9,
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "title": "Min Similarity Overlap",
+      "type": "number"
+    },
+    "min_similarity_days": {
+      "default": 60,
+      "minimum": 3,
+      "title": "Min Similarity Days",
+      "type": "integer"
+    },
+    "significance_tests": {
+      "const": false,
+      "default": false,
+      "title": "Significance Tests",
+      "type": "boolean"
+    },
+    "similarity_window": {
+      "const": "train",
+      "default": "train",
+      "title": "Similarity Window",
+      "type": "string"
+    },
+    "knowledge_mode": {
+      "const": "hypothesis_then_retrieval",
+      "default": "hypothesis_then_retrieval",
+      "title": "Knowledge Mode",
+      "type": "string"
+    },
+    "final_test_action": {
+      "const": "mark_all_frozen_candidates",
+      "default": "mark_all_frozen_candidates",
+      "title": "Final Test Action",
+      "type": "string"
+    }
+  },
+  "title": "DiscoveryPolicy",
+  "type": "object"
+}

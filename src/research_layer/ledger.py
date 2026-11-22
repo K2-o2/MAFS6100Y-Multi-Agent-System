@@ -63,6 +63,29 @@ class IssueLedger:
         self._by_fingerprint: dict[str, _Entry] = {}
         self._id_index: dict[str, _Entry] = {}
 
+    @classmethod
+    def restore(cls, record: HypothesisLedger, max_total: int, max_new_per_round: int):
+        ledger = cls(record.hypothesis_id, max_total, max_new_per_round)
+        if len(record.issues) > max_total:
+            raise InvalidResponse("saved issue ledger exceeds capacity")
+        for row in record.issues:
+            entry = _Entry(
+                issue=row.issue,
+                first_round=row.first_round,
+                last_round=row.last_round,
+                status=row.status,
+                defense=row.defense,
+                ruling=row.ruling,
+                repeats=row.repeats,
+            )
+            key = fingerprint(row.issue)
+            if key in ledger._by_fingerprint or row.issue.issue_id in ledger._id_index:
+                raise InvalidResponse("saved issue ledger contains duplicate identities")
+            ledger._entries.append(entry)
+            ledger._by_fingerprint[key] = entry
+            ledger._id_index[row.issue.issue_id] = entry
+        return ledger
+
     # -- ingestion ---------------------------------------------------------------------
     def add_challenge(
         self, report: ChallengeReport, round_number: int

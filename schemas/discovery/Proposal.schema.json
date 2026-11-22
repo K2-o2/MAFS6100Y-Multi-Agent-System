@@ -1,0 +1,58 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "expression": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Expression",
+      "type": "string"
+    },
+    "mechanism": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Mechanism",
+      "type": "string"
+    },
+    "change_rationale": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Change Rationale",
+      "type": "string"
+    },
+    "source_factor_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Source Factor Ids",
+      "type": "array"
+    },
+    "control_expression": {
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "Control Expression",
+      "type": "string"
+    },
+    "expected_improvement": {
+      "maxLength": 12000,
+      "minLength": 1,
+      "title": "Expected Improvement",
+      "type": "string"
+    }
+  },
+  "required": [
+    "expression",
+    "mechanism",
+    "change_rationale",
+    "source_factor_ids",
+    "control_expression",
+    "expected_improvement"
+  ],
+  "title": "Proposal",
+  "type": "object"
+}

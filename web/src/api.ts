@@ -1,10 +1,47 @@
 import type { RunDetail, RunSummary } from './types';
+import type { WorkflowDetail, WorkflowJob } from './Workflows';
+
+export interface SchoolConfiguration {
+  configured: boolean; default_model: string; provider: string; base_url: string;
+}
+export interface SchoolCheck {
+  models: string[]; selected_model: string; model_available: boolean;
+  probe: { status: string; model: string; input_tokens: number; output_tokens: number } | null;
+}
+export function getSchoolConfiguration(): Promise<SchoolConfiguration> {
+  return request('/api/hkust');
+}
+export function checkSchool(model: string, probe: boolean): Promise<SchoolCheck> {
+  return request('/api/hkust/check', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, probe }) });
+}
+
+export function listWorkflows(): Promise<WorkflowJob[]> {
+  return request<{ jobs: WorkflowJob[] }>('/api/workflows').then((data) => data.jobs);
+}
+
+export function getWorkflow(id: string): Promise<WorkflowDetail> {
+  return request(`/api/workflows/${encodeURIComponent(id)}`);
+}
+
+export function launchWorkflow(payload: {
+  request_id: string; mode: 'demo' | 'local' | 'market' | 'hkust'; idea: string; model?: string;
+  train_start: string | null; validation_start: string | null; validation_end: string | null;
+}): Promise<{ job_id: string; reused: boolean }> {
+  return request('/api/workflows', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+}
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(text || `${response.status} ${response.statusText}`);
+    let message = text;
+    try {
+      const value = JSON.parse(text);
+      if (typeof value.error === 'string') message = value.error;
+    } catch { /* Preserve non-JSON server errors. */ }
+    throw new Error(message || `${response.status} ${response.statusText}`);
   }
   return response.json() as Promise<T>;
 }

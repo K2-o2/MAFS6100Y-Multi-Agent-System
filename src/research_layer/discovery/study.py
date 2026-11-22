@@ -1,0 +1,744 @@
+"""Three-batch C1--C8 discovery; a separate immutable release controls final evaluation."""
+
+import ast
+import asyncio
+import hashlib
+import json
+import zipfile
+from pathlib import Path
+
+import numpy as np
+
+from execution_layer.protocol import digest
+from research_layer.runtime import AgentRuntime, AuditLog, BudgetExceeded, RunLimits
+
+from .agents import DiscoveryAgents, unresolved_design_issues
+from .contracts import Challenge, Defense, Design, Knowledge, Proposal, Review, Scope, Seed
+from .engine import ARITY, compile_expression
+from .evaluation import Evaluator, percentile, quality, similarity, write_json
+from .memory import Memory, retrieve
+from .policy import CAPABILITIES, DiscoveryPolicy
+
+PACKAGE_ROOT = Path(__file__).resolve().parents[1]
+ORCHESTRATION_VERSION = "discovery-routing-v2"
+
+
+def load_benchmark(root, *, require_threshold=True):
+    root = Path(root)
+    b = json.loads((root / "benchmark.json").read_bytes())
+    body = {k: v for k, v in b.items() if k != "integrity_sha256"}
+    if b.get("integrity_sha256") != digest(body):
+        raise ValueError("benchmark result integrity failure")
+    p = DiscoveryPolicy.model_validate_json((root / "policy.json").read_bytes())
+    if p.model_copy(update={"similarity_limit": None}).policy_id != b["policy_id"]:
+        raise ValueError("benchmark evaluation policy changed")
+    if require_threshold and (
+        not (root / "threshold.json").is_file() or p.similarity_limit is None
+    ):
+        raise ValueError("freeze similarity threshold after reviewing training calibration")
+    if require_threshold:
+        threshold = json.loads((root / "threshold.json").read_bytes())
+        if (
+            threshold["similarity_limit"] != p.similarity_limit
+            or threshold["benchmark_id"] != b["benchmark_id"]
+        ):
+            raise ValueError("threshold freeze changed")
+        if (
+            threshold["calibration_sha256"]
+            != hashlib.sha256((root / "calibration.json").read_bytes()).hexdigest()
+        ):
+            raise ValueError("training calibration changed")
+    for name, sha in json.loads((root / "signal-hashes.json").read_bytes()).items():
+        if hashlib.sha256((root / name).read_bytes()).hexdigest() != sha:
+            raise ValueError("benchmark signal integrity failure")
+    return b, p
+
+
+def freeze_threshold(root, limit):
+    root = Path(root)
+    b, p = load_benchmark(root, require_threshold=False)
+    if not (root / "calibration.json").is_file() or (root / "threshold.json").exists():
+        raise ValueError("calibration required; threshold freeze is exclusive")
+    frozen = p.model_copy(update={"similarity_limit": limit})
+    frozen = DiscoveryPolicy.model_validate(frozen.model_dump())
+    write_json(
+        root / "threshold.json",
+        {
+            "benchmark_id": b["benchmark_id"],
+            "similarity_limit": limit,
+            "calibration_sha256": hashlib.sha256(
+                (root / "calibration.json").read_bytes()
+            ).hexdigest(),
+        },
+    )
+    write_json(root / "policy.json", frozen.model_dump(mode="json"))
+    return frozen
+
+
+def fingerprint(expression):
+    return digest(ast.dump(compile_expression(expression).tree, include_attributes=False))
+
+
+def select_batch(candidates, accepted, load_signal, train_mask, policy):
+    chosen, decisions = [], []
+    for item in sorted(
+        candidates, key=lambda c: (-c["metrics"]["validation"]["rank_ic"], c["candidate_id"])
+    ):
+        blocked = None
+        for peer in [*accepted, *chosen]:
+            relation = similarity(load_signal(item), load_signal(peer), train_mask, policy)
+            if not relation["comparable"] or relation["value"] >= policy.similarity_limit:
+                blocked = {"peer": peer["candidate_id"], **relation}
+                break
+        if blocked is None:
+            chosen.append(item)
+        decisions.append(
+            {
+                "candidate_id": item["candidate_id"],
+                "selected": blocked is None,
+                "redundancy": blocked,
+            }
+        )
+    return chosen, decisions
+
+
+async def run_study(
+    data_root,
+    benchmark_root,
+    output,
+    provider,
+    *,
+    model_limits=None,
+    initial_history=(),
+    study_context=None,
+):
+    limits = model_limits or RunLimits(
+        max_calls=500,
+        max_total_tokens=6000000,
+        max_output_tokens=32000,
+        run_timeout_seconds=7200,
+        call_timeout_seconds=300,
+    )
+    async with asyncio.timeout(limits.run_timeout_seconds):
+        return await _run_study(
+            data_root,
+            benchmark_root,
+            output,
+            provider,
+            model_limits=limits,
+            initial_history=initial_history,
+            study_context=study_context,
+        )
+
+
+async def _run_study(
+    data_root,
+    benchmark_root,
+    output,
+    provider,
+    *,
+    model_limits=None,
+    initial_history=(),
+    study_context=None,
+):
+    output, benchmark_root = Path(output), Path(benchmark_root)
+    if output.exists():
+        raise ValueError("use a new study directory; archived attempts are immutable")
+    b, p = load_benchmark(benchmark_root)
+    # External memories need a dated development scope; an unknown scope is not evidence.
+    initial_history = tuple(
+        r
+        for r in initial_history
+        if r.get("phase", "development") == "development"
+        and (r.get("development_as_of") or r.get("research_as_of"))
+        and (r.get("development_as_of") or r.get("research_as_of")) <= p.validation.end.isoformat()
+    )
+    output.mkdir(parents=True)
+    write_json(output / "study-context.json", study_context or {})
+    evaluator = Evaluator(data_root, output / "execution", p)
+    if evaluator.manifest.snapshot_id != b["snapshot_id"]:
+        write_json(output / "study.json", {"status": "failed", "error_type": "dataset_mismatch"})
+        raise ValueError("development dataset differs from the benchmark snapshot")
+    audit = AuditLog(output / "events.jsonl")
+    runtime = AgentRuntime(
+        provider,
+        model_limits
+        or RunLimits(
+            max_calls=500,
+            max_total_tokens=6000000,
+            max_output_tokens=32000,
+            run_timeout_seconds=7200,
+            call_timeout_seconds=300,
+        ),
+        audit,
+    )
+    agents = DiscoveryAgents(runtime)
+    write_json(output / "limits.json", runtime.limits.model_dump(mode="json"))
+    memory = Memory(output / "memory")
+    write_json(output / "policy.json", p.model_dump(mode="json"))
+    write_json(output / "benchmark.json", b)
+    package = PACKAGE_ROOT
+    implementation_files = [
+        *Path(__file__).parent.glob("*.py"),
+        *Path(__file__).parent.glob("*.json"),
+        *package.joinpath("prompts").glob("discovery_*.md"),
+        package / "prompts/common.md",
+        package.parent / "execution_layer/backtest.py",
+        package.parent / "execution_layer/data.py",
+    ]
+    write_json(
+        output / "implementation.json",
+        {
+            "provider": getattr(provider, "name", "unknown"),
+            "orchestration_version": ORCHESTRATION_VERSION,
+            "files": {
+                path.relative_to(package.parent).as_posix(): hashlib.sha256(
+                    path.read_bytes()
+                ).hexdigest()
+                for path in implementation_files
+            },
+        },
+    )
+    base = {
+        "policy": p.model_dump(mode="json"),
+        "capabilities": CAPABILITIES,
+        "operators": sorted(ARITY),
+        "execution_profile": "benchmark-discovery",
+        "data_evidence": evaluator.evidence,
+    }
+    accepted = []
+    existing = [
+        r
+        for r in initial_history
+        if r.get("status") in {"accepted", "development_candidate"}
+        and r.get("expression")
+        and r.get("phase", "development") == "development"
+        and r.get("research_as_of", p.validation.end.isoformat()) <= p.validation.end.isoformat()
+    ]
+    reference_signals = {
+        r["factor_id"]: np.load(
+            benchmark_root / (r["factor_id"] + ".npy"), mmap_mode="r", allow_pickle=False
+        )
+        for r in b["rows"]
+        if r["status"] == "included"
+    }
+    for r in existing:
+        reference_signals["history-" + digest(r)[:16]] = evaluator.signal(r["expression"])
+    validation_baselines = [
+        r["metrics"]["validation"]["rank_ic"] for r in b["rows"] if r["status"] == "included"
+    ]
+    strong = max(
+        (r for r in b["rows"] if r["status"] == "included"),
+        key=lambda r: r["metrics"]["train"]["rank_ic"],
+    )
+    primary_owners = {}
+    seen_proposals = set()
+    measured_designs = set()
+
+    def load_signal(item):
+        return np.load(output / item["signal_file"], mmap_mode="r", allow_pickle=False)
+
+    def progress(**fields):
+        write_json(
+            output / "study.json",
+            {"status": "running", "accepted": accepted, "calls": runtime.calls, **fields},
+        )
+
+    try:
+        scope = await agents.invoke("discovery_scope", base, Scope)
+        for batch in range(1, p.batches + 1):
+            snap_id, snapshot = memory.snapshot(batch, initial_history)
+            progress(batch=batch, phase="research", memory_snapshot_id=snap_id)
+            retained = []
+            batch_themes = []
+            for slot in range(1, p.candidates_per_batch + 1):
+                candidate = f"b{batch}-c{slot}"
+                seed = await agents.invoke(
+                    "discovery_seed",
+                    {
+                        **base,
+                        "scope": scope.model_dump(mode="json"),
+                        "slot": candidate,
+                        "prior_themes": list(
+                            dict.fromkeys(
+                                r["mechanism"][:600]
+                                for r in snapshot["records"]
+                                if r.get("mechanism")
+                            )
+                        )[-30:],
+                        "current_batch_themes": batch_themes,
+                    },
+                    Seed,
+                )
+                batch_themes.append(seed.theme)
+                context = retrieve(seed.model_dump(mode="json"), snapshot, b)
+                knowledge = await agents.invoke(
+                    "discovery_knowledge",
+                    {
+                        **base,
+                        "candidate_slot": candidate,
+                        "seed": seed.model_dump(mode="json"),
+                        "retrieved": context,
+                        "memory_snapshot_id": snap_id,
+                    },
+                    Knowledge,
+                )
+                known = {r["factor_id"] for r in context["references"]}
+                if not set(knowledge.reference_ids) <= known:
+                    raise ValueError("C2 cited an unretrieved reference")
+                source_limits = evaluator.evidence.get("limitations", [])
+                missing = tuple(x for x in source_limits if x not in knowledge.limitations)
+                if missing:
+                    audit.emit("discovery_source_limits_restored", count=len(missing))
+                    knowledge = knowledge.model_copy(
+                        update={"limitations": (*knowledge.limitations, *missing)}
+                    )
+                feedback = None
+                for revision in range(1, p.max_revisions + 2):
+                    key = f"{candidate}-r{revision}"
+                    version_context = {
+                        **base,
+                        "candidate_id": key,
+                        "revision": revision,
+                        "remaining_revisions": p.max_revisions + 1 - revision,
+                    }
+                    progress(batch=batch, slot=slot, revision=revision, phase="proposal")
+                    proposal = await agents.invoke(
+                        "discovery_propose",
+                        {
+                            **version_context,
+                            "seed": seed.model_dump(mode="json"),
+                            "knowledge": knowledge.model_dump(mode="json"),
+                            "retrieved": context,
+                            "feedback": feedback,
+                        },
+                        Proposal,
+                    )
+                    row = {
+                        "candidate_id": key,
+                        "batch": batch,
+                        "revision": revision,
+                        "phase": "development",
+                        "development_as_of": p.validation.end.isoformat(),
+                        "evaluation_policy_id": p.policy_id,
+                        "benchmark_id": b["benchmark_id"],
+                        "memory_snapshot_id": snap_id,
+                        "source_factor_ids": list(proposal.source_factor_ids),
+                        "parent_factor_id": feedback.get("candidate_id") if feedback else None,
+                        "mechanism": proposal.mechanism,
+                        "theme": seed.theme,
+                        "change_rationale": proposal.change_rationale,
+                        "expression": proposal.expression,
+                        "control_expression": proposal.control_expression,
+                    }
+                    try:
+                        if not set(proposal.source_factor_ids) <= known:
+                            raise ValueError("proposal cited an unretrieved source")
+                        primary = compile_expression(proposal.expression)
+                        control = compile_expression(proposal.control_expression)
+                        if (
+                            primary.lookback > p.warmup_sessions
+                            or control.lookback > p.warmup_sessions
+                        ):
+                            raise ValueError("lookback exceeds frozen common evaluation history")
+                        fp = fingerprint(proposal.expression)
+                        control_fp = fingerprint(proposal.control_expression)
+                        design_pair = (fp, control_fp)
+                        proposal_id = digest(proposal.model_dump(mode="json"))
+                        if fp == control_fp:
+                            raise ValueError("identical primary and ablation")
+                        if primary_owners.get(fp, candidate) != candidate:
+                            raise ValueError("duplicate primary in a different initial candidate")
+                        if proposal_id in seen_proposals or design_pair in measured_designs:
+                            raise ValueError("duplicate proposal or already measured design")
+                        # A pre-measurement revision may repair only its control or explanation.
+                        # The slot/version budget still applies, and another slot cannot reuse it.
+                        primary_owners[fp] = candidate
+                        seen_proposals.add(proposal_id)
+                    except ValueError as exc:
+                        row.update(status="technical_failure", error=str(exc))
+                        memory.append(row)
+                        feedback = row
+                        continue
+                    challenge = await agents.invoke(
+                        "discovery_challenge",
+                        {
+                            **version_context,
+                            "proposal": proposal.model_dump(mode="json"),
+                            "knowledge": knowledge.model_dump(mode="json"),
+                        },
+                        Challenge,
+                    )
+                    defense = await agents.invoke(
+                        "discovery_defense",
+                        {
+                            **version_context,
+                            "proposal": proposal.model_dump(mode="json"),
+                            "challenge": challenge.model_dump(mode="json"),
+                        },
+                        Defense,
+                    )
+                    issues = {i.issue_id for i in challenge.issues}
+                    if (
+                        set(defense.answers) != issues
+                        or not set(defense.accepted_issue_ids) <= issues
+                    ):
+                        raise ValueError("defense must answer exactly the challenged issues")
+                    ruling = await agents.invoke(
+                        "discovery_review",
+                        {
+                            **version_context,
+                            "stage": "design",
+                            "challenge": challenge.model_dump(mode="json"),
+                            "defense": defense.model_dump(mode="json"),
+                            "proposal": proposal.model_dump(mode="json"),
+                        },
+                        Review,
+                    )
+                    unresolved = unresolved_design_issues(
+                        challenge.model_dump(mode="json"),
+                        defense.model_dump(mode="json"),
+                        ruling.overruled_issue_ids,
+                    )
+                    if not set(ruling.overruled_issue_ids) <= issues:
+                        raise ValueError("C1 overruled an unknown issue")
+                    if unresolved or ruling.action in {"revise", "stop"}:
+                        row.update(
+                            status="insufficient",
+                            unresolved=unresolved,
+                            rationale=ruling.rationale,
+                            challenge=challenge.model_dump(mode="json"),
+                            defense=defense.model_dump(mode="json"),
+                            design_review=ruling.model_dump(mode="json"),
+                        )
+                        memory.append(row)
+                        feedback = row
+                        if ruling.action == "stop":
+                            break
+                        continue
+                    design = await agents.invoke(
+                        "discovery_design",
+                        {
+                            **version_context,
+                            "proposal": proposal.model_dump(mode="json"),
+                            "ruling": ruling.model_dump(mode="json"),
+                        },
+                        Design,
+                    )
+                    if (
+                        design.expression != proposal.expression
+                        or design.control_expression != proposal.control_expression
+                    ):
+                        raise ValueError("C5 changed the registered expressions")
+                    unsupported = [
+                        c
+                        for c in design.extra_required_capabilities
+                        if c not in CAPABILITIES or c == "unsupported"
+                    ]
+                    write_json(
+                        output / "plans" / (key + ".json"),
+                        {
+                            "proposal": proposal.model_dump(mode="json"),
+                            "design": design.model_dump(mode="json"),
+                            "policy_id": p.policy_id,
+                            "benchmark_id": b["benchmark_id"],
+                        },
+                    )
+                    progress(batch=batch, slot=slot, revision=revision, phase="backtest")
+                    measured_designs.add(design_pair)
+                    try:
+                        result, values = evaluator.assess(proposal.expression, identity=key)
+                        ablation, _ = evaluator.assess(
+                            proposal.control_expression, identity=key + "-control"
+                        )
+                        np.save(output / (key + ".npy"), values, allow_pickle=False)
+                        relations = {
+                            name: similarity(values, signal, evaluator.mask("train"), p)
+                            for name, signal in reference_signals.items()
+                        }
+                        novelty = all(
+                            v["comparable"] and v["value"] < p.similarity_limit
+                            for v in relations.values()
+                        )
+                        position = percentile(
+                            result["metrics"]["validation"]["rank_ic"], validation_baselines
+                        )
+                        nearest = max(
+                            relations,
+                            key=lambda k: (
+                                relations[k]["value"] if relations[k]["value"] is not None else -1
+                            ),
+                        )
+                        flags = quality(result["metrics"]["validation"], position, p)
+                        comparable = all(m["comparable"] for m in result["metrics"].values())
+                        row.update(
+                            **{k: v for k, v in result.items() if k != "expression"},
+                            signal_file=key + ".npy",
+                            status="eligible"
+                            if flags["passed"] and novelty and comparable and not unsupported
+                            else "insufficient"
+                            if unsupported or not comparable
+                            else "redundant"
+                            if not novelty
+                            else "metric_rejected",
+                            benchmark_percentile=position,
+                            quality=flags,
+                            novelty_passed=novelty,
+                            similarity=relations,
+                            unsupported=unsupported,
+                            ablation=ablation,
+                            formula_hash=fp,
+                            benchmark_comparison={
+                                "strong_baseline_id": strong["factor_id"],
+                                "strong_baseline_selected_on": "train",
+                                "delta_validation_rank_ic": result["metrics"]["validation"][
+                                    "rank_ic"
+                                ]
+                                - strong["metrics"]["validation"]["rank_ic"]
+                                if result["metrics"]["validation"]["rank_ic"] is not None
+                                else None,
+                                "nearest_reference_id": nearest,
+                                "nearest_training_similarity": relations[nearest],
+                            },
+                        )
+                        row["experience"] = {
+                            "context": {
+                                "snapshot_id": row["snapshot_id"],
+                                "horizon": 5,
+                                "cost_bps": 1.0,
+                            },
+                            "problem": proposal.expected_improvement,
+                            "intervention": proposal.change_rationale,
+                            "evidence_run_ids": [key, key + "-control"],
+                            "confidence": "single_paired_comparison",
+                            "limitations": ["Descriptive comparison; not a causal mechanism test."],
+                            "effects": {
+                                phase: {
+                                    name: (
+                                        row["metrics"][phase][name]
+                                        - ablation["metrics"][phase][name]
+                                    )
+                                    if row["metrics"][phase][name] is not None
+                                    and ablation["metrics"][phase][name] is not None
+                                    else None
+                                    for name in ("rank_ic", "net_return", "turnover")
+                                }
+                                for phase in ("train", "validation")
+                            },
+                        }
+                    except (ValueError, ArithmeticError) as exc:
+                        row.update(status="technical_failure", error=str(exc))
+                    memory.append(row)
+                    write_json(output / "results" / (key + ".json"), row)
+                    review = await agents.invoke(
+                        "discovery_review",
+                        {
+                            **version_context,
+                            "stage": "execution",
+                            "result": row,
+                        },
+                        Review,
+                    )
+                    memory.append(
+                        {
+                            "phase": "development",
+                            "batch": batch,
+                            "candidate_id": key,
+                            "kind": "decision",
+                            "review": review.model_dump(mode="json"),
+                        }
+                    )
+                    if row["status"] == "eligible":
+                        if review.action == "retain":
+                            retained.append(row)
+                        break
+                    if review.action != "revise":
+                        break
+                    feedback = {**row, "c1_rationale": review.rationale}
+            chosen, decisions = select_batch(
+                retained, accepted, load_signal, evaluator.mask("train"), p
+            )
+            for row in chosen:
+                row = {**row, "status": "development_candidate"}
+                accepted.append(row)
+                memory.append(row)
+                reference_signals[row["candidate_id"]] = load_signal(row)
+            write_json(
+                output / f"batch-{batch}.json",
+                {
+                    "memory_snapshot_id": snap_id,
+                    "selection": decisions,
+                    "selected": [r["candidate_id"] for r in chosen],
+                },
+            )
+            for row in retained:
+                if row["candidate_id"] not in {c["candidate_id"] for c in chosen}:
+                    memory.append({**row, "status": "redundant"})
+        freeze = {
+            "study_context": study_context or {},
+            "policy": p.model_dump(mode="json"),
+            "benchmark_id": b["benchmark_id"],
+            "benchmark_sha256": hashlib.sha256(
+                (benchmark_root / "benchmark.json").read_bytes()
+            ).hexdigest(),
+            "snapshot_id": evaluator.manifest.snapshot_id,
+            "candidates": accepted,
+            "implementation_sha256": hashlib.sha256(
+                (output / "implementation.json").read_bytes()
+            ).hexdigest(),
+        }
+        freeze["freeze_id"] = "release-" + digest(freeze)
+        write_json(output / "release.json", freeze)
+        write_json(
+            output / "study.json",
+            {
+                "status": "development_complete",
+                "calls": runtime.calls,
+                "accepted": accepted,
+                "freeze_id": freeze["freeze_id"],
+                "test_status": "locked_until_explicit_test_command",
+            },
+        )
+        return freeze
+    except BaseException as exc:
+        write_json(
+            output / "study.json",
+            {
+                "status": "stopped" if isinstance(exc, BudgetExceeded) else "failed",
+                "stop_reason": "budget_exhausted" if isinstance(exc, BudgetExceeded) else None,
+                "error_type": type(exc).__name__,
+                "calls": runtime.calls,
+                "accepted": accepted,
+            },
+        )
+        raise
+    finally:
+        audit.close()
+        write_json(output / "memory-records.json", memory.records())
+        with zipfile.ZipFile(
+            output / "research-evidence.zip", "w", zipfile.ZIP_DEFLATED
+        ) as archive:
+            paths = [
+                *output.glob("*.json"),
+                *(output / "plans").glob("*.json"),
+                *(output / "results").glob("*.json"),
+                *(output / "calls").glob("*.json"),
+                *(output / "memory/snapshots").glob("*.json"),
+                *(output / "execution/ledgers").rglob("*.json"),
+                *(output / "execution").glob("source-*.json"),
+            ]
+            manifest = {}
+            for path in paths:
+                archive.write(path, path.relative_to(output).as_posix())
+                manifest[path.relative_to(output).as_posix()] = hashlib.sha256(
+                    path.read_bytes()
+                ).hexdigest()
+            archive.writestr("manifest.json", json.dumps(manifest, sort_keys=True))
+
+
+def final_test(data_root, benchmark_root, study_root):
+    study_root, benchmark_root = Path(study_root), Path(benchmark_root)
+    release = json.loads((study_root / "release.json").read_bytes())
+    key = release.pop("freeze_id")
+    if key != "release-" + digest(release):
+        raise ValueError("release manifest was modified")
+    implementation = study_root / "implementation.json"
+    if release["implementation_sha256"] != hashlib.sha256(implementation.read_bytes()).hexdigest():
+        raise ValueError("frozen implementation manifest was modified")
+    for name, expected in json.loads(implementation.read_bytes())["files"].items():
+        path = PACKAGE_ROOT.parent / name
+        if (
+            not path.resolve().is_relative_to(PACKAGE_ROOT.parent)
+            or hashlib.sha256(path.read_bytes()).hexdigest() != expected
+        ):
+            raise ValueError("use the frozen implementation for final evaluation")
+    b, p = load_benchmark(benchmark_root)
+    if release["benchmark_id"] != b["benchmark_id"] or release["policy"] != p.model_dump(
+        mode="json"
+    ):
+        raise ValueError("release policy or benchmark changed")
+    if (
+        release["benchmark_sha256"]
+        != hashlib.sha256((benchmark_root / "benchmark.json").read_bytes()).hexdigest()
+    ):
+        raise ValueError("benchmark was modified after candidate freeze")
+    target = study_root / "final-test"
+    processing = Path(data_root) / ".imputation-policy.json"
+    if processing.exists():
+        if json.loads(processing.read_bytes())["cutoff"] < p.test.end.isoformat():
+            raise ValueError("prepare the dataset through the final test cutoff before release")
+    if target.exists():
+        raise ValueError(
+            "final test already released or attempted; results cannot feed development"
+        )
+    target.mkdir()
+    # Guard and freeze precede any load of test prices or evaluation of test baselines.
+    write_json(
+        target / "release-proof.json",
+        {"freeze_id": key, "candidate_ids": [r["candidate_id"] for r in release["candidates"]]},
+    )
+    evaluator = Evaluator(data_root, target, p, final_test=True)
+    if evaluator.development_fingerprint != b["development_fingerprint"]:
+        raise ValueError("test dataset changed the frozen development observations")
+    baseline = []
+    for row in b["rows"]:
+        if row["status"] == "included":
+            try:
+                result, _ = evaluator.assess(
+                    row["expression"],
+                    direction=row["direction"],
+                    phases=("test",),
+                    identity=row["factor_id"],
+                )
+            except (ValueError, ArithmeticError) as exc:
+                result = {
+                    "factor_id": row["factor_id"],
+                    "error": str(exc),
+                    "metrics": {"test": {"rank_ic": None, "comparable": False}},
+                }
+            baseline.append({"factor_id": row["factor_id"], **result})
+    scores = [r["metrics"]["test"]["rank_ic"] for r in baseline]
+    results = []
+    for row in release["candidates"]:
+        try:
+            result, _ = evaluator.assess(
+                row["expression"],
+                direction=row["direction"],
+                phases=("test",),
+                identity=row["candidate_id"],
+            )
+            position = percentile(result["metrics"]["test"]["rank_ic"], scores)
+            mark = quality(result["metrics"]["test"], position, p)
+            complete = result["metrics"]["test"]["comparable"] and all(
+                r["metrics"]["test"]["comparable"] for r in baseline
+            )
+            results.append(
+                {
+                    **result,
+                    "candidate_id": row["candidate_id"],
+                    "development_status": "development_candidate",
+                    "percentile": position,
+                    "test_mark": "qualified"
+                    if complete and mark["passed"]
+                    else "not_qualified"
+                    if complete
+                    else "incomplete",
+                    "checks": mark,
+                }
+            )
+        except (ValueError, ArithmeticError) as exc:
+            results.append(
+                {"candidate_id": row["candidate_id"], "test_mark": "incomplete", "error": str(exc)}
+            )
+    report = {
+        "study_context": release.get("study_context", {}),
+        "freeze_id": key,
+        "benchmark_K": len(baseline),
+        "baselines": baseline,
+        "candidates": results,
+        "test_period": p.test.model_dump(mode="json"),
+        "feeds_development": False,
+    }
+    write_json(target / "report.json", report)
+    Memory(study_root / "memory").append({"phase": "test", "report": report})
+    return report

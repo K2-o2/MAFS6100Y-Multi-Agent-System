@@ -184,10 +184,11 @@ async def parallel(coroutines: list[Any]) -> list[Any]:
 
 
 class ResearchOrchestrator:
-    def __init__(self, runtime: AgentRuntime, metric_feedback=None):
+    def __init__(self, runtime: AgentRuntime, metric_feedback=None, execution_profile=None):
         self.runtime = runtime
         self.agents = ResearchAgents(runtime)
         self.metric_feedback = metric_feedback
+        self.execution_profile = execution_profile
 
     async def run(self, request: ResearchRequest, evidence: EvidencePacket) -> ResearchResult:
         require(bool(evidence.items), "evidence packet is empty")
@@ -225,13 +226,33 @@ class ResearchOrchestrator:
         return result
 
     async def _run(self, request: ResearchRequest, evidence: EvidencePacket) -> ResearchResult:
-        brief = await self.agents.invoke("chair_brief", {"request": dump(request)}, ResearchBrief)
+        brief = await self.agents.invoke(
+            "chair_brief",
+            {
+                "request": dump(request),
+                **({"execution_profile": self.execution_profile} if self.execution_profile else {}),
+            },
+            ResearchBrief,
+        )
         require(
             brief.research_id == request.research_id
             and _same_scope(brief.universe, request.universe)
             and brief.research_as_of == request.research_as_of,
             "C1 changed the research scope",
         )
+        # User constraints are owned by the request, not by the model's paraphrase.
+        # Keep the raw response in calls/ and restore canonical clauses downstream.
+        missing_constraints = tuple(c for c in request.constraints if c not in brief.constraints)
+        if missing_constraints:
+            self.runtime.audit.emit("request_constraints_restored", count=len(missing_constraints))
+            brief = brief.model_copy(
+                update={
+                    "constraints": (
+                        *request.constraints,
+                        *(c for c in brief.constraints if c not in request.constraints),
+                    )
+                }
+            )
         require(
             all(
                 any(_covers(constraint, item) for item in brief.constraints)
@@ -265,10 +286,93 @@ class ResearchOrchestrator:
             "evidence": dump(evidence),
             "assessment": dump(assessment),
             "max_hypotheses": self.runtime.limits.max_hypotheses,
+            **({"execution_profile": self.execution_profile} if self.execution_profile else {}),
         }
         batch = await self.agents.invoke("hypotheses", base, HypothesisBatch)
         self._check_batch(batch, brief, evidence)
         require(all(h.revision == 1 for h in batch.hypotheses), "initial revisions must be 1")
+        return await self._debate(request, evidence, brief, assessment, batch)
+
+    async def revise(
+        self,
+        request: ResearchRequest,
+        evidence: EvidencePacket,
+        previous: ResearchResult,
+        feedback: dict[str, Any],
+    ) -> ResearchResult:
+        """Continue existing candidates from formal execution evidence without resetting budgets."""
+        require(previous.research_id == request.research_id, "revision research mismatch")
+        old = {r.hypothesis.hypothesis_id: r.hypothesis for r in previous.reviews}
+        require(bool(feedback) and set(feedback) <= set(old), "unknown revision candidate")
+        base = {
+            "brief": dump(previous.brief),
+            "evidence": dump(evidence),
+            "assessment": dump(previous.evidence_assessment),
+            "max_hypotheses": len(feedback),
+            "execution_profile": self.execution_profile,
+            "metric_feedback": feedback,
+            "execution_feedback": feedback,
+            "revisions": [
+                {
+                    "hypothesis": dump(old[hid]),
+                    "execution_feedback": feedback[hid],
+                    "sustained_issues": [
+                        dump(row)
+                        for ledger in previous.ledgers
+                        if ledger.hypothesis_id == hid
+                        for row in ledger.issues
+                        if row.status == "sustained"
+                    ],
+                }
+                for hid in feedback
+            ],
+        }
+        batch = await self.agents.invoke("hypotheses", base, HypothesisBatch)
+        self._check_batch(batch, previous.brief, evidence)
+        require(
+            {h.hypothesis_id for h in batch.hypotheses} == set(feedback),
+            "execution revision must preserve exactly the requested candidate IDs",
+        )
+        for h in batch.hypotheses:
+            prior = old[h.hypothesis_id]
+            require(h.revision == prior.revision + 1, "execution revision must increment once")
+            require(
+                (h.conceptual_expression, h.direction, h.holding_period_days)
+                != (prior.conceptual_expression, prior.direction, prior.holding_period_days),
+                "execution revision must change the signal, direction or horizon",
+            )
+        return await self._debate(
+            request,
+            evidence,
+            previous.brief,
+            previous.evidence_assessment,
+            batch,
+            previous=previous,
+            prior_hypotheses=old,
+            execution_feedback=feedback,
+        )
+
+    async def _debate(
+        self,
+        request,
+        evidence,
+        brief,
+        assessment,
+        batch,
+        *,
+        previous=None,
+        prior_hypotheses=None,
+        execution_feedback=None,
+    ) -> ResearchResult:
+        readiness = data_readiness(evidence)
+        allowed_evidence = {item.evidence_id for item in evidence.items}
+        base = {
+            "brief": dump(brief),
+            "evidence": dump(evidence),
+            "assessment": dump(assessment),
+            "max_hypotheses": self.runtime.limits.max_hypotheses,
+            **({"execution_profile": self.execution_profile} if self.execution_profile else {}),
+        }
         active = list(batch.hypotheses)
         ledgers = {
             h.hypothesis_id: IssueLedger(
@@ -278,14 +382,24 @@ class ResearchOrchestrator:
             )
             for h in active
         }
+        if previous is not None:
+            saved = {row.hypothesis_id: row for row in previous.ledgers}
+            for h in active:
+                ledgers[h.hypothesis_id] = IssueLedger.restore(
+                    saved[h.hypothesis_id],
+                    self.runtime.limits.max_total_issues,
+                    self.runtime.limits.max_issues_per_candidate,
+                )
         history: list[Review] = []
         plans: list[ExperimentPlan] = []
         unresolved: tuple[str, ...] = ()
         stop_reason: StopReason = "converged"
-        previous_versions: dict[str, Hypothesis] = {}
+        previous_versions = prior_hypotheses or {}
+        round_offset = max((r.round_number for r in previous.reviews), default=0) if previous else 0
 
-        for round_number in range(1, self.runtime.limits.max_rounds + 1):
-            feedback = {}
+        for local_round in range(1, self.runtime.limits.max_rounds + 1):
+            round_number = round_offset + local_round
+            feedback = dict(execution_feedback or {})
             if self.metric_feedback is not None:
                 for h in active:
                     try:
@@ -303,6 +417,11 @@ class ResearchOrchestrator:
                             "evidence": dump(evidence),
                             "assessment": dump(assessment),
                             "hypothesis": dump(h),
+                            **(
+                                {"execution_profile": self.execution_profile}
+                                if self.execution_profile
+                                else {}
+                            ),
                             "prior_issues": list(ledgers[h.hypothesis_id].view()),
                             "data_readiness": readiness,
                             "metric_feedback": feedback.get(h.hypothesis_id),
@@ -355,6 +474,11 @@ class ResearchOrchestrator:
                                 "brief": dump(brief),
                                 "evidence": dump(evidence),
                                 "hypothesis": dump(h),
+                                **(
+                                    {"execution_profile": self.execution_profile}
+                                    if self.execution_profile
+                                    else {}
+                                ),
                                 "issues": [
                                     dump(issue) for issue in ledgers[h.hypothesis_id].open_issues()
                                 ],
@@ -381,6 +505,11 @@ class ResearchOrchestrator:
                 "chair_decision",
                 {
                     "brief": dump(brief),
+                    **(
+                        {"execution_profile": self.execution_profile}
+                        if self.execution_profile
+                        else {}
+                    ),
                     "cases": [
                         {
                             "hypothesis": dump(h),
@@ -496,6 +625,11 @@ class ResearchOrchestrator:
                         "design",
                         {
                             "request": dump(request),
+                            **(
+                                {"execution_profile": self.execution_profile}
+                                if self.execution_profile
+                                else {}
+                            ),
                             "brief": dump(brief),
                             "evidence": dump(evidence),
                             "hypothesis": dump(h),
@@ -547,7 +681,7 @@ class ResearchOrchestrator:
                 stop_reason = "stable"
                 self.runtime.audit.emit("debate_stable", reason="same_category")
                 break
-            if round_number == self.runtime.limits.max_rounds:
+            if local_round == self.runtime.limits.max_rounds:
                 unresolved = tuple(r.hypothesis.hypothesis_id for r in revise)
                 stop_reason = "round_limit"
                 break

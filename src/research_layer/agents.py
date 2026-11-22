@@ -10,6 +10,14 @@ from .runtime import AgentRuntime
 
 T = TypeVar("T", bound=BaseModel)
 OPERATIONS = {
+    "discovery_scope": "C1",
+    "discovery_seed": "C3",
+    "discovery_knowledge": "C2",
+    "discovery_propose": "C3",
+    "discovery_challenge": "C4",
+    "discovery_defense": "C3",
+    "discovery_design": "C5",
+    "discovery_review": "C1",
     "chair_brief": "C1",
     "evidence": "C2",
     "hypotheses": "C3",
@@ -17,6 +25,7 @@ OPERATIONS = {
     "challenge": "C4",
     "chair_decision": "C1",
     "design": "C5",
+    "execution_review": "C1",
 }
 
 

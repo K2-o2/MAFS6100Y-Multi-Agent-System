@@ -45,6 +45,12 @@ def export_schemas(output: Path) -> None:
         (output / f"{name}.schema.json").write_text(
             json.dumps(schema, indent=2) + "\n", encoding="utf-8"
         )
+    from .workflow import ExecutionReview, WorkflowLimits, WorkflowState
+
+    for model in (ExecutionReview, WorkflowLimits, WorkflowState):
+        (output / f"{model.__name__}.schema.json").write_text(
+            json.dumps(model.model_json_schema(), indent=2) + "\n", encoding="utf-8"
+        )
 
 
 def error_description(exc: BaseException) -> str:
@@ -114,6 +120,78 @@ async def execute_run(
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="MAFS6100Y member A research layer")
     sub = p.add_subparsers(dest="command", required=True)
+    from .discovery.cli import add_parser as add_discovery_parser
+
+    add_discovery_parser(sub)
+    from execution_layer.cli import add_parser
+
+    add_parser(sub)
+    readiness = sub.add_parser("data-check", help="Audit train/validation data readiness offline")
+    readiness.add_argument("--data-root", type=Path, required=True)
+    readiness.add_argument("--request", type=Path)
+    readiness.add_argument("--output", type=Path, required=True)
+    readiness.add_argument("--source-kind", choices=("market", "synthetic"), default="market")
+    readiness.add_argument("--required-field", action="append", default=[])
+    history = sub.add_parser("history", help="Read-only source indexing and cross-run queries")
+    actions = history.add_subparsers(dest="history_command", required=True)
+    for name in ("refresh", "list", "summary"):
+        action = actions.add_parser(name)
+        action.add_argument(
+            "--index",
+            type=Path,
+            default=Path(os.environ.get("MAFS_HISTORY_INDEX", ".local/history/index.sqlite3")),
+        )
+        if name == "refresh":
+            action.add_argument("--root", type=Path, action="append", required=True)
+            action.add_argument("--library", type=Path)
+        if name == "list":
+            action.add_argument("--status")
+            action.add_argument("--expression")
+            action.add_argument("--limit", type=int, default=50)
+    local = sub.add_parser("execute-local", help="Execute a registered v2 plan through C6 and C8")
+    local.add_argument("--registration", required=True)
+    local.add_argument("--store", type=Path, default=Path(".local/research-store"))
+    local.add_argument("--data-root", type=Path, required=True)
+    local.add_argument("--split", choices=("train", "validation"), default="validation")
+    local.add_argument("--run-id", required=True)
+    demo = sub.add_parser("c6-demo", help="Offline synthetic C6/C8 demonstration (no C7 verdict)")
+    demo.add_argument("--output", type=Path, required=True)
+    demo.add_argument("--code-commit", required=True)
+    demo.add_argument("--code-state", choices=("clean", "dirty"), required=True)
+    validate = sub.add_parser(
+        "validate-local", help="C7 metrics-only assessment of two archived C6 runs"
+    )
+    validate.add_argument("--registration", required=True)
+    validate.add_argument("--store", type=Path, default=Path(".local/research-store"))
+    validate.add_argument("--train-run", required=True)
+    validate.add_argument("--validation-run", required=True)
+    validate.add_argument("--run-id", required=True)
+    metrics_demo = sub.add_parser(
+        "c7-demo", help="Offline C6/C7 metrics/C8 demo; synthetic evidence stays mock"
+    )
+    metrics_demo.add_argument("--output", type=Path, required=True)
+    metrics_demo.add_argument("--code-commit", required=True)
+    metrics_demo.add_argument("--code-state", choices=("clean", "dirty"), required=True)
+    for name in ("workflow", "workflow-demo"):
+        workflow = sub.add_parser(name, help="Bounded C1--C8 formal research workflow")
+        workflow.add_argument("--output", type=Path, required=True)
+        workflow.add_argument("--code-commit", required=True)
+        workflow.add_argument("--code-state", choices=("clean", "dirty"), required=True)
+        workflow.add_argument("--limits", type=Path)
+        workflow.add_argument("--workflow-limits", type=Path)
+        workflow.add_argument(
+            "--history-index",
+            type=Path,
+            default=Path(os.environ.get("MAFS_HISTORY_INDEX", ".local/history/index.sqlite3")),
+        )
+        if name == "workflow":
+            workflow.add_argument("--request", type=Path, required=True)
+            workflow.add_argument("--data-root", type=Path, required=True)
+            workflow.add_argument("--source-kind", choices=("market", "synthetic"), required=True)
+            workflow.add_argument(
+                "--provider", choices=("mock", "openai", "deepseek", "hkust"), default="mock"
+            )
+            workflow.add_argument("--model", help="HKUST model ID; defaults to HKUST_MODEL")
     for name in ("demo", "run"):
         run = sub.add_parser(name)
         run.add_argument(
@@ -196,8 +274,28 @@ def parser() -> argparse.ArgumentParser:
     config_sub = config.add_subparsers(dest="config_command", required=True)
     config_set = config_sub.add_parser("set-key")
     config_set.add_argument("--from-env", action="store_true")
-    config_sub.add_parser("show")
-    config_sub.add_parser("clear")
+    config_show = config_sub.add_parser("show")
+    config_clear = config_sub.add_parser("clear")
+    for config_command in (config_set, config_show, config_clear):
+        config_command.add_argument("--provider", choices=("deepseek", "hkust"), default="deepseek")
+    hkust = sub.add_parser("hkust", help="School gateway configuration and connection checks")
+    hkust_commands = hkust.add_subparsers(dest="hkust_command", required=True)
+    hkust_commands.add_parser("status")
+    for name in ("models", "check"):
+        check = hkust_commands.add_parser(name)
+        check.add_argument("--model")
+        check.add_argument(
+            "--timeout",
+            type=float,
+            default=90,
+            help="Total school check timeout in seconds (1--180)",
+        )
+        if name == "check":
+            check.add_argument(
+                "--probe",
+                action="store_true",
+                help="Make one small structured generation; consumes school credit",
+            )
     export = sub.add_parser("export-schemas")
     export.add_argument("--output", type=Path, default=Path("schemas"))
     return p
@@ -210,22 +308,211 @@ def main() -> int:
     args = parser().parse_args()
     provider = None
     try:
+        if args.command == "discovery":
+            from .discovery.cli import execute
+
+            return execute(args)
+        if args.command == "data-check":
+            from execution_layer.data import CsvDataService
+            from execution_layer.readiness import check_readiness
+
+            from .launcher import build_request
+
+            if args.output.exists() or args.output.resolve().is_relative_to(
+                args.data_root.resolve()
+            ):
+                raise ValueError("use a new output directory outside the source dataset")
+            request = (
+                contracts.ResearchRequest.model_validate_json(args.request.read_bytes())
+                if args.request
+                else build_request()
+            )
+            service = CsvDataService(args.data_root, args.output / "snapshots")
+            manifest = service.freeze(
+                research_as_of=request.research_as_of, source_kind=args.source_kind
+            )
+            report = check_readiness(
+                service,
+                manifest.snapshot_id,
+                request,
+                args.output / "coverage",
+                required_fields=tuple(args.required_field),
+            )
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0 if report["technical_ready"] else 1
+        if args.command == "history":
+            from .history import HistoryIndex
+
+            index = HistoryIndex(args.index)
+            if args.history_command == "refresh":
+                result = index.refresh(args.root, library=args.library)
+            elif args.history_command == "list":
+                result = index.query(
+                    status=args.status, expression=args.expression, limit=args.limit
+                )
+            else:
+                result = index.summary()
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 1 if isinstance(result, dict) and result.get("errors") else 0
+        if args.command == "hkust":
+            from .hkust import check_connection, configuration
+
+            value = (
+                configuration()
+                if args.hkust_command == "status"
+                else asyncio.run(
+                    check_connection(
+                        args.model,
+                        probe=getattr(args, "probe", False),
+                        timeout_seconds=args.timeout,
+                        progress=lambda message: print(message, file=sys.stderr, flush=True),
+                    )
+                )
+            )
+            print(json.dumps(value, ensure_ascii=False, indent=2))
+            return 0
+        if args.command in {"workflow", "workflow-demo"}:
+            from .workflow import WorkflowLimits, execute_workflow
+
+            limits = (
+                RunLimits.model_validate_json(args.limits.read_text())
+                if args.limits
+                else RunLimits(
+                    max_hypotheses=1,
+                    max_calls=60,
+                    max_total_tokens=1000000,
+                )
+            )
+            workflow_limits = (
+                WorkflowLimits.model_validate_json(args.workflow_limits.read_text())
+                if args.workflow_limits
+                else WorkflowLimits()
+            )
+            if args.command == "workflow-demo":
+                from execution_layer.demo import demo_plan, write_demo_data
+
+                from .mock import WalkthroughProvider
+
+                args.output.mkdir(parents=True, exist_ok=False)
+                data_root = args.output / "data"
+                write_demo_data(data_root)
+                plan = demo_plan("demo-placeholder", metrics_only=True)
+                request = contracts.ResearchRequest(
+                    research_id="workflow-synthetic-demo",
+                    question="Demonstrate the complete research workflow for five-day reversal. "
+                    "Synthetic data is used only for an engineering walkthrough.",
+                    universe=plan.universe,
+                    research_as_of=plan.splits.validation.end,
+                    splits=plan.splits,
+                    constraints=("Metrics-only; keep holdout locked.",),
+                )
+                output, source_kind = args.output / "run", "synthetic"
+                provider = WalkthroughProvider()
+            else:
+                request = contracts.ResearchRequest.model_validate_json(args.request.read_text())
+                data_root, output, source_kind = args.data_root, args.output, args.source_kind
+                if args.model and args.provider != "hkust":
+                    raise ValueError("--model currently applies to --provider hkust")
+                if args.provider == "hkust":
+                    from .hkust import hkust_from_env
+
+                    provider = hkust_from_env(args.model)
+                elif args.provider == "deepseek":
+                    from .providers import deepseek_from_env
+
+                    provider = deepseek_from_env()
+                elif args.provider == "openai":
+                    from .providers import OpenAIProvider
+
+                    if not os.environ.get("OPENAI_API_KEY") or not os.environ.get("OPENAI_MODEL"):
+                        raise ValueError(
+                            "export OPENAI_API_KEY and OPENAI_MODEL before using OpenAI"
+                        )
+                    provider = OpenAIProvider(os.environ["OPENAI_MODEL"])
+                else:
+                    provider = MockProvider(metrics_only=True)
+
+            async def run_workflow_and_close():
+                try:
+                    return await execute_workflow(
+                        request,
+                        provider,
+                        limits,
+                        output,
+                        data_root,
+                        code_commit=args.code_commit,
+                        code_dirty=args.code_state == "dirty",
+                        source_kind=source_kind,
+                        workflow_limits=workflow_limits,
+                        history_index=args.history_index,
+                    )
+                finally:
+                    close = getattr(provider, "aclose", None)
+                    if close is not None:
+                        await close()
+
+            state = asyncio.run(run_workflow_and_close())
+            print(state.model_dump_json(indent=2))
+            print(f"Workflow state: {(output / 'workflow.json').resolve()}")
+            return 0 if state.status in {"completed", "stopped"} else 1
+        if args.command == "validate-local":
+            from execution_layer.metric_validation import MetricsValidationService
+            from execution_layer.store import LocalKnowledgeStore
+
+            outcome = MetricsValidationService(LocalKnowledgeStore(args.store)).assess_registered(
+                args.registration,
+                train_run_id=args.train_run,
+                validation_run_id=args.validation_run,
+                run_id=args.run_id,
+            )
+            print(outcome.model_dump_json(indent=2))
+            return 0 if outcome.kind == "completed" else 1
+        if args.command == "execute-local":
+            from execution_layer.gateway import LocalExecutionGateway
+            from execution_layer.store import LocalKnowledgeStore
+
+            result = LocalExecutionGateway(
+                LocalKnowledgeStore(args.store), args.data_root
+            ).execute_registered(args.registration, split=args.split, run_id=args.run_id)
+            print(result.model_dump_json(indent=2))
+            return 0 if result.kind == "completed" else 1
+        if args.command in {"c6-demo", "c7-demo"}:
+            from execution_layer.demo import run_demo
+
+            result = run_demo(
+                args.output,
+                code_commit=args.code_commit,
+                code_dirty=args.code_state == "dirty",
+                metrics_only=args.command == "c7-demo",
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0 if all(v == "completed" for v in result["results"].values()) else 1
+        if args.command == "store":
+            from execution_layer.cli import run
+
+            return run(args)
         if args.command == "config":
+            key_provider = args.provider
+            name = local_config.key_name(key_provider)
             if args.config_command == "set-key":
                 key = (
-                    os.environ.get("DEEPSEEK_API_KEY", "")
+                    os.environ.get(name, "")
                     if args.from_env
-                    else getpass.getpass("DeepSeek API key: ")
+                    else getpass.getpass(f"{key_provider.upper()} API key: ")
                 )
                 if not key.strip():
                     print("no key provided")
                     return 1
-                path = local_config.set_key(key)
-                print(f"saved local key: {path} (mode 600)")
+                path = local_config.set_key(key, provider=key_provider)
+                print(f"saved local key: {path}")
             elif args.config_command == "show":
-                print("local key set" if local_config.has_local_key() else "no local key")
+                print(
+                    "local key set"
+                    if local_config.has_local_key(provider=key_provider)
+                    else "no local key"
+                )
             else:
-                removed = local_config.clear_key()
+                removed = local_config.clear_key(provider=key_provider)
                 print("removed" if removed else "no local key")
             return 0
         if args.command == "factor":
