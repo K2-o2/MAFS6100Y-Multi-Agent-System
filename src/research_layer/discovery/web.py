@@ -17,13 +17,21 @@ def read(path):
 def overview(repo):
     artifacts = Path(repo) / "artifacts"
     benchmarks = []
+    benchmark_directories = (
+        *artifacts.glob("alpha101-benchmark-*"),
+        *artifacts.glob("alpha101-dated-*"),
+    )
     for directory in sorted(
-        artifacts.glob("alpha101-benchmark-*"), key=lambda p: p.stat().st_mtime, reverse=True
+        (p for p in benchmark_directories if not p.is_symlink() and p.is_dir()),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
     ):
-        if directory.is_symlink():
-            continue
         benchmark = read(directory / "benchmark.json")
+        if benchmark and benchmark.get("reference_set"):
+            continue
         progress = read(directory / "progress.json") or []
+        if not benchmark and not progress:
+            continue
         calibration = read(directory / "calibration.json")
         benchmarks.append(
             {

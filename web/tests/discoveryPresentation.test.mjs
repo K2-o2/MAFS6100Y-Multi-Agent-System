@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { selectHistoricalFactors } from '../src/discoveryPresentation.ts';
+import { benchmarkLabel, matchesBenchmark, selectHistoricalFactors } from '../src/discoveryPresentation.ts';
 
 function factor(id, rankIC, overrides = {}) {
   return { factor_key: `study:policy:${id}`, candidate_id: id,
@@ -8,6 +8,17 @@ function factor(id, rankIC, overrides = {}) {
     metrics: { validation: { rank_ic: rankIC, net_return: .01 }, test: null },
     comparison: { validation: { comparable: true, percentile: 60 }, test: null }, ...overrides };
 }
+
+test('matches the frozen benchmark set before ranking showcase evidence', () => {
+  const original = factor('b1-c1-r1', .02);
+  const mining = factor('b1-c2-r1', .06, { benchmark_reference_set: 'target-controls-v1' });
+  const rows = [mining, original];
+  assert.deepEqual(selectHistoricalFactors(rows.filter(r => matchesBenchmark(r, 'alpha101')), 1), [original]);
+  assert.deepEqual(rows.filter(r => matchesBenchmark(r, 'target-controls-v1')), [mining]);
+  assert.deepEqual(rows.filter(r => matchesBenchmark(r, 'all')), rows);
+  assert.equal(benchmarkLabel(original), 'Alpha101 baselines');
+  assert.equal(benchmarkLabel(mining), 'Mining controls');
+});
 
 test('requires finite comparable validation evidence, without a profitability gate', () => {
   const loss = factor('b1-c1-r1', .01, { metrics: { validation: { rank_ic: .01, net_return: -.1 } } });

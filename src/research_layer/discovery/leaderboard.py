@@ -143,6 +143,8 @@ def build_leaderboard(artifacts, studies, reviews=()):
                 "source_factor_ids": factor.get("source_factor_ids", []),
                 "direction": factor.get("direction"),
                 "policy": policy,
+                "benchmark_id": benchmark.get("benchmark_id"),
+                "benchmark_reference_set": benchmark.get("reference_set"),
                 "development_status": status,
                 "original_result_status": factor["status"],
                 "metrics": metrics,

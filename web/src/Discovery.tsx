@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FactorLeaderboard, type LeaderboardData } from './FactorLeaderboard';
 import { DiscoveryProcess } from './DiscoveryProcess';
 import { HistoricalFactorShowcase } from './HistoricalFactorShowcase';
+import { matchesBenchmark, type BenchmarkFilter } from './discoveryPresentation';
 
 type Metrics = { rank_ic: number | null; net_return: number | null; sharpe: number | null };
 type Policy = { version: string; min_rank_ic: number | null; min_percentile: number;
@@ -18,7 +19,7 @@ type PolicyReview = { review_id: string; original_study: string; new_policy: Pol
     maximum_training_similarity: number; new_numeric_eligible: boolean }[] };
 type Data = { catalogue: Factor[]; benchmarks: { directory: string; computed: number;
   policy?: Policy | null;
-  benchmark: { K: number; benchmark_id: string; rows: Baseline[] } | null;
+  benchmark: { K: number; benchmark_id: string; data_profile?: string; rows: Baseline[] } | null;
   calibration: { quantiles: Record<string, number>; pairs: number } | null;
   threshold: { similarity_limit: number } | null }[];
   policy_reviews?: PolicyReview[]; leaderboard?: LeaderboardData;
@@ -45,6 +46,8 @@ export function Discovery() {
   const [data, setData] = useState<Data | null>(null);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  const [benchmarkFilter, setBenchmarkFilter] = useState<BenchmarkFilter>('alpha101');
+  const [benchmarkDirectory, setBenchmarkDirectory] = useState('');
   useEffect(() => {
     const load = () => fetch('/api/discovery').then(r => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -53,7 +56,14 @@ export function Discovery() {
     void load(); const timer = setInterval(load, 15000);
     return () => clearInterval(timer);
   }, []);
-  const suite = data?.benchmarks[0];
+  const suites = data?.benchmarks ?? [];
+  const primarySuite = suites.find(b => b.benchmark && (b.benchmark.data_profile ?? 'observed') === 'observed')
+    ?? suites[0];
+  const suite = suites.find(b => b.directory === benchmarkDirectory) ?? primarySuite;
+  const leaderboard = data?.leaderboard;
+  const displayedEvidence = leaderboard && {
+    ...leaderboard, rows: leaderboard.rows.filter(r => matchesBenchmark(r, benchmarkFilter)),
+  };
   const factors = data?.catalogue.filter(c => `${c.factor_id} ${c.original_formula}`.toLowerCase().includes(query.toLowerCase())) ?? [];
   return <div className="content discovery-view">
     <div className="eyebrow">C1 → C8 · KNOWLEDGE-ASSISTED DISCOVERY</div>
@@ -68,14 +78,28 @@ export function Discovery() {
     {error && <div className="alert error">{error}</div>}
     <DiscoveryProcess cards={data?.catalogue.length ?? 0}
       translated={data?.catalogue.filter(c => c.expression != null).length ?? 0}
-      baselines={suite?.benchmark?.K}
-      example={data?.leaderboard?.rows.find(r => r.development_status === 'development_selected' && r.policy.version.endsWith('v2'))} />
-    <HistoricalFactorShowcase data={data?.leaderboard} />
-    <div id="full-leaderboard"><FactorLeaderboard data={data?.leaderboard} studyStates={Object.fromEntries(
+      baselines={primarySuite?.benchmark?.K}
+      example={leaderboard?.rows.find(r => matchesBenchmark(r, 'alpha101') && r.development_status === 'development_selected' && r.policy.version.endsWith('v2'))} />
+    <div className="showcase-toolbar">
+      <label>Comparison set
+        <select value={benchmarkFilter} onChange={e => setBenchmarkFilter(e.target.value as BenchmarkFilter)}>
+          <option value="alpha101">Alpha101 baselines</option>
+          <option value="target-controls-v1">Mining controls</option>
+          <option value="all">All frozen sets</option>
+        </select>
+      </label>
+    </div>
+    <HistoricalFactorShowcase key={benchmarkFilter} data={displayedEvidence} />
+    <div id="full-leaderboard"><FactorLeaderboard key={benchmarkFilter} data={displayedEvidence} studyStates={Object.fromEntries(
       (data?.studies ?? []).map(s => [s.study_id, s.state ?? {}])
     )} /></div>
     <details id="benchmark-preparation" className="panel discovery-archive" style={{ padding: 24 }}>
-      <summary>Benchmark preparation · {suite?.benchmark?.K ?? '—'} comparable implementations</summary>
+      <summary>Alpha101 benchmark preparation · {suite?.benchmark?.K ?? '—'} comparable implementations</summary>
+      {suites.length > 1 && <label>Benchmark archive <select value={suite?.directory ?? ''} onChange={e => setBenchmarkDirectory(e.target.value)}>
+        {suites.map(b => <option key={b.directory} value={b.directory}>
+          {b.benchmark ? `${b.benchmark.K} comparable${b.benchmark.data_profile === 'close-adv' ? ' · Proxy inputs' : ''}` : 'In preparation'} · {b.directory}
+        </option>)}
+      </select></label>}
       <p>{data?.catalogue.length ?? 0} registered formulas · {suite?.computed ?? 0} calculated · {suite?.benchmark?.K ?? '—'} comparable baselines</p>
       <PolicySummary policy={suite?.policy} />
       <p>{suite?.threshold ? `Frozen training similarity limit: ${suite.threshold.similarity_limit}` : 'Similarity threshold awaits training-only calibration review. Candidate generation is locked.'}</p>
