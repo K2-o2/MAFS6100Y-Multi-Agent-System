@@ -1,0 +1,26 @@
+{
+  "name": "stability-20d-20261129",
+  "data_root": "artifacts/alpha101-data-causal-20261129",
+  "review_data_root": "artifacts/alpha101-data-causal-fullspan-20261129",
+  "parallelism": 2,
+  "memory": [
+    "artifacts/discovery/studies/study-20261129-rankic005-20d-fit/memory",
+    "artifacts/discovery/studies/study-20261129-rankic005-20d-verified/memory"
+  ],
+  "lanes": [
+    {
+      "name": "industry-persistence",
+      "theme": "Seek persistent, industry-relative trends or participation breadth with smooth weighting. Prefer a small number of interpretable terms, stable signs across training periods, and a control that removes one contribution. Avoid nominal share price and hard market-regime switches.",
+      "benchmark": "artifacts/rankic005-stability-benchmark-20d-20261129",
+      "max_calls": 220,
+      "max_tokens": 550000
+    },
+    {
+      "name": "liquidity-reversal",
+      "theme": "Seek 20-session reversal linked to temporary price pressure and liquidity. Use relative volume or normalized range to test the mechanism, with smoothly weighted terms and a single simple control. Avoid nominal share price and hard market-regime switches.",
+      "benchmark": "artifacts/rankic005-stability-benchmark-20d-20261129",
+      "max_calls": 220,
+      "max_tokens": 550000
+    }
+  ]
+}

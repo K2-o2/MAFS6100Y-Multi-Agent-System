@@ -7,12 +7,6 @@
       "title": "Schema Version",
       "type": "string"
     },
-    "expression": {
-      "maxLength": 300,
-      "minLength": 1,
-      "title": "Expression",
-      "type": "string"
-    },
     "mechanism": {
       "maxLength": 12000,
       "minLength": 1,
@@ -32,26 +26,32 @@
       "title": "Source Factor Ids",
       "type": "array"
     },
-    "control_expression": {
-      "maxLength": 300,
-      "minLength": 1,
-      "title": "Control Expression",
-      "type": "string"
-    },
     "expected_improvement": {
       "maxLength": 12000,
       "minLength": 1,
       "title": "Expected Improvement",
       "type": "string"
+    },
+    "expression": {
+      "maxLength": 1500,
+      "minLength": 1,
+      "title": "Expression",
+      "type": "string"
+    },
+    "control_expression": {
+      "maxLength": 1500,
+      "minLength": 1,
+      "title": "Control Expression",
+      "type": "string"
     }
   },
   "required": [
-    "expression",
     "mechanism",
     "change_rationale",
     "source_factor_ids",
-    "control_expression",
-    "expected_improvement"
+    "expected_improvement",
+    "expression",
+    "control_expression"
   ],
   "title": "Proposal",
   "type": "object"

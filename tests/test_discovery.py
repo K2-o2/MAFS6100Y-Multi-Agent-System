@@ -7,11 +7,12 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
 from execution_layer.protocol import digest
-from research_layer.discovery.agents import DiscoveryAgents
-from research_layer.discovery.catalogue import cards
-from research_layer.discovery.contracts import Knowledge, Review
+from research_layer.discovery.agents import DiscoveryAgents, constrain_reference_ids
+from research_layer.discovery.catalogue import CLOSE_ADV, cards
+from research_layer.discovery.contracts import ExecutionReview, Knowledge, Review
 from research_layer.discovery.engine import compile_expression, evaluate, pearson_rows, ranks
 from research_layer.discovery.evaluation import (
     Evaluator,
@@ -25,6 +26,71 @@ from research_layer.discovery.policy import DiscoveryPolicy
 from research_layer.discovery.study import final_test, freeze_threshold, run_study, select_batch
 from research_layer.runtime import InvalidResponse, ModelResponse
 from research_layer.us_data import MEMBERSHIP_FILE, PRICE_DIR, SPY_FILE
+
+
+def test_role_contracts_limit_references_and_execution_actions():
+    scoped = constrain_reference_ids(Knowledge, "reference_ids", [{"factor_id": "ref-range"}])
+    explanation = {"interpretation": "Rank comparison", "limitations": []}
+    assert scoped.model_validate({**explanation, "reference_ids": ["ref-range"]}).reference_ids
+    with pytest.raises(ValidationError):
+        scoped.model_validate({**explanation, "reference_ids": ["unretrieved"]})
+    with pytest.raises(ValidationError):
+        ExecutionReview(action="evaluate", overruled_issue_ids=(), rationale="Use design ruling")
+    ruling = ExecutionReview(action="retain", overruled_issue_ids=(), rationale="Gates pass")
+    assert ruling.action == "retain"
+
+
+def test_style_premium_uses_only_completed_next_open_returns():
+    rows, assets = 12, 10
+    score = np.broadcast_to(np.arange(assets, dtype=float), (rows, assets))
+    growth = np.linspace(0.97, 1.03, assets)
+    opening = 100 * growth ** np.arange(rows)[:, None]
+    membership = np.ones((rows, assets), dtype=bool)
+    formula = compile_expression("style_premium(market_cap,5)")
+    assert formula.lookback == 6 and formula.required_fields == {"market_cap", "open"}
+    fields = {"market_cap": score, "open": opening}
+    result = evaluate(formula, fields, membership)
+    assert np.isnan(result[:6]).all()
+    assert (result[6:] > 0).all()
+    changed = opening.copy()
+    changed[9:, :5] *= 20
+    revised = evaluate(formula, {**fields, "open": changed}, membership)
+    np.testing.assert_allclose(result[:9], revised[:9], equal_nan=True)
+
+
+@pytest.mark.parametrize(
+    "expression",
+    (
+        "ic_weight(rank(market_cap),5,20)",
+        "rolling_ridge(rank(market_cap),rank(volume),rank(close),5,20)",
+    ),
+)
+def test_adaptive_signals_use_only_settled_labels(expression):
+    rows, assets = 60, 10
+    rank = np.arange(assets, dtype=float)
+    growth = np.linspace(0.97, 1.03, assets)
+    opening = 100 * growth ** np.arange(rows)[:, None]
+    fields = {
+        "open": opening,
+        "market_cap": np.broadcast_to(rank, opening.shape),
+        "volume": np.broadcast_to(rank[::-1], opening.shape),
+        "close": np.broadcast_to(np.roll(rank, 3), opening.shape),
+    }
+    membership = np.ones(opening.shape, dtype=bool)
+    formula = compile_expression(expression)
+    assert formula.lookback == 25 and "open" in formula.required_fields
+    result = evaluate(formula, fields, membership)
+    np.testing.assert_allclose(result[:6], 0)
+    assert pearson_rows(result[30:], fields["market_cap"][30:]).min() > 0.95
+
+    cutoff = 38
+    prefix = {name: values[:cutoff] for name, values in fields.items()}
+    shorter = evaluate(formula, prefix, membership[:cutoff])
+    np.testing.assert_allclose(result[:cutoff], shorter)
+    opening[cutoff:] = opening[cutoff:, ::-1]
+    revised = evaluate(formula, fields, membership)
+    np.testing.assert_allclose(result[:cutoff], revised[:cutoff])
+    assert not np.allclose(result[-1], revised[-1])
 
 
 def test_safe_dsl_known_values_and_future_prefix_invariance():
@@ -96,7 +162,9 @@ def test_operator_golden_values(expression, expected):
 
 
 @pytest.mark.parametrize(
-    "card", [c for c in cards() if c["status"] == "implemented"], ids=lambda c: c["factor_id"]
+    "card",
+    [c for c in cards(CLOSE_ADV) if c["status"] == "implemented"],
+    ids=lambda c: c["factor_id"],
 )
 def test_every_translated_formula_is_causal(card):
     rng = np.random.default_rng(7)
@@ -104,6 +172,8 @@ def test_every_translated_formula_is_causal(card):
         f: 10 + rng.random((300, 10))
         for f in ("open", "close", "high", "low", "volume", "market_cap")
     }
+    for level in ("sector", "industry", "subindustry"):
+        fields[level] = np.broadcast_to(np.arange(10) % 3, (300, 10)).astype(float)
     member = np.ones((300, 10), dtype=bool)
     before = evaluate(compile_expression(card["expression"]), fields, member)
     future = {k: v.copy() for k, v in fields.items()}
@@ -128,10 +198,77 @@ def test_neutralization_uses_the_same_paired_universe_and_invalid_root_is_missin
     assert np.isnan(invalid).all()
 
 
+def test_industry_neutralization_uses_current_member_groups():
+    x = np.array([[2.0, 4.0, 6.0, 8.0, 10.0], [2.0, 4.0, 6.0, 8.0, 10.0]])
+    group = np.array([[1.0, 1.0, 2.0, 2.0, np.nan], [1.0, 2.0, 1.0, 2.0, 2.0]])
+    member = np.array([[True, True, True, False, True], [True, True, True, True, False]])
+    result = evaluate(
+        compile_expression("indneutralize(close,subindustry)"),
+        {"close": x, "subindustry": group},
+        member,
+    )
+    np.testing.assert_allclose(result, [[-1, 1, 0, np.nan, np.nan], [-2, -2, 2, 2, np.nan]])
+    with pytest.raises(ValueError, match="requires sector"):
+        compile_expression("indneutralize(close,open)")
+    with pytest.raises(ValueError, match="invalid formula syntax"):
+        compile_expression("rank(close")
+
+
+def test_market_move_scaled_uses_only_point_in_time_returns_and_eligibility():
+    close = np.array(
+        [[100.0, 100.0, 100.0], [110.0, 100.0, 100.0], [132.0, 100.0, 60.0], [110.0, 90.0, 55.0]]
+    )
+    eligible = np.ones(close.shape, dtype=bool)
+    eligible[2, 2] = False
+    f = compile_expression("market_move_scaled(2,2)")
+    a = evaluate(f, {"open": close}, np.ones_like(eligible), eligibility=eligible)
+    expected = (0.1 / 3 + 0.2 / 2) / ((0.2 / 2 - 0.1 / 3) / 2 * np.sqrt(2.0))
+    assert a[2, 0] == pytest.approx(expected)
+    close[3] *= 3
+    b = evaluate(f, {"open": close}, np.ones_like(eligible), eligibility=eligible)
+    np.testing.assert_array_equal(a[:3], b[:3])
+    assert f.required_fields == {"open"}
+    assert f.lookback == 2
+
+
+def test_target_shortlist_rejects_validation_as_training(tmp_path):
+    from research_layer.discovery.target import read_training_shortlist
+
+    path = tmp_path / "shortlist.json"
+    contents = {
+        "horizon": 20,
+        "target_rank_ic": 0.05,
+        "train_windows": [["2001-01-01", "2019-12-01"]],
+        "candidates": [
+            {
+                "theme": "Reversal",
+                "expression": "rank(-ret(close,20))",
+                "control_expression": "rank(-ret(close,5))",
+            }
+        ],
+    }
+    p = DiscoveryPolicy(horizon=20, min_rank_ic=0.05)
+    path.write_text(json.dumps(contents))
+    assert read_training_shortlist(path, p) == contents["candidates"]
+    contents["train_windows"][0][1] = "2020-01-01"
+    path.write_text(json.dumps(contents))
+    with pytest.raises(ValueError, match="only registered training dates"):
+        read_training_shortlist(path, p)
+
+
 def test_catalogue_is_complete_and_exclusions_are_not_performance_based():
     items = cards()
     assert [c["number"] for c in items] == list(range(1, 102))
-    assert sum(c["status"] == "implemented" for c in items) == 39
+    assert sum(c["status"] == "implemented" for c in items) == 42
+    proxy = cards(CLOSE_ADV)
+    assert sum(c["status"] == "implemented" for c in proxy) == 58
+    assert all(
+        "observed_vwap" in c["exclusion_reasons"]
+        for c in proxy
+        if "vwap" in c["original_formula"].lower()
+    )
+    no_group = {c["number"]: c for c in cards(classification_fields=())}
+    assert no_group[48]["exclusion_reasons"] == ["dated_classification:subindustry"]
     assert all(c["exclusion_reasons"] for c in items if c["status"] == "excluded")
     assert all("vwap" not in c["required_fields"] for c in items if c["status"] == "implemented")
 
@@ -317,7 +454,7 @@ def fixture_benchmark(root, policy, snapshot="snapshot", prefix="prefix", valida
         rows.append(
             {
                 "factor_id": key,
-                "expression": f"close+{i}",
+                "expression": f"open*close+{i}",
                 "direction": 1,
                 "status": "included",
                 "metrics": {
@@ -464,6 +601,152 @@ async def test_three_batch_orchestration_and_one_time_final_release(tmp_path, mo
         final_test("unused", bench, output)
 
 
+async def test_lane_rejects_long_formulas_before_debate_or_execution(tmp_path, monkeypatch):
+    from research_layer.discovery import study
+
+    bench, out = tmp_path / "benchmark", tmp_path / "study"
+    fixture_benchmark(bench, DiscoveryPolicy(min_similarity_days=3))
+    monkeypatch.setattr(study, "Evaluator", FakeEvaluator)
+    provider = ScriptedDiscovery()
+    result = await run_study(
+        "unused",
+        bench,
+        out,
+        provider,
+        pilot=True,
+        study_context={"research_theme": "Trend persistence", "max_expression_chars": 5},
+    )
+    assert not result["candidates"]
+    assert "discovery_challenge" not in provider.operations
+    assert not (out / "execution/ledgers").exists()
+    proposals = [
+        call["payload"]
+        for path in (out / "calls").glob("*-input.json")
+        if (call := json.loads(path.read_bytes()))["operation"] == "discovery_propose"
+    ]
+    assert proposals and all(row["max_expression_chars"] == 5 for row in proposals)
+    assert all(row["research_theme"] == "Trend persistence" for row in proposals)
+
+
+async def test_pilot_preserves_the_chain_and_sends_compact_measured_feedback(tmp_path, monkeypatch):
+    from research_layer.discovery import study
+
+    bench, out = tmp_path / "benchmark", tmp_path / "study"
+    fixture_benchmark(bench, DiscoveryPolicy(min_similarity_days=3))
+    monkeypatch.setattr(study, "Evaluator", FakeEvaluator)
+    provider = ScriptedDiscovery()
+    result = await run_study("unused", bench, out, provider, pilot=True)
+    assert result["study_context"]["schedule"] == {"batches": 1, "candidates_per_batch": 1}
+    assert len(result["candidates"]) == 1
+    assert provider.operations == [
+        "discovery_scope",
+        "discovery_seed",
+        "discovery_knowledge",
+        "discovery_propose",
+        "discovery_challenge",
+        "discovery_review",
+        "discovery_design",
+        "discovery_review",
+    ]
+    calls = sorted((out / "calls").glob("*-input.json"))
+    payload = json.loads(calls[-1].read_bytes())["payload"]
+    assert payload["result"]["primary"]["validation"]["rank_ic"] == 0.03
+    assert payload["result"]["control"]["validation"]["rank_ic"] == 0.03
+    assert "similarity" not in payload["result"]
+    assert payload["result"]["validation_rank_ic_comparison"] == {
+        "train_selected_baseline_id": "alpha001",
+        "primary_minus_baseline": pytest.approx(0.025),
+    }
+    assert payload["result"]["nearest_training_reference"]["reference_id"].startswith("alpha")
+    assert "test" not in payload["policy"]
+    full = json.loads((out / "results/b1-c1-r1.json").read_bytes())
+    assert full["similarity"] and full["experience"]
+
+
+@pytest.mark.parametrize("shortlist_only", [False, True])
+async def test_described_shortlist_preserves_plan_and_registered_caveats(
+    tmp_path, monkeypatch, shortlist_only
+):
+    from research_layer.discovery import study
+
+    class LockedDiscovery(ScriptedDiscovery):
+        async def generate(self, request):
+            operation = request.operation
+            if operation == "discovery_propose":
+                assert request.response_type.__name__ == "FrozenProposalAssessment"
+                return ModelResponse(
+                    json.dumps(
+                        {"source_factor_ids": [], "expected_improvement": "Test the switch"}
+                    ),
+                    1,
+                    1,
+                )
+            if operation == "discovery_design":
+                assert request.response_type.__name__ == "FrozenDesignAssessment"
+                return ModelResponse(
+                    json.dumps(
+                        {
+                            "rationale": "Register exact pair",
+                            "caveats": ["Industry classifications are provisional."],
+                        }
+                    ),
+                    1,
+                    1,
+                )
+            return await super().generate(request)
+
+    bench, out = tmp_path / "benchmark", tmp_path / "study"
+    fixture_benchmark(bench, DiscoveryPolicy(horizon=20, min_rank_ic=0.02, min_similarity_days=3))
+    monkeypatch.setattr(study, "Evaluator", FakeEvaluator)
+    prior = {
+        "theme": "Frozen branch",
+        "expression": "where(market_move_scaled(20,126)<-1,rank(-ret(close,20)),rank(-close))",
+        "control_expression": "rank(-close)",
+        "mechanism": "Switch between weakness and price ranks.",
+        "ablation": "Remove the market-state switch.",
+        "validation_informed_round": True,
+    }
+    provider = LockedDiscovery()
+    result = await run_study(
+        "unused",
+        bench,
+        out,
+        provider,
+        pilot=not shortlist_only,
+        training_shortlist=[prior],
+        stop_on_target=not shortlist_only,
+        study_context={"shortlist_only": shortlist_only},
+    )
+    assert provider.operations.count("discovery_seed") == 1
+    (measured,) = result["candidates"]
+    assert measured["expression"] == prior["expression"]
+    assert measured["control_expression"] == prior["control_expression"]
+    assert measured["mechanism"] == prior["mechanism"]
+    assert result["study_context"]["validation_informed_development"] is True
+    plan = json.loads((out / "plans" / "b1-c1-r1.json").read_bytes())
+    assert plan["design"]["extra_required_capabilities"] == []
+    assert "Industry classifications are provisional." in plan["design"]["rationale"]
+
+
+async def test_bad_role_output_isolated_to_its_candidate_slot(tmp_path, monkeypatch):
+    from research_layer.discovery import study
+
+    class FailsFirstProposal(ScriptedDiscovery):
+        async def generate(self, request):
+            payload = json.loads(request.payload_json)
+            if request.operation == "discovery_propose" and payload["candidate_id"] == "b1-c1-r1":
+                raise InvalidResponse("first proposal cannot be decoded")
+            return await super().generate(request)
+
+    bench, out = tmp_path / "benchmark", tmp_path / "study"
+    fixture_benchmark(bench, DiscoveryPolicy(min_similarity_days=3))
+    monkeypatch.setattr(study, "Evaluator", FakeEvaluator)
+    result = await run_study("unused", bench, out, FailsFirstProposal())
+    assert len(result["candidates"]) == 14
+    record = next(r for r in Memory(out / "memory").records() if r["candidate_id"] == "b1-c1-r1")
+    assert record["status"] == "technical_failure"
+
+
 async def test_v2_full_workflow_and_test_mark_allow_negative_reported_metrics(
     tmp_path, monkeypatch
 ):
@@ -486,7 +769,15 @@ async def test_v2_full_workflow_and_test_mark_allow_negative_reported_metrics(
     assert release["policy"]["require_positive_net_return"] is False
     assert all(r["quality"]["passed"] for r in release["candidates"])
     report = final_test("unused", bench, output)
-    assert release["study_context"] == report["study_context"] == context
+    assert (
+        release["study_context"]
+        == report["study_context"]
+        == {
+            **context,
+            "schedule": {"batches": 3, "candidates_per_batch": 5},
+            "pilot": False,
+        }
+    )
     assert all("factor_id" in row for row in report["baselines"])
     assert report["feeds_development"] is False
     assert all(r["test_mark"] == "qualified" for r in report["candidates"])
@@ -753,6 +1044,12 @@ def test_real_ledger_adapter_and_prefix_guard(tmp_path):
     assert result["metrics"]["validation"]["comparable"]
     assert result["metrics"]["validation"]["rank_ic_ir"] is not None
     assert (tmp_path / "out/ledgers/candidate/validation/trades.json").exists()
+    h20 = Evaluator(root, tmp_path / "out-20d", p.model_copy(update={"horizon": 20}))
+    long_formula = "+".join(["rank(-ret(close,5))"] * 19)
+    assert len(long_formula) > 300
+    long_result, _ = h20.assess(long_formula, identity="long-formula")
+    assert long_result["metrics"]["validation"]["comparable"]
+    assert (tmp_path / "out-20d/ledgers/long-formula/validation/trades.json").exists()
     # The new interpreter preserves the old core on a shared input universe.
     from execution_layer.dsl import compile_formula
     from execution_layer.dsl import evaluate as legacy_evaluate

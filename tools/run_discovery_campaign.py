@@ -13,6 +13,7 @@ from pydantic import Field, create_model
 
 from execution_layer.protocol import canonical
 from research_layer.discovery.memory import Memory
+from research_layer.discovery.policy import DEFAULT_DISCOVERY_MODEL, glm_discovery_limits
 from research_layer.discovery.study import run_study
 from research_layer.history import HistoryIndex
 from research_layer.hkust import DEFAULT_HKUST_MODEL, hkust_from_env
@@ -35,7 +36,7 @@ def main():
     parser.add_argument("--history-index", type=Path)
     parser.add_argument("--memory", type=Path, action="append", default=[])
     parser.add_argument("--resume-source", type=Path)
-    parser.add_argument("--model", default=DEFAULT_HKUST_MODEL)
+    parser.add_argument("--model", default=DEFAULT_DISCOVERY_MODEL)
     parser.add_argument("--challenge-reasoning", choices=("none", "low", "medium", "high"))
     parser.add_argument("--constrain-knowledge-references", action="store_true")
     parser.add_argument("--evidence-cache-source", type=Path)
@@ -132,17 +133,31 @@ def main():
         history_file = logs / f"{output.name}-initial-history.json"
         with history_file.open("x", encoding="utf-8") as stream:
             json.dump(history, stream, ensure_ascii=False, indent=2)
-    limits = RunLimits(
-        max_calls=500 - debited_calls,
-        max_total_tokens=6000000 - debited_tokens,
-        max_output_tokens=32000,
-        run_timeout_seconds=7200,
-        call_timeout_seconds=300,
+    is_glm = args.model == DEFAULT_DISCOVERY_MODEL
+    limits = (
+        glm_discovery_limits()
+        if is_glm
+        else RunLimits(
+            max_calls=500,
+            max_total_tokens=6000000,
+            max_output_tokens=32000,
+            run_timeout_seconds=7200,
+            call_timeout_seconds=300,
+        )
     )
-    operation_modes = {"discovery_design": "schema"}
+    limits = RunLimits.model_validate(
+        {
+            **limits.model_dump(),
+            "max_calls": limits.max_calls - debited_calls,
+            "max_total_tokens": limits.max_total_tokens - debited_tokens,
+        }
+    )
+    operation_modes = {"discovery_design": "schema"} if args.model == DEFAULT_HKUST_MODEL else {}
     if args.constrain_knowledge_references:
         operation_modes["discovery_knowledge"] = "schema"
-    provider = hkust_from_env(args.model, timeout_seconds=285, operation_json_modes=operation_modes)
+    provider = hkust_from_env(
+        args.model, timeout_seconds=75 if is_glm else 285, operation_json_modes=operation_modes
+    )
     constraint_path = logs / f"{output.name}-provider-constraints.jsonl"
     if args.constrain_knowledge_references:
         provider.audit_settings["knowledge_reference_constraint"] = (

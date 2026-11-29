@@ -22,12 +22,36 @@ from .contracts import ArtifactRef, DataCatalog, Sha256
 from .protocol import canonical, digest
 
 FIELDS = frozenset(COLUMN_MAP.values())
-CLASSIFICATIONS = frozenset({"industry", "sector"})
+CLASSIFICATION_COLUMNS = {"sector": "gsector", "industry": "gind", "subindustry": "gsubind"}
+CLASSIFICATIONS = frozenset(CLASSIFICATION_COLUMNS)
 PROCESSING_FILE = ".imputation-policy.json"
 
 
 class DataError(ValueError):
     pass
+
+
+def classification_intervals(rows, cutoff):
+    for row in rows:
+        try:
+            left = parse_date(row["indfrom"])
+            right = parse_date(row["indthru"]) if row["indthru"].strip() else date.max
+            if right < left:
+                raise DataError("invalid classification interval")
+            link_start, link_end = (row.get(name, "") or "" for name in ("linkdt", "linkenddt"))
+            if link_start.strip():
+                left = max(left, parse_date(link_start))
+            if link_end.strip():
+                right = min(right, parse_date(link_end))
+            if left <= right and left <= cutoff:
+                yield permno(row["permno"]), left, min(right, cutoff), row
+        except (KeyError, TypeError, AttributeError) as exc:
+            raise DataError("invalid classification interval") from exc
+
+
+def classification_value(row, column):
+    value = (row.get(column) or "").strip()
+    return value if value and value.casefold() not in {"0", "nan", "n/a", "na", "none"} else None
 
 
 def permno(value: str) -> str:
@@ -230,28 +254,19 @@ class CsvDataService:
             return (), (
                 "Optional classification columns are invalid; industry/sector unavailable.",
             )
-        columns = {"industry": "gind", "sector": "gsector"}
-        intervals = {name: {} for name in columns}
-        for row in reader:
-            try:
-                asset, left = permno(row["permno"]), parse_date(row["indfrom"])
-                if left > manifest.research_as_of:
-                    continue
-                right = parse_date(row["indthru"]) if row["indthru"].strip() else date.max
-                if right < left:
-                    raise DataError("invalid classification interval")
-            except (DataError, TypeError, KeyError, AttributeError):
-                return (), (
-                    "Optional classification intervals are invalid; industry/sector unavailable.",
-                )
-            for name, column in columns.items():
-                value = (row.get(column) or "").strip()
-                if value:
-                    intervals[name].setdefault(asset, []).append(
-                        (left, min(right, manifest.research_as_of), value)
-                    )
+        intervals = {name: {} for name in CLASSIFICATIONS}
+        try:
+            for asset, left, right, row in classification_intervals(
+                reader, manifest.research_as_of
+            ):
+                for name, column in CLASSIFICATION_COLUMNS.items():
+                    value = classification_value(row, column)
+                    if value is not None:
+                        intervals[name].setdefault(asset, []).append((left, right, value))
+        except DataError:
+            return (), ("Optional classification intervals are invalid.",)
         available, warnings = [], []
-        for name, assets in intervals.items():
+        for name, assets in sorted(intervals.items()):
             conflicts = 0
             for rows in assets.values():
                 active = []
@@ -430,30 +445,25 @@ class CsvDataService:
                 if high is not None and low is not None and high < low:
                     raise DataError("high is below low")
         classifications = {
-            name: {a: [None] * len(dates) for a in assets} for name in CLASSIFICATIONS
+            name: {a: [None] * len(dates) for a in assets} for name in requested_classifications
         }
         if SECURITY_FILE in entries and not requested_classifications:
             self._read(entries[SECURITY_FILE])
         if SECURITY_FILE in entries and requested_classifications:
             rows = self._rows(entries[SECURITY_FILE], {"permno", "indfrom", "indthru"})
-            for row in rows:
-                asset = permno(row["permno"])
+            for asset, left, right, row in classification_intervals(rows, end):
                 if asset not in assets:
                     continue
-                left = parse_date(row["indfrom"])
-                right = parse_date(row["indthru"]) if row["indthru"].strip() else None
-                if right is not None and right < left:
-                    raise DataError("invalid classification interval")
-                for i, day in enumerate(dates):
-                    if left <= day and (right is None or day <= right):
-                        for name, column in (("industry", "gind"), ("sector", "gsector")):
-                            if name not in requested_classifications:
-                                continue
-                            value = (row.get(column) or "").strip() or None
-                            old = classifications[name][asset][i]
-                            if old is not None and value is not None and old != value:
-                                raise DataError("conflicting classification intervals")
-                            classifications[name][asset][i] = value
+                start_idx = bisect.bisect_left(dates, left)
+                end_idx = bisect.bisect_right(dates, right)
+                for name in requested_classifications:
+                    value = classification_value(row, CLASSIFICATION_COLUMNS[name])
+                    if value is None:
+                        continue
+                    series = classifications[name][asset]
+                    if any(old is not None and old != value for old in series[start_idx:end_idx]):
+                        raise DataError("conflicting classification intervals")
+                    series[start_idx:end_idx] = [value] * (end_idx - start_idx)
         return MarketPanel(dates, fields, membership, classifications, manifest, start, end)
 
     def panel(

@@ -136,6 +136,10 @@ export type FactorMetrics = {
   monotonicity: number | null;
   coverage: number | null;
   signal_dates: number | null;
+  net_return?: number | null;
+  sharpe?: number | null;
+  max_drawdown?: number | null;
+  turnover?: number | null;
 };
 
 export type FactorEntry = {
@@ -164,7 +168,7 @@ export type FactorEntry = {
   yearly_rank_ic: Record<string, number> | null;
   yearly_history?: { year: number; ic: number | null; window: string }[];
   diagnostics?: {
-    daily_ic: { date: string; rank_ic: number; n_pairs: number; n_universe: number; n_factor: number }[];
+    daily_ic: { date: string; rank_ic: number; n_pairs: number; n_universe: number; n_factor?: number }[];
     monthly_ic: { month: string; rank_ic: number; n_days: number; positive_ratio: number }[];
     monthly_stability: { month: string; monotonicity: number | null; n_days: number }[];
     quantile_summary: {
@@ -179,9 +183,9 @@ export type FactorEntry = {
     acf: { lag: number; correlation: number; ci: number }[];
     phases: { phase: number; mean: number; n_days: number }[];
     hac: { lag: number; se: number | null; t: number | null; ci_low: number | null; ci_high: number | null }[];
-    coverage_series: { date: string; n_universe: number; n_factor: number; n_pairs: number }[];
+    coverage_series: { date: string; n_universe: number; n_factor?: number; n_pairs: number }[];
     positive_ratio: number | null;
   };
-  windows?: Record<string, { rank_ic: number | null; ic_ir: number | null; net_quantile_spread: number | null; signal_dates: number | null; window: { start: string; end: string } }>;
+  windows?: Record<string, { rank_ic: number | null; ic_ir: number | null; net_quantile_spread: number | null; net_return?: number | null; signal_dates: number | null; window: { start: string; end: string } }>;
   provenance: Record<string, any>;
 };
