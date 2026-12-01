@@ -3,6 +3,7 @@ import pytest
 from research_layer.discovery.evaluation import percentile, write_json
 from research_layer.discovery.leaderboard import build_leaderboard, comparison
 from research_layer.discovery.policy import DiscoveryPolicy
+from research_layer.discovery.web import overview
 
 
 def test_strict_wins_and_ties_are_not_conflated_with_percentile():
@@ -19,6 +20,51 @@ def test_strict_wins_and_ties_are_not_conflated_with_percentile():
 def test_incomplete_comparisons_do_not_silently_drop_baselines(score, baseline):
     result = comparison(score, baseline)
     assert result["comparable"] is False and result["beats"] is None
+
+
+def test_overview_preserves_alpha101_and_mining_reference_sets(tmp_path):
+    artifacts = tmp_path / "artifacts"
+    policy = DiscoveryPolicy().model_dump(mode="json")
+    archived = {"benchmark_id": "historical-alpha101", "K": 36}
+    updated = {"benchmark_id": "updated-alpha101", "K": 39, "data_profile": "observed"}
+    mining = {"benchmark_id": "mining", "K": 5, "reference_set": "target-controls-v1"}
+    for name, benchmark in (
+        ("alpha101-benchmark-old", archived),
+        ("alpha101-dated-observed-new", updated),
+        ("alpha101-benchmark-controls", mining),
+    ):
+        write_json(artifacts / name / "benchmark.json", benchmark)
+
+    for benchmark, prefix in ((archived, "alpha"), (mining, "ref-")):
+        path = artifacts / "discovery/studies" / benchmark["benchmark_id"]
+        rows = [
+            {
+                "factor_id": f"{prefix}{i:03}",
+                "status": "included",
+                "expression": f"close+{i}",
+                "metrics": {phase: {"rank_ic": 0.01} for phase in ("train", "validation")},
+            }
+            for i in range(benchmark["K"])
+        ]
+        write_json(path / "policy.json", policy)
+        write_json(path / "benchmark.json", {**benchmark, "rows": rows})
+        write_json(
+            path / "results/b1-c1-r1.json",
+            {
+                "candidate_id": "b1-c1-r1",
+                "expression": "rank(open)",
+                "status": "eligible",
+                "metrics": {phase: {"rank_ic": 0.03} for phase in ("train", "validation")},
+            },
+        )
+
+    result = overview(tmp_path)
+    assert {b["benchmark"]["K"] for b in result["benchmarks"]} == {36, 39}
+    evidence = {row["benchmark_id"]: row for row in result["leaderboard"]["rows"]}
+    assert evidence["historical-alpha101"]["benchmark_reference_set"] is None
+    assert evidence["historical-alpha101"]["comparison"]["validation"]["beats"] == 36
+    assert evidence["mining"]["benchmark_reference_set"] == "target-controls-v1"
+    assert evidence["mining"]["comparison"]["validation"]["baseline_count"] == 5
 
 
 def test_restored_attempts_are_deduplicated_and_legacy_test_ids_resolved(tmp_path):

@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from execution_layer.data import CLASSIFICATIONS
+
 FIELDS = {"open", "high", "low", "close", "volume", "market_cap"}
 ROLLING = {
     "mean",
@@ -31,13 +33,19 @@ ARITY = {
     **dict.fromkeys(PAIR, 3),
     **dict.fromkeys(UNARY, 1),
     "neutralize": 2,
+    "indneutralize": 2,
+    "coalesce": 2,
+    "market_move_scaled": 2,
+    "style_premium": 2,
+    "ic_weight": 3,
+    "rolling_ridge": 5,
     "signedpower": 2,
     "minimum": 2,
     "maximum": 2,
     "where": 3,
     "clip": 3,
 }
-OPERATOR_VERSION = "alpha101-array-v2"
+OPERATOR_VERSION = "alpha101-array-v6"
 
 
 @dataclass
@@ -51,7 +59,10 @@ class Formula:
 def compile_expression(expression):
     if len(expression) > 1500:
         raise ValueError("expression too long")
-    tree = ast.parse(re.sub(r"\breturn\s*\(", "ret(", expression), mode="eval")
+    try:
+        tree = ast.parse(re.sub(r"\breturn\s*\(", "ret(", expression), mode="eval")
+    except SyntaxError as exc:
+        raise ValueError("invalid formula syntax") from exc
     fields = set()
     count = 0
 
@@ -61,7 +72,7 @@ def compile_expression(expression):
         if depth > 32 or count > 256:
             raise ValueError("expression complexity limit")
         if isinstance(node, ast.Constant) and type(node.value) in (float, int):
-            if np.isfinite(node.value):
+            if -1e100 <= node.value <= 1e100:
                 return 0
         if isinstance(node, ast.Name) and node.id in FIELDS:
             fields.add(node.id)
@@ -80,8 +91,53 @@ def compile_expression(expression):
             return max(check(node.left, depth + 1), check(node.comparators[0], depth + 1))
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             name = node.func.id
-            if name not in ARITY or node.keywords or len(node.args) != ARITY[name]:
-                raise ValueError("unsupported operator or arity")
+            if name not in ARITY:
+                raise ValueError(f"unsupported operator {name!r}")
+            if node.keywords or len(node.args) != ARITY[name]:
+                raise ValueError(f"{name} requires {ARITY[name]} positional arguments")
+            if name == "market_move_scaled":
+                if any(
+                    not isinstance(arg, ast.Constant)
+                    or type(arg.value) is not int
+                    or not 2 <= arg.value <= 252
+                    for arg in node.args
+                ):
+                    raise ValueError("market_move_scaled windows must be integers in [2,252]")
+                fields.add("open")
+                return max(arg.value for arg in node.args)
+            if name == "indneutralize":
+                group = node.args[1]
+                if not isinstance(group, ast.Name) or group.id not in CLASSIFICATIONS:
+                    raise ValueError("indneutralize requires sector, industry or subindustry")
+                fields.add(group.id)
+                return check(node.args[0], depth + 1)
+            if name == "style_premium":
+                window = node.args[1]
+                if (
+                    not isinstance(window, ast.Constant)
+                    or type(window.value) is not int
+                    or not 5 <= window.value <= 250
+                ):
+                    raise ValueError("style_premium window must be an integer in [5,250]")
+                fields.add("open")
+                return check(node.args[0], depth + 1) + window.value + 1
+            if name in {"ic_weight", "rolling_ridge"}:
+                *signals, horizon, window = node.args
+                if (
+                    not isinstance(horizon, ast.Constant)
+                    or type(horizon.value) is not int
+                    or horizon.value not in {5, 10, 20}
+                    or not isinstance(window, ast.Constant)
+                    or type(window.value) is not int
+                    or not 20 <= window.value <= 135
+                ):
+                    raise ValueError(f"{name} requires horizon 5, 10 or 20 and window in [20,135]")
+                fields.add("open")
+                return (
+                    max(check(signal, depth + 1) for signal in signals)
+                    + horizon.value
+                    + window.value
+                )
             history = max(check(x, depth + 1) for x in node.args)
             if name in ROLLING | PAIR:
                 w = node.args[-1]
@@ -96,7 +152,7 @@ def compile_expression(expression):
         raise ValueError("unsafe or unsupported expression")
 
     lookback = check(tree.body)
-    if not fields:
+    if not fields & FIELDS:
         raise ValueError("constant factor")
     return Formula(expression, tree, frozenset(fields), lookback)
 
@@ -136,8 +192,94 @@ def rolling_sum(x, w):
     return out
 
 
-def evaluate(formula, fields, membership):
+def evaluate(formula, fields, membership, *, eligibility=None):
     shape = membership.shape
+    market_moves = {}
+    eligible = membership if eligibility is None else eligibility
+    forward_returns = {}
+
+    def matured_returns(horizon):
+        # Row s becomes usable at the open on s+horizon+1.
+        if horizon not in forward_returns:
+            price = fields["open"]
+            realized = price[horizon + 1 :] / price[1:-horizon] - 1
+            observed = eligible[: len(realized)] & np.isfinite(realized)
+            forward_returns[horizon] = np.where(observed, realized, np.nan)
+        return forward_returns[horizon]
+
+    def trailing_matured(values, horizon, window):
+        prefix = np.concatenate(
+            [np.zeros((1, *values.shape[1:])), np.cumsum(values, axis=0)], axis=0
+        )
+        end = np.maximum(np.arange(shape[0]) - horizon, 0)
+        return prefix[end] - prefix[np.maximum(end - window, 0)]
+
+    def ic_weight(x, horizon, window):
+        realized = matured_returns(horizon)
+        past = x[: len(realized)]
+        paired = np.isfinite(past) & np.isfinite(realized)
+        ic = pearson_rows(
+            ranks(np.where(paired, past, np.nan)), ranks(np.where(paired, realized, np.nan))
+        )
+        observed = np.isfinite(ic)
+        counts = trailing_matured(observed, horizon, window)
+        totals = trailing_matured(np.where(observed, ic, 0.0), horizon, window)
+        weight = np.divide(totals, counts, out=np.zeros_like(totals), where=counts >= 0.85 * window)
+        return (x - 0.5) * np.clip(weight, -0.08, 0.08)[:, None]
+
+    def rolling_ridge(signals, horizon, window):
+        realized = matured_returns(horizon)
+        historical = [signal[: len(realized)] - 0.5 for signal in signals]
+        paired = np.isfinite(realized) & np.logical_and.reduce([np.isfinite(x) for x in historical])
+        target = np.where(paired, ranks(np.where(paired, realized, np.nan)) - 0.5, 0.0)
+        x = [np.where(paired, signal, 0.0) for signal in historical]
+        n = np.maximum(1, paired.sum(axis=1))
+        cov = np.stack([np.einsum("ta,ta->t", a, b) / n for a in x for b in x], axis=1)
+        cov = trailing_matured(cov, horizon, window).reshape(-1, 3, 3) / window
+        cov += 0.03 * np.eye(3)
+        rhs = np.stack([np.einsum("ta,ta->t", signal, target) / n for signal in x], axis=1)
+        rhs = trailing_matured(rhs, horizon, window) / window
+        weights = np.linalg.solve(cov, rhs[..., None])[..., 0]
+        return sum(
+            (signal - 0.5) * weight[:, None]
+            for signal, weight in zip(signals, weights.T, strict=True)
+        )
+
+    def style_premium(x, window):
+        # A signal at s enters at the next open and its one-day return ends at s+2.
+        price = fields["open"]
+        realized = price[2:] / price[1:-1] - 1
+        paired = membership[:-2] & np.isfinite(x[:-2]) & np.isfinite(realized)
+        ordered = ranks(np.where(paired, x[:-2], np.nan))
+        realized = np.clip(realized, -0.25, 0.25)
+        high, low = ordered > 0.8, ordered < 0.2
+        upper_n, lower_n = high.sum(axis=1), low.sum(axis=1)
+        upper = np.where(high, realized, 0.0).sum(axis=1) / np.maximum(upper_n, 1)
+        lower = np.where(low, realized, 0.0).sum(axis=1) / np.maximum(lower_n, 1)
+        daily = np.full((shape[0], 1), np.nan)
+        daily[2:, 0] = np.where((upper_n >= 2) & (lower_n >= 2), upper - lower, np.nan)
+        mean = rolling_sum(daily, window) / window
+        variance = rolling_sum(daily * daily, window) / window - mean * mean
+        z = mean * np.sqrt(window) / np.sqrt(np.maximum(variance, 1e-8))
+        return np.broadcast_to(np.clip(z / 2, -1, 1), shape)
+
+    def market_move(window, volatility_window):
+        key = (window, volatility_window)
+        if key in market_moves:
+            return market_moves[key]
+        if not market_moves:
+            price = fields["open"]
+            returns = np.vstack([np.full(shape[1], np.nan), price[1:] / price[:-1] - 1])
+            valid = eligible & np.isfinite(returns)
+            count = valid.sum(axis=1)
+            total = np.where(valid, np.clip(returns, -0.5, 0.5), 0.0).sum(axis=1)
+            market_moves[None] = np.divide(total, count, out=np.zeros_like(total), where=count > 0)
+        daily = market_moves[None][:, None]
+        mean = rolling_sum(daily, volatility_window) / volatility_window
+        variance = rolling_sum(daily * daily, volatility_window) / volatility_window - mean * mean
+        move = rolling_sum(daily, window) / np.sqrt(np.maximum(variance, 1e-12) * window)
+        market_moves[key] = np.broadcast_to(move, shape)
+        return market_moves[key]
 
     def matrix(x):
         return np.full(shape, x, dtype=float) if np.isscalar(x) else x
@@ -207,6 +349,8 @@ def evaluate(formula, fields, membership):
             }[type(n.ops[0])](a, b)
             return np.where(np.isfinite(a) & np.isfinite(b), value.astype(float), np.nan)
         name = n.func.id
+        if name == "market_move_scaled":
+            return market_move(*(arg.value for arg in n.args))
         args = [ev(a) for a in n.args]
         x = matrix(args[0])
         if name in ROLLING:
@@ -229,6 +373,17 @@ def evaluate(formula, fields, membership):
         elif name == "scale":
             v = np.where(membership, x, np.nan)
             result = v / np.nansum(np.abs(v), axis=1)[:, None]
+        elif name == "indneutralize":
+            group = args[1]
+            result = np.full(shape, np.nan)
+            valid = membership & np.isfinite(x) & np.isfinite(group)
+            for i, row in enumerate(valid):
+                if not row.any():
+                    continue
+                values = x[i, row]
+                _, codes = np.unique(group[i, row], return_inverse=True)
+                means = np.bincount(codes, weights=values) / np.bincount(codes)
+                result[i, row] = values - means[codes]
         elif name == "neutralize":
             pair = membership & np.isfinite(x) & np.isfinite(matrix(args[1]))
             a, b = (
@@ -242,6 +397,16 @@ def evaluate(formula, fields, membership):
                     continue
                 design = np.column_stack([np.ones(ix.sum()), b[i, ix]])
                 result[i, ix] = a[i, ix] - design @ np.linalg.lstsq(design, a[i, ix], rcond=None)[0]
+        elif name == "coalesce":
+            result = np.where(np.isfinite(x), x, args[1])
+        elif name == "style_premium":
+            result = style_premium(x, int(args[1]))
+        elif name == "ic_weight":
+            result = ic_weight(x, int(args[1]), int(args[2]))
+        elif name == "rolling_ridge":
+            result = rolling_ridge(
+                [matrix(signal) for signal in args[:3]], int(args[3]), int(args[4])
+            )
         elif name == "where":
             result = np.where(np.isfinite(x), np.where(x != 0, args[1], args[2]), np.nan)
         elif name == "clip":

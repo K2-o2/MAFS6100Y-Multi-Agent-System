@@ -106,6 +106,11 @@ function FactorReport({
       : 'performance',
   );
   const diagnostics = factor.diagnostics;
+  const mined = factor.provenance?.engine === 'discovery-c6-c7';
+  const studyLink = `?view=pipeline&study=${encodeURIComponent(factor.run_id)}`;
+  const windowLabel = (label: string) => mined && label === 'decay'
+    ? (factor.provenance.independent_final_test ? 'Independent test' : 'Historical review')
+    : (WINDOW_LABEL[label] ?? label);
   const daily = diagnostics?.daily_ic ?? [];
   const yearly = yearlyRows(factor);
   const quantileMeans = factor.quantile_mean_returns ?? [];
@@ -127,11 +132,12 @@ function FactorReport({
     Math.max(0, percentileLow - percentilePadding),
     Math.min(1, percentileHigh + percentilePadding),
   ];
-  const coverageValues = (diagnostics?.coverage_series ?? []).flatMap((row) => [
+  const coverageSeries = diagnostics?.coverage_series ?? [];
+  const coverageValues = coverageSeries.flatMap((row) => [
     row.n_universe,
     row.n_factor,
     row.n_pairs,
-  ]);
+  ]).filter((value): value is number => value != null);
   const coverageLow = coverageValues.length ? Math.min(...coverageValues) : 0;
   const coverageHigh = coverageValues.length ? Math.max(...coverageValues) : 1;
   const coveragePadding = Math.max(2, (coverageHigh - coverageLow) * 0.2);
@@ -150,7 +156,7 @@ function FactorReport({
       x: yearly.map((row) => String(row.year)),
       y: yearly.map((row) => row.ic ?? NaN),
       marker: { color: yearly.map((row) => WINDOW_COLOR[row.window] ?? '#2f7d68') },
-      customdata: yearly.map((row) => WINDOW_LABEL[row.window] ?? row.window),
+      customdata: yearly.map((row) => windowLabel(row.window)),
       hovertemplate: '%{x} · %{customdata}<br>Rank IC %{y:.4f}<extra></extra>',
     },
   ];
@@ -278,14 +284,14 @@ function FactorReport({
       name: 'universe',
       line: { color: '#b0bbb5', width: 1 },
     },
-    {
+    ...(coverageSeries.some((row) => row.n_factor != null) ? [{
       type: 'scatter',
       mode: 'lines',
-      x: (diagnostics?.coverage_series ?? []).map((row) => row.date),
-      y: (diagnostics?.coverage_series ?? []).map((row) => row.n_factor),
+      x: coverageSeries.map((row) => row.date),
+      y: coverageSeries.map((row) => row.n_factor ?? null),
       name: 'factor',
       line: { color: '#408780', width: 1.5 },
-    },
+    } as Data] : []),
     {
       type: 'scatter',
       mode: 'lines',
@@ -319,7 +325,7 @@ function FactorReport({
           </div>
           <div className="factor-report-sub">
             {factor.horizon_tier ? `${factor.horizon_tier} · ` : ''}H{factor.horizon_days} ·{' '}
-            {factor.direction} · {factor.quantiles ?? quantileMeans.length} quantiles ·{' '}
+            {factor.direction} · {quantileMeans.length > 0 && `${factor.quantiles ?? quantileMeans.length} quantiles · `}
             {factor.provenance?.engine ?? 'sandbox'}
           </div>
         </div>
@@ -359,13 +365,13 @@ function FactorReport({
           <strong>{num(factor.metrics.ic_ir, 3)}</strong>
         </div>
         <div className="fmetric">
-          <span>HAC t</span>
-          <strong>{num(hac?.t, 2)}</strong>
+          <span>{mined ? 'Sharpe' : 'HAC t'}</span>
+          <strong>{num(mined ? factor.metrics.sharpe : hac?.t, 2)}</strong>
         </div>
         <div className="fmetric">
-          <span>95% CI</span>
+          <span>{mined ? 'Max drawdown' : '95% CI'}</span>
           <strong className="small">
-            {num(hac?.ci_low, 4)} ~ {num(hac?.ci_high, 4)}
+            {mined ? pct(factor.metrics.max_drawdown) : `${num(hac?.ci_low, 4)} ~ ${num(hac?.ci_high, 4)}`}
           </strong>
         </div>
         <div className="fmetric">
@@ -373,12 +379,12 @@ function FactorReport({
           <strong>{pct(diagnostics?.positive_ratio, 1)}</strong>
         </div>
         <div className="fmetric">
-          <span>Net spread</span>
-          <strong>{pct(factor.metrics.net_quantile_spread)}</strong>
+          <span>{mined ? 'Net return' : 'Net spread'}</span>
+          <strong>{pct(mined ? factor.metrics.net_return : factor.metrics.net_quantile_spread)}</strong>
         </div>
         <div className="fmetric">
-          <span>Monotonicity</span>
-          <strong>{num(factor.metrics.monotonicity, 2)}</strong>
+          <span>{mined ? 'Turnover' : 'Monotonicity'}</span>
+          <strong>{mined ? pct(factor.metrics.turnover) : num(factor.metrics.monotonicity, 2)}</strong>
         </div>
         <div className="fmetric">
           <span>Coverage</span>
@@ -392,16 +398,16 @@ function FactorReport({
             <span>window</span>
             <span>IC</span>
             <span>ICIR</span>
-            <span>Net</span>
+            <span>{mined ? 'Net return' : 'Net'}</span>
           </div>
           {windowNames.map((name) => {
             const item = factor.windows![name];
             return (
               <div className="fw-row" key={name}>
-                <span className="fw-label">{WINDOW_LABEL[name]}</span>
+                <span className="fw-label">{windowLabel(name)}</span>
                 <span>{num(item.rank_ic, 4)}</span>
                 <span>{num(item.ic_ir, 2)}</span>
-                <span>{pct(item.net_quantile_spread)}</span>
+                <span>{pct(mined ? item.net_return : item.net_quantile_spread)}</span>
               </div>
             );
           })}
@@ -443,7 +449,7 @@ function FactorReport({
             {windowNames.map((name) => (
               <span key={name}>
                 <i style={{ background: WINDOW_COLOR[name] }} />
-                {WINDOW_LABEL[name]}
+                {windowLabel(name)}
               </span>
             ))}
           </div>
@@ -463,10 +469,10 @@ function FactorReport({
             <Chart data={dailyData} height={240} layout={dateLayout} />
           </div>
         )}
-        <div className="factor-chart">
+        {(!mined || quantileMeans.length > 0) && <div className="factor-chart">
           <h3>Quantile forward returns · {factor.quantiles ?? quantileMeans.length}</h3>
           <Chart data={quantileData} height={230} layout={percentLayout} />
-        </div>
+        </div>}
         {excess.some((value) => value != null) && (
           <div className="factor-chart">
             <h3>Layer excess vs universe</h3>
@@ -577,7 +583,9 @@ function FactorReport({
         <div>
           <dt>source</dt>
           <dd>
-            {factor.run_id === 'sandbox-screen' ? (
+            {mined ? (
+              <a className="link" href={studyLink}>{factor.run_id}</a>
+            ) : factor.run_id === 'sandbox-screen' ? (
               <span>sandbox screen</span>
             ) : onOpenRun ? (
               <button className="link" onClick={() => onOpenRun(factor.run_id)}>
@@ -599,6 +607,10 @@ function FactorReport({
           <dt>signal dates</dt>
           <dd>{factor.metrics.signal_dates ?? '—'}</dd>
         </div>
+        {typeof factor.provenance?.reviewed_rank_ic_floor === 'number' && <div>
+          <dt>reviewed RankIC floor</dt>
+          <dd>{num(factor.provenance.reviewed_rank_ic_floor, 4)}</dd>
+        </div>}
         <div>
           <dt>saved</dt>
           <dd>{shortDate(factor.created)}</dd>
@@ -607,6 +619,8 @@ function FactorReport({
 
       {factor.notes && <p className="factor-note">{factor.notes}</p>}
         </>
+      ) : mined ? (
+        <a className="link" href={studyLink}>Open recorded debate in Mining Pipeline</a>
       ) : (
         <InlineDebate runId={factor.run_id} onOpenRun={onOpenRun} />
       )}

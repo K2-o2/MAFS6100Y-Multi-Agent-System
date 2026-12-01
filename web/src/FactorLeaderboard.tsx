@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { benchmarkLabel } from './discoveryPresentation';
 
 export type Phase = 'train' | 'validation' | 'test';
 export type MetricValues = { rank_ic?: number | null; ic?: number | null; ic_ir?: number | null;
@@ -10,8 +11,9 @@ export type Comparison = { comparable: boolean; baseline_count: number; beats: n
 export type Factor = { factor_key: string; study_id: string; logical_study_id: string; candidate_id: string;
   theme: string; expression: string; control_expression?: string; mechanism: string;
   direction?: number | null;
+  benchmark_id?: string | null; benchmark_reference_set?: string | null;
   source_factor_ids: string[]; development_status: string; original_result_status: string;
-  policy: { version: string; min_percentile?: number; similarity_limit?: number | null;
+  policy: { version: string; horizon?: number; min_percentile?: number; similarity_limit?: number | null;
     train?: { start: string; end: string };
     validation?: { start: string; end: string }; test?: { start: string; end: string } };
   metrics: Record<Phase, Metrics | null>;
@@ -67,7 +69,7 @@ export function FactorLeaderboard({ data, studyStates = {} }: {
   return <section className="panel" style={{ padding: 24 }}>
     <h2>Factor leaderboard</h2>
     <p>{all.length} measured versions · {all.filter(r => r.development_status === 'development_selected').length} development-selected · {all.filter(r => r.development_status === 'development_selected' && r.policy.version.endsWith('v2')).length} selected under v2</p>
-    <p>Wins count strictly higher mean RankIC against comparable Alpha101 implementations in the same period. Ties are separate. This is not a comparison against all 101 published formulas.</p>
+    <p>Wins count strictly higher mean RankIC against each study’s frozen reference set in the same period. Ties are shown separately.</p>
     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end', marginBottom: 16 }}>
       <label>Show metrics for<br /><select aria-label="Leaderboard performance period" value={phase} onChange={e => setPhase(e.target.value as Phase)}>
         <option value="train">Training</option><option value="validation">Validation</option><option value="test">Test / historical review</option>
@@ -84,23 +86,23 @@ export function FactorLeaderboard({ data, studyStates = {} }: {
       <button type="button" onClick={download} disabled={!rows.length}>Download JSON</button>
     </div>
     <p>Showing {rows.length} measured versions matching these filters. Recovery attempts are counted once.</p>
-    <p>Order is fixed by validation RankIC. Net returns include 1 bps one-way cost. Qualification under v2 does not require profitability.</p>
+    <p>Order is fixed by validation RankIC. Net returns include 1 bps one-way cost. Each study uses its frozen qualification rules.</p>
     {!rows.length && <p>No measured factors match this filter yet. In-progress candidates appear after their registered backtest completes.</p>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, margin: '16px 0' }}>
       {rows.slice(0, 3).map(r => <article key={r.factor_key} style={{ padding: 16, border: '1px solid #dbe5df', borderRadius: 10 }}>
         <strong>{r.candidate_id}</strong><p>{r.theme}</p>
-        <p style={{ fontSize: 24, margin: '10px 0' }}>{wins(r.comparison[phase])} <small>Alpha101 beaten</small></p>
+        <p style={{ fontSize: 24, margin: '10px 0' }}>{wins(r.comparison[phase])} <small>{benchmarkLabel(r)} beaten</small></p>
         <p>RankIC {fmt(r.metrics[phase]?.rank_ic)} · Net {pct(r.metrics[phase]?.net_return)}</p>
         <small>{stage(r, studyStates[r.study_id])}</small>
       </article>)}
     </div>
     <div style={{ overflowX: 'auto' }}><table style={{ minWidth: 1200 }}>
-      <thead><tr><th>Factor</th><th>Admission</th><th>Mean RankIC</th><th>Alpha101 beaten</th><th>Percentile</th><th>Net return</th><th>Sharpe</th><th>Max drawdown</th><th>Training similarity</th><th>Evaluation</th></tr></thead>
+      <thead><tr><th>Factor</th><th>Admission</th><th>Mean RankIC</th><th>Baselines beaten</th><th>Percentile</th><th>Net return</th><th>Sharpe</th><th>Max drawdown</th><th>Training similarity</th><th>Evaluation</th></tr></thead>
       <tbody>{rows.map(r => {
         const m = r.metrics[phase]; const c = r.comparison[phase];
         return <tr key={r.factor_key}>
           <td style={{ minWidth: 220, maxWidth: 280 }}><strong>{r.candidate_id}</strong><br /><small>{r.theme}</small><br /><small>{r.logical_study_id}</small></td>
-          <td>{stage(r, studyStates[r.study_id])}</td><td>{fmt(m?.rank_ic)}</td><td>{wins(c)}
+          <td>{stage(r, studyStates[r.study_id])}</td><td>{fmt(m?.rank_ic)}</td><td>{wins(c)}<br /><small>{benchmarkLabel(r)}</small>
             {c?.comparable && <><br /><meter min={0} max={c.baseline_count} value={c.beats ?? 0}
               aria-label={`${r.candidate_id} strictly beats ${c.beats} of ${c.baseline_count} baselines`} /></>}
           </td><td>{fmt(c?.percentile, 2)}</td>
@@ -124,14 +126,15 @@ export function FactorEvidence({ factor: r, phase }: { factor: Factor; phase: Ph
       <p>{r.mechanism}</p>
       <p>Frozen policy: {r.policy.version} · Benchmark percentile ≥ {r.policy.min_percentile ?? '—'} · Training similarity &lt; {r.policy.similarity_limit ?? '—'}. Original result: {r.original_result_status}.</p>
       <p>Training: {r.policy.train?.start} to {r.policy.train?.end} · Validation: {r.policy.validation?.start} to {r.policy.validation?.end} · Test/review: {r.policy.test?.start} to {r.policy.test?.end}</p>
-      <p>Portfolio: top/bottom stock deciles; 10% NAV long and 10% NAV short; five-day rebalancing; 1 bps one-way actual-notional cost.</p>
+      <p>Portfolio: top/bottom stock deciles with 10% NAV per leg and rebalancing every {r.policy.horizon ?? 5} trading days. One-way actual-notional cost is 1 bps.</p>
+      <p>Frozen comparison set: {benchmarkLabel(r)}.</p>
       <p>Expression</p><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.expression}</pre>
       <p>Training-frozen direction: {r.direction ?? '—'} · Effective signal = direction × registered expression. A negative direction reverses the raw expression.</p>
       <p>Registered control</p><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.control_expression ?? '—'}</pre>
       <p>Source references: {r.source_factor_ids.join(', ') || 'None registered'} · Nearest training reference: {r.nearest_reference_id ?? '—'}</p>
       <p>Similarity is the training-period mean of daily absolute cross-sectional Spearman correlations. The displayed maximum is across the reference set available when this version was evaluated. Batch selection separately checks redundancy among the batch's candidates.</p>
       <div style={{ overflowX: 'auto' }}><table style={{ minWidth: 1100 }}>
-        <thead><tr><th>Period</th><th>Pearson IC</th><th>RankIC</th><th>ICIR</th><th>RankICIR</th><th>Net return</th><th>Sharpe</th><th>Max drawdown</th><th>Mean daily turnover</th><th>Alpha101 beaten</th></tr></thead>
+        <thead><tr><th>Period</th><th>Pearson IC</th><th>RankIC</th><th>ICIR</th><th>RankICIR</th><th>Net return</th><th>Sharpe</th><th>Max drawdown</th><th>Mean daily turnover</th><th>Baselines beaten</th></tr></thead>
         <tbody>{(['train', 'validation', 'test'] as Phase[]).map(p => {
           const m = r.metrics[p]; return <tr key={p}><td>{p}</td><td>{fmt(m?.ic)}</td><td>{fmt(m?.rank_ic)}</td>
             <td>{fmt(m?.ic_ir, 4)}</td><td>{fmt(m?.rank_ic_ir, 4)}</td><td>{pct(m?.net_return)}</td>

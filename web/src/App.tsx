@@ -4,9 +4,10 @@ import { Factors } from './Factors';
 import { Launch } from './Launch';
 import { Workflows } from './Workflows';
 import { Discovery } from './Discovery';
+import { Pipeline } from './Pipeline';
 import type { Entry, MatrixBlock, RunDetail, RunSummary } from './types';
 
-type View = 'launch' | 'runs' | 'factors' | 'workflows' | 'discovery';
+type View = 'launch' | 'runs' | 'factors' | 'workflows' | 'discovery' | 'pipeline';
 
 const ROLE_NAME: Record<string, string> = {
   C1: 'chair',
@@ -78,6 +79,7 @@ export function App() {
     if (params.get('run')) return 'runs';
     if (params.get('view') === 'workflows') return 'workflows';
     if (params.get('view') === 'discovery') return 'discovery';
+    if (params.get('view') === 'pipeline') return 'pipeline';
     return params.get('view') === 'factors' ? 'factors' : 'launch';
   });
   const [selected, setSelected] = useState<string | null>(params.get('run'));
@@ -152,10 +154,7 @@ export function App() {
     const query = new URLSearchParams();
     const run = runId ?? selected;
     if (run && next === 'runs') query.set('run', run);
-    if (next === 'launch') query.set('view', 'launch');
-    if (next === 'factors') query.set('view', 'factors');
-    if (next === 'workflows') query.set('view', 'workflows');
-    if (next === 'discovery') query.set('view', 'discovery');
+    if (next !== 'runs') query.set('view', next);
     history.replaceState(null, '', query.toString() ? `?${query}` : '');
   };
 
@@ -197,6 +196,15 @@ export function App() {
       <Sidebar view={view} onView={navigate} runCount={runs.length} />
       <main>
         <div className="topbar">
+          <select className="mobile-view-picker" aria-label="Workbench page"
+            value={view} onChange={(event) => navigate(event.target.value as View)}>
+            <option value="discovery">Knowledge &amp; Benchmark</option>
+            <option value="pipeline">Mining Pipeline</option>
+            <option value="workflows">Research Workflow</option>
+            <option value="launch">Launch</option>
+            {view === 'runs' && <option value="runs">Run details</option>}
+            <option value="factors">Factors</option>
+          </select>
           <div className="crumb">
             {view === 'launch' ? (
               'launch'
@@ -206,7 +214,8 @@ export function App() {
                 {detail?.summary.research_id ?? selected ?? '—'}
               </>
             ) : (
-              view === 'workflows' ? 'Research Workflow' : view === 'discovery' ? 'Knowledge & Benchmark' : 'factors'
+              view === 'workflows' ? 'Research Workflow' : view === 'discovery' ? 'Knowledge & Benchmark' :
+                view === 'pipeline' ? 'Mining Pipeline' : 'factors'
             )}
           </div>
           {view === 'runs' && detail && (
@@ -225,6 +234,8 @@ export function App() {
           />
         ) : view === 'discovery' ? (
           <Discovery />
+        ) : view === 'pipeline' ? (
+          <Pipeline />
         ) : view === 'workflows' ? (
           <Workflows />
         ) : view === 'factors' ? (
@@ -310,6 +321,8 @@ function Sidebar({
       <nav className="nav">
         <button className={`navitem ${view === 'discovery' ? 'active' : ''}`}
           onClick={() => onView('discovery')}>Knowledge & Benchmark</button>
+        <button className={`navitem ${view === 'pipeline' ? 'active' : ''}`}
+          onClick={() => onView('pipeline')}>Mining Pipeline</button>
         <button className={`navitem ${view === 'workflows' ? 'active' : ''}`}
           onClick={() => onView('workflows')}>Research Workflow</button>
         <button

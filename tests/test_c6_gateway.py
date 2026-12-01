@@ -11,11 +11,12 @@ import pytest
 
 from execution_layer.data import CsvDataService
 from execution_layer.demo import demo_plan, write_demo_data
-from execution_layer.dsl import compile_formula
+from execution_layer.dsl import ExpressionError
 from execution_layer.gateway import LocalExecutionGateway
 from execution_layer.packages import export_package, import_package
 from execution_layer.protocol import C6Protocol, ExecutionProtocol
 from execution_layer.store import LocalKnowledgeStore
+from research_layer.factors import compile_entry
 from research_layer.us_data import PRICE_DIR
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -157,9 +158,21 @@ def test_backtest_failure_keeps_partial_ledger_artifacts(tmp_path):
     export_package(store, changed.registration_id, tmp_path / "failure.zip")
 
 
-def test_existing_library_expressions_fit_the_formal_core_dsl():
+def test_existing_library_expressions_compile_with_their_recorded_engine():
     library = json.loads((ROOT / "factor_library.json").read_text(encoding="utf-8"))
-    assert all(compile_formula(f["expression"]) for f in library["factors"])
+    assert all(compile_entry(entry) for entry in library["factors"])
+
+
+def test_discovery_operators_require_discovery_provenance():
+    expression = "ic_weight(rank(close),20,30)"
+    assert (
+        compile_entry(
+            {"expression": expression, "provenance": {"engine": "discovery-c6-c7"}}
+        ).lookback
+        == 50
+    )
+    with pytest.raises(ExpressionError):
+        compile_entry({"expression": expression})
 
 
 def test_packaged_cli_demo_is_offline_and_exchangeable(tmp_path):

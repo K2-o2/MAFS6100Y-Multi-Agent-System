@@ -1,5 +1,16 @@
 import type { Factor } from './FactorLeaderboard';
 
+export type BenchmarkFilter = 'alpha101' | 'target-controls-v1' | 'all';
+
+export function matchesBenchmark(factor: Factor, filter: BenchmarkFilter) {
+  return filter === 'all' || (factor.benchmark_reference_set ?? 'alpha101') === filter;
+}
+
+export function benchmarkLabel(factor: Factor) {
+  if (factor.benchmark_reference_set === 'target-controls-v1') return 'Mining controls';
+  return factor.benchmark_reference_set ? 'Frozen baselines' : 'Alpha101 baselines';
+}
+
 // A presentation shortlist, never a change to a study's frozen admission decision.
 // Use validation evidence only; later review results must not select the showcase.
 export function selectHistoricalFactors(rows: Factor[], limit = 12): Factor[] {

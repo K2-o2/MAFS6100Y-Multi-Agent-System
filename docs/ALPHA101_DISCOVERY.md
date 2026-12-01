@@ -39,19 +39,80 @@ frozen. For the existing data, the user explicitly selected 0.70 and it is regis
 See [v2 admission rules and retrospective comparison](ALPHA101_ADMISSION_V2.md). Current v2
 qualification denotes relative-benchmark performance and independence, not profitability.
 
-## Alpha101 catalogue and operator semantics
+## Absolute RankIC discovery
 
-`discovery/alpha101.json` registers all 101 original formulas with the source PDF SHA-256.
-`translations.json` contains 39 OHLCV/market-cap translations. Source:
-[Kakushadze, 101 Formulaic Alphas, v3, Appendix A](https://arxiv.org/abs/1601.00991v3).
-Missing VWAP, observed dollar-volume inputs for `adv`, and reliable historical industry fields
-are not proxied into the principal suite. Translation and coverage exclusions are listed.
-Selection is based on computability and coverage, never on realized performance.
+Use target-benchmark to freeze five local controls independently of the Alpha101 suite.
+It supports a fixed 5-, 10- or 20-session open-to-open horizon with a 0.05 validation
+RankIC gate, training-only direction, and a fixed transaction cost. The 20-session
+registration uses the same chronological train, validation and historical-review dates
+as the original profile.
 
-`alpha101-array-v2` is a safe AST interpreter. It supports trailing sum/mean/std/min/max,
-delay/delta/return, ts_rank/argmin/argmax, correlation/covariance, product/linear decay,
-cross-sectional rank/scale, conditions, clipping, signed powers and numeric rank neutralization.
-No `eval`, attributes, imports, indexing, comprehensions or model-generated Python execute.
+The GLM run accepts an optional training-shortlist manifest. C3 and C5 explain and
+register its exact formula and control without spending tokens copying them. The
+runner uses the ordinary challenger, defense, chair, C6 ledger, deterministic C7
+gates, and C8 audit. A manifest can label a validation-informed development iteration.
+The runner preserves that label in the frozen release. Stop-on-target ends exploration
+at the first completed batch that retains a passing candidate.
+
+From the repository root:
+
+```bash
+uv run research discovery target-benchmark --horizon 20 --data-root PREPARED_DATA --output artifacts/rankic-target-benchmark
+uv run research discovery run --data-root PREPARED_DATA --benchmark artifacts/rankic-target-benchmark --training-shortlist configs/discovery-rankic005-20d-regime.json --stop-on-target --output artifacts/discovery/studies/rankic-target-run
+uv run research discovery progress --study artifacts/discovery/studies/rankic-target-run
+uv run research discovery test --data-root PREPARED_FULLSPAN_DATA --benchmark artifacts/rankic-target-benchmark --study artifacts/discovery/studies/rankic-target-run
+```
+
+Cutoff-bounded development feedback may inform later hypotheses. The 2020–2022
+window is therefore a development acceptance window. The previously opened
+2023–2026 window produces a separate historical review.
+
+### First verified 0.05 candidate
+
+The 20-session regime candidate reached validation RankIC 0.058381 on 715 dated
+cross sections with 100% paired coverage. Train direction was positive and train
+RankIC was 0.032865. Its matched control reached validation RankIC 0.043143.
+At the registered fee the primary portfolio's validation net return was 3.0678%,
+compared with 3.9321% for the control. Validation results differ sharply by year,
+with RankIC of -0.02040 in 2020, 0.10203 in 2021 and 0.10092 in 2022.
+
+This shortlist followed earlier development diagnostics. The frozen 2023–2026
+historical review reached RankIC -0.009449 and net return -2.2522% with 100% coverage.
+The research ledger records a passed development target and failed historical review.
+C5 inherited the chair-approved pair and recorded source caveats. Eight earlier
+model replies were reused after exact request-matching, and the final execution
+review used a live GLM request.
+
+## Alpha101 catalogue and source inputs
+
+The catalogue records the 101 source formulas and their publication checksum.
+The default observed-input profile provides 42 translations, including alpha029,
+subindustry-neutralized alpha048 and sector-neutralized alpha082. The optional
+close-adv profile provides 58 translations. Its 16 additional formulas replace the
+paper's daily dollar volume with adjusted close multiplied by adjusted volume.
+Reports label each approximation and freeze the profile in the benchmark identity.
+The remaining 43 formulas require observed VWAP. Selection within either profile
+uses the frozen coverage and execution rules.
+
+The security master supplies gsector, gind and gsubind. The join matches PERMNO and
+takes the intersection of the classification validity interval and the PERMNO/GVKEY
+link interval. Conflicting labels fail the affected classification check. The
+benchmark writes classification-coverage.json with dated member-day counts.
+The source describes the labels as provisional. Historical label publication
+dates and adjusted-price conventions still need supplier confirmation.
+
+All 1,195 individual stock files have OHLCV and market cap. The SPY reference file's
+DlyPrcVol divided by DlyVol equals the absolute daily price on all 6,726 reported
+nonzero-volume sessions. That field is a close-based dollar-volume measure.
+Observed VWAP requires actual traded amount and matching share volume for the
+same stock and session. See the [original Alpha101 paper](https://arxiv.org/abs/1601.00991v3)
+and the [CRSP field guide](https://www.crsp.org/wp-content/uploads/guides/CRSP_US_Stock_%26_Indexes_Database_Guide_Flat_File_Format_2.0.pdf).
+
+The array interpreter supports trailing reducers, pairwise correlation and covariance,
+rank, scale, conditions, signed powers, numeric rank residualization and
+indneutralize(x,sector|industry|subindustry). Industry neutralization subtracts
+each same-day member group's mean. A missing label leaves the observation missing.
+Expressions run through the bounded AST interpreter.
 
 Ranking uses average ties normalized to [0,1], matching the existing core. Standard deviation
 uses ddof=0; covariance uses ddof=1; argmin/max counts from the oldest observation starting at 1.
@@ -85,16 +146,56 @@ the same interpreter, label definitions, common eligibility and portfolio accoun
 8. C1 reviews the measured feedback; C8 appends results and decisions, creates conditional
    experience from paired changes and records batch-end selection.
 
-The eight discovery role operations have their own `prompts/discovery_*.md`, avoiding accidental
-inheritance of legacy multi-horizon or threshold instructions. All actual model requests and
-responses use the same audit runtime as the existing workflow.
+Discovery uses dedicated role prompts. C3 receives the seed, relevant reference
+formulas and the previous version's actionable feedback. C4, C3 and C1 share issue
+IDs, the exact formula pair and their replies. When C4 records no issue, the runner
+archives an empty response without calling C3 again. C1's execution review receives
+coverage, primary/control metrics, frozen gate outcomes and the nearest training
+reference. The complete ledgers, comparison matrix and call records stay in C8.
 
-Routing v2 passes the full challenge, defense and design ruling back on a failed design, with
-the actual remaining revisions (2, 1, 0 across versions 1, 2, 3). A pre-measurement revision may
-repair only its control or explanation. Distinct initial slots cannot reuse a primary AST;
-an already measured identical primary/control pair cannot be submitted again. C1 cannot return
-`evaluate` with unresolved blocking issues: one bounded semantic repair is requested instead.
-Imported development failures keep their diagnoses while test metrics remain filtered.
+The runner filters unavailable fields and exact repeats before debate, then checks
+the caller's source IDs and C5's exact registration. An indispensable unsupported
+requirement stops measurement. C7 uses both legs' coverage, the validation RankIC
+percentile and training-only similarity. C1 can retain a candidate after those
+checks pass. Two revisions per slot are available for evidenced changes. An invalid
+or transiently unavailable role response is archived after bounded retries; the
+remaining slots can continue within the shared budget.
+
+
+## Verification on the course dataset
+
+The 2026-11-29 classification audit covered 99.8234% of eligible training member-days
+and 99.9976% of validation member-days after warmup. The dated join found no conflicting
+labels at those observations. The lowest daily classification coverage was 99.4071%
+in training and 99.8020% in validation.
+
+| Input profile | Calculated | Comparable | Coverage exclusions | Missing inputs |
+| --- | ---: | ---: | ---: | ---: |
+| Observed fields | 42 | 39 | 3 | 59 |
+| Close-based ADV sensitivity | 58 | 48 | 10 | 43 |
+
+All rows shared by the two profiles reproduced the same metrics. The new observed-input
+members are alpha029, alpha048 and alpha082. The legacy set of 36 was evaluated on its
+own registered snapshot. The new results use the initial coursework files plus the
+documented causal-forward-fill preparation. Raw execution failed because scheduled
+holdings had missing prices. The prepared snapshot records its imputation provenance;
+the resulting returns are historical simulations under that data convention.
+
+
+The observed suite completed 741 training-only similarity comparisons and was frozen
+at the existing 0.70 limit before model generation. The close-adv suite completed
+1,128 comparisons and is available as a sensitivity benchmark.
+
+A single-candidate live GLM Flash pilot used eight requests and 9,667 observed tokens.
+It completed both registrations and retained one development candidate at validation
+RankIC 0.01338 and the 79.49th benchmark percentile. The nearest training similarity
+was 0.4462. Its validation return after cost was -1.37%. The control without the
+volume term had validation RankIC 0.01905 and return +0.35%, so the registered pair
+provided no evidence of incremental value from the volume term. The frozen
+2023-01-01 through 2026-09-30 historical review completed for the candidate and all
+39 baselines. The candidate's RankIC was 0.00376 at the 33.33rd percentile, below
+the frozen 50th-percentile gate. The prior development selection remains recorded.
+
 
 ## Commands
 
@@ -104,7 +205,9 @@ Run from the repository root. Install batch dependencies with:
 .\.venv\Scripts\python.exe -m pip install -e ".[discovery,openai]"
 ```
 
-Prepare a new benchmark. Existing output directories are never silently reused as new suites:
+Prepare a new benchmark in a fresh output directory. Use the documented prepared market
+snapshot for end-to-end portfolio checks. See [raw price gaps and source preparation](DATA_REPAIR.md).
+Use --data-profile close-adv with a separate output directory for the dollar-volume sensitivity run.
 
 ```powershell
 .\.venv\Scripts\python.exe -m research_layer discovery benchmark --data-root D:\IP-26Fall\data-forward-filled-20261116 --output artifacts/alpha101-benchmark-NEW
@@ -120,20 +223,24 @@ Run the three batches with the configured HKUST key. This command makes real pai
 requests. It remains blocked until the threshold has been frozen:
 
 ```powershell
-.\.venv\Scripts\python.exe -m research_layer discovery run --data-root D:\IP-26Fall\data-forward-filled-20261116 --benchmark artifacts/alpha101-benchmark-20261118-relative-v2 --output artifacts/discovery/studies/study-relative-NEW --model deepseek/deepseek-v4-flash-0731 --history-index .local/history/index.sqlite3 --memory artifacts/discovery/studies/study-20261118-004/memory
+.\.venv\Scripts\python.exe -m research_layer discovery run --data-root D:\IP-26Fall\data-forward-filled-20261116 --benchmark artifacts/alpha101-benchmark-20261118-relative-v2 --output artifacts/discovery/studies/study-relative-NEW --model z-ai/glm-5.3-flash --history-index .local/history/index.sqlite3 --memory artifacts/discovery/studies/study-20261118-004/memory
 ```
 
-Use repeatable `--memory PATH_TO_PRIOR_STUDY/memory` options to import development experience
-from previous upgraded studies. Test-phase records and test metrics are filtered from snapshots.
-Within-study updates require no extra command. Model budget: at most 500 requests and 6 million
-reserved/accounted tokens; whole run deadline two hours, checked through the async runtime.
+GLM 5.3 Flash is the default discovery model and uses the verified HKUST low reasoning setting.
+Begin with the same run command and
+add --pilot for one initial candidate, at most two revisions, 32 model calls and
+125,000 accounted tokens. The full schedule uses three batches of five, up to
+500 calls and 1.2 million accounted tokens. Both profiles reserve up to 2,048
+output tokens per request and 16,000 input bytes. Inspect study.json for completed
+pairs and observed versus charged tokens, results/ for deterministic gates and
+release.json for retained candidates. A pilot may finish with zero retained
+candidates when their measured performance fails the gates.
 
-Discovery now reserves at most 32,000 output tokens per request and uses a 285-second gateway
-timeout inside the 300-second call limit. For the verified pinned HKUST model, C5 uses strict
-JSON Schema; other roles preserve the configured base mode. `--design-json-mode object` or
-`--design-json-mode schema` explicitly overrides C5 formatting. These settings are audited;
-there is no hidden provider fallback. The threshold in the existing v3 suite is already frozen
-at 0.60 and must not be frozen again. The new relative-v2 benchmark is separately frozen at 0.70.
+Use repeatable --memory PATH_TO_PRIOR_STUDY/memory to import development experience.
+Memory excludes test-phase metrics, and current-batch results become searchable in
+the next batch. The test command evaluates frozen releases on a separate snapshot.
+The previously viewed 2023+ window is labelled historical review for these runs.
+
 
 When only admission gates change, register a new benchmark identity without recomputing baseline
 returns. A different date, cost, coverage or other execution setting is rejected by this command:
@@ -175,6 +282,35 @@ are mapped to the existing ledger only through this release-controlled adapter; 
 holdout lock has not been removed. Results stay under `final-test/`, outside development memory.
 
 ## Artifacts and workbench
+
+To supervise discovery jobs together on a prepared dataset, use
+`research mining run --config configs/mining-stability-20d.json` from the repository root.
+The example refers to local artifacts from the original campaign. Point the configuration at
+your prepared development and review data, frozen benchmarks and any available development
+memory. Set a fresh campaign name for each search. Each lane uses its own theme, call budget,
+token budget and research archive. Mining Pipeline shows each lane's state and recorded debate.
+
+Parallel lanes check the 429-character limit on the primary and control formulas before debate
+and execution. The supervisor reviews frozen candidates on the later dataset and promotes only
+those that clear the frozen gates, retain at least half their positive validation RankIC and have
+positive net returns. Promotion generates the same Factor Report used by the Factors page from
+the recorded C6/C7 metrics and ledgers. The 2023–2026 window is marked as historical review.
+
+A fixed `training_shortlist` is screened for coverage, validation RankIC, benchmark percentile
+and training novelty before the first model call. Screening decisions are archived in
+`prescreen.json`. Lanes without eligible candidates finish before connecting to the model.
+A discretionary admission lane
+must declare `reviewed_rank_ic_floor` and use matching frozen validation and later-window gates.
+The report records the reviewed floor, and the positive-return and RankIC-retention checks still
+apply. A benchmark can specify a point-in-time `market_cap_min_rank`. A factor evaluated in this
+subset has a distinct identity and uses benchmark and review evidence from the same subset.
+
+The adaptive operators use the same next-open entry and open-to-open holding period as the
+paired evaluation. For a signal on session `s`, its outcome is available on `s + horizon + 1`.
+`ic_weight` uses a clipped trailing RankIC to weight a centered rank. `rolling_ridge` fits
+three centered ranks on trailing settled outcomes with a fixed ridge penalty. Both support
+5-, 10- and 20-session label horizons and trailing windows of 20 to 135 sessions.
+Reports preserve engine provenance so the library can validate each formula with its original DSL.
 
 - Benchmark: complete catalogue, inclusion/exclusion list, train/validation metrics, raw signals,
   source snapshot and fingerprint, full training-pair calibration, signal hashes, threshold file.

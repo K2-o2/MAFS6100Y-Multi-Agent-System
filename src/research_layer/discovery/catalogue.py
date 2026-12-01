@@ -1,4 +1,4 @@
-"""Reviewed OHLCV translations; all other original definitions remain searchable knowledge."""
+"""Alpha101 translations with an explicit opt-in close-based dollar-volume proxy."""
 
 import json
 from importlib.resources import files
@@ -6,31 +6,45 @@ from importlib.resources import files
 from execution_layer.protocol import digest
 
 from .engine import compile_expression
+from .policy import CLOSE_ADV, DATA_PROFILES, OBSERVED
 
 SOURCE = "https://arxiv.org/abs/1601.00991v3"
-# No VWAP, industry or adv-dollar-volume proxies are used in this subset.
-EXPRESSIONS = {
-    int(k): v
-    for k, v in json.loads(
-        files(__package__).joinpath("translations.json").read_text(encoding="utf-8")
-    ).items()
-}
 
 
-def cards():
+def translations(name):
+    resource = files(__package__).joinpath(name)
+    return {
+        int(key): value for key, value in json.loads(resource.read_text(encoding="utf-8")).items()
+    }
+
+
+EXPRESSIONS = translations("translations.json")
+CLOSE_ADV_EXPRESSIONS = translations("translations_close_adv.json")
+
+
+def cards(profile=OBSERVED, classification_fields=None):
+    if profile not in DATA_PROFILES:
+        raise ValueError("unknown Alpha101 data profile")
     original = json.loads(files(__package__).joinpath("alpha101.json").read_text(encoding="utf-8"))
     result = []
     for row in original:
         number = row["number"]
-        expr = EXPRESSIONS.get(number)
+        uses_proxy = profile == CLOSE_ADV and number in CLOSE_ADV_EXPRESSIONS
+        expr = CLOSE_ADV_EXPRESSIONS[number] if uses_proxy else EXPRESSIONS.get(number)
         formula = compile_expression(expr) if expr else None
         missing = []
         raw = row["original_formula"].lower()
         if "vwap" in raw:
             missing.append("observed_vwap")
-        if "indclass" in raw:
-            missing.append("point_in_time_industry")
-        if "adv" in raw:
+        groups = {
+            level for level in ("sector", "industry", "subindustry") if f"indclass.{level}" in raw
+        }
+        if groups and classification_fields is not None:
+            missing.extend(
+                f"dated_classification:{level}"
+                for level in sorted(groups - set(classification_fields))
+            )
+        if "adv" in raw and not uses_proxy:
             missing.append("observed_dollar_volume_for_adv")
         result.append(
             {
@@ -39,7 +53,8 @@ def cards():
                 "source": SOURCE,
                 "expression": expr,
                 "required_fields": sorted(formula.required_fields) if formula else [],
-                "status": "implemented" if expr else "excluded",
+                "status": "implemented" if expr and not missing else "excluded",
+                "input_basis": "close_times_volume_proxy" if uses_proxy else "source_fields",
                 "exclusion_reasons": missing or ([] if expr else ["translation_not_verified"]),
                 "family": "volume_price" if "volume" in (expr or raw) else "price",
                 "research_interpretation": (
@@ -54,5 +69,5 @@ def cards():
     return result
 
 
-def suite_id():
-    return "alpha101-" + digest(cards())
+def suite_id(catalogue):
+    return "alpha101-" + digest(catalogue)

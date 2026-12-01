@@ -11,8 +11,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sqlite3
+from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
+
+from .factor_admission import decay_reason
 
 DEFAULT_PATH = Path(os.environ.get("RESEARCH_FACTOR_LIBRARY", "factor_library.json"))
 STATUSES = ("promising", "candidate", "archived")
@@ -27,6 +31,22 @@ SCREEN_WINDOWS = {
 
 class ScreenRejected(ValueError):
     """The train-first screen did not clear both required thresholds."""
+
+
+class AdmissionRejected(ValueError):
+    """A factor with known severe decay cannot be saved to the library."""
+
+
+def compile_entry(entry: dict):
+    """Use the formula semantics of the engine recorded in the report."""
+    if (entry.get("provenance") or {}).get("engine") == "discovery-c6-c7":
+        from .discovery.engine import compile_expression
+
+        return compile_expression(entry["expression"])
+
+    from execution_layer.dsl import compile_formula
+
+    return compile_formula(entry["expression"])
 
 
 def screen_passes(
@@ -64,9 +84,13 @@ def save(path: Path, data: dict) -> None:
     temporary.replace(path)
 
 
-def factor_id(expression: str, direction: str, horizon: int) -> str:
-    key = f"{expression.strip()}|{direction}|{horizon}".encode()
-    return "f-" + hashlib.sha256(key).hexdigest()[:12]
+def factor_id(
+    expression: str, direction: str, horizon: int, *, market_cap_min_rank: float | None = None
+) -> str:
+    key = f"{expression.strip()}|{direction}|{horizon}"
+    if market_cap_min_rank is not None:
+        key += f"|market_cap_min_rank={market_cap_min_rank!r}"
+    return "f-" + hashlib.sha256(key.encode()).hexdigest()[:12]
 
 
 def _metrics_from_run(run_dir: Path, plan_id: str) -> tuple[dict, dict, str, dict]:
@@ -315,10 +339,47 @@ def screen(
     }
 
 
-def add(path: Path, entry: dict) -> tuple[dict, bool]:
+@contextmanager
+def _library_write(path: Path):
+    # Separate processes may promote candidates into the same JSON library.
+    path = path.resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = path.with_name(f".{path.name}.lock.sqlite3")
+    with closing(sqlite3.connect(lock, timeout=30)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        yield
+
+
+def add(path: Path, entry: dict, *, keep_existing: bool = False) -> tuple[dict, bool]:
+    from .discovery.study_records import STUDIES_ROOT, archived_decay_reason
+
+    incoming = entry.get("windows") or {}
+    validation = (incoming.get("validation") or {}).get("rank_ic")
+    later = (incoming.get("decay") or {}).get("rank_ic")
+    reason = decay_reason(validation, later) or archived_decay_reason(STUDIES_ROOT, entry)
+    if reason:
+        raise AdmissionRejected(reason)
+    with _library_write(path):
+        return _save_entry(path, entry, validation, later, keep_existing)
+
+
+def _save_entry(path, entry, validation, later, keep_existing):
     data = load(path)
     for index, existing in enumerate(data["factors"]):
         if existing.get("factor_id") == entry.get("factor_id"):
+            previous_windows = existing.get("windows") or {}
+            reason = decay_reason(
+                validation
+                if validation is not None
+                else (previous_windows.get("validation") or {}).get("rank_ic"),
+                later
+                if later is not None
+                else (previous_windows.get("decay") or {}).get("rank_ic"),
+            )
+            if reason:
+                raise AdmissionRejected(reason)
+            if keep_existing:
+                return existing, False
             entry["created"] = existing.get("created", entry["created"])
             data["factors"][index] = entry
             save(path, data)
@@ -329,10 +390,11 @@ def add(path: Path, entry: dict) -> tuple[dict, bool]:
 
 
 def remove(path: Path, factor: str) -> bool:
-    data = load(path)
-    remaining = [item for item in data["factors"] if item.get("factor_id") != factor]
-    if len(remaining) == len(data["factors"]):
-        return False
-    data["factors"] = remaining
-    save(path, data)
-    return True
+    with _library_write(path):
+        data = load(path)
+        remaining = [item for item in data["factors"] if item.get("factor_id") != factor]
+        if len(remaining) == len(data["factors"]):
+            return False
+        data["factors"] = remaining
+        save(path, data)
+        return True

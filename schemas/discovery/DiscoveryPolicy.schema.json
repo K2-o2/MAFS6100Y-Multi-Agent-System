@@ -70,8 +70,12 @@
       }
     },
     "horizon": {
-      "const": 5,
       "default": 5,
+      "enum": [
+        5,
+        10,
+        20
+      ],
       "title": "Horizon",
       "type": "integer"
     },
@@ -151,6 +155,20 @@
       "minimum": 252,
       "title": "Warmup Sessions",
       "type": "integer"
+    },
+    "market_cap_min_rank": {
+      "anyOf": [
+        {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Market Cap Min Rank"
     },
     "min_daily_coverage": {
       "default": 0.95,

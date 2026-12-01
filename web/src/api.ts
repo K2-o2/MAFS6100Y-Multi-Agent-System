@@ -1,5 +1,14 @@
 import type { RunDetail, RunSummary } from './types';
 import type { WorkflowDetail, WorkflowJob } from './Workflows';
+import type { PipelineStudy, PipelineSummary } from './Pipeline';
+
+export function listPipelineStudies(signal?: AbortSignal) {
+  return request<{ studies: PipelineSummary[]; default_id: string | null }>('/api/pipeline', { signal });
+}
+
+export function getPipelineStudy(id: string, signal?: AbortSignal) {
+  return request<PipelineStudy>(`/api/pipeline/${encodeURIComponent(id)}`, { signal });
+}
 
 export interface SchoolConfiguration {
   configured: boolean; default_model: string; provider: string; base_url: string;

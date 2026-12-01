@@ -13,13 +13,14 @@ from pathlib import Path
 import numpy as np
 
 from execution_layer.backtest import run_backtest
-from execution_layer.data import CsvDataService
+from execution_layer.data import CLASSIFICATIONS, CsvDataService
 from execution_layer.dsl import CompiledFormula
 from execution_layer.metric_validation import metric_tests
 from execution_layer.protocol import C6Protocol, digest
-from research_layer.contracts import DateRange, ExperimentPlan, FactorProposal, TimeSplits
+from research_layer.contracts import DateRange, TimeSplits
 
-from .catalogue import cards, suite_id
+from .catalogue import OBSERVED, cards, suite_id
+from .contracts import DiscoveryFactorProposal, DiscoveryPlan
 from .engine import OPERATOR_VERSION, compile_expression, evaluate, pearson_rows, ranks, rolling_sum
 
 
@@ -30,6 +31,11 @@ def write_json(path, value):
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(data, encoding="utf-8")
     temporary.replace(path)
+
+
+def file_sha256(path):
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def number(value):
@@ -60,7 +66,7 @@ def quality(metrics, position, policy):
 
 
 class Evaluator:
-    def __init__(self, data_root, output, policy, *, final_test=False):
+    def __init__(self, data_root, output, policy, *, final_test=False, classifications=()):
         self.output, self.policy = Path(output), policy
         self.output.mkdir(parents=True, exist_ok=True)
         self.service = CsvDataService(Path(data_root), self.output / "snapshots")
@@ -69,6 +75,12 @@ class Evaluator:
         self.evidence = self.service.evidence(self.manifest.snapshot_id, cutoff).model_dump(
             mode="json"
         )
+        available_groups = CLASSIFICATIONS & set(self.evidence["available_fields"])
+        if classifications is None:
+            classifications = tuple(sorted(available_groups))
+        if not set(classifications) <= available_groups:
+            raise ValueError("frozen benchmark classifications unavailable in the supplied dataset")
+        self.classification_fields = tuple(classifications)
         # Fail closed if the processed dataset has not been prepared through the requested cutoff.
         processing = self.service.processing_policy(self.manifest.snapshot_id)
         write_json(self.output / "source-manifest.json", self.manifest.model_dump(mode="json"))
@@ -79,7 +91,7 @@ class Evaluator:
             policy.train.start,
             cutoff,
             warmup=policy.warmup_sessions,
-            classification_fields=(),
+            classification_fields=self.classification_fields,
         )
         self.dates, self.assets = self.panel.dates, self.panel.assets
         self.fields = {
@@ -89,12 +101,27 @@ class Evaluator:
         member = np.array(
             [[a in self.panel.membership[d] for a in self.assets] for d in self.dates]
         )
+        if policy.market_cap_min_rank is not None:
+            cap = np.where(member, self.fields["market_cap"], np.nan)
+            member &= ranks(cap) >= policy.market_cap_min_rank
         self.membership = member
+        self.final_test = final_test
         available = np.logical_and.reduce([np.isfinite(v) for v in self.fields.values()])
         self.common = member & (
             rolling_sum(available.astype(float), policy.warmup_sessions) == policy.warmup_sessions
         )
-        self.final_test = final_test
+        for name, series in self.panel.classifications.items():
+            # Dated GICS strings are categorical. Codes stay stable when later dates are added.
+            labels = set().union(*(set(v) for v in series.values())) - {None}
+            codes = {
+                label: int(hashlib.sha256(label.encode()).hexdigest()[:13], 16) for label in labels
+            }
+            if len(set(codes.values())) != len(codes):
+                raise ValueError("classification encoding collision")
+            self.fields[name] = np.array(
+                [[codes.get(code, np.nan) for code in series[a]] for a in self.assets],
+                dtype=float,
+            ).T
         prefix = np.array([d <= policy.validation.end for d in self.dates])
         columns = member[prefix].any(axis=0)
         hasher = hashlib.sha256()
@@ -109,7 +136,9 @@ class Evaluator:
         self.development_fingerprint = hasher.hexdigest()
         # Formula inputs live in arrays; the unchanged portfolio ledger only needs these prices.
         self.panel = replace(
-            self.panel, fields={name: self.panel.fields[name] for name in ("open", "close")}
+            self.panel,
+            fields={name: self.panel.fields[name] for name in ("open", "close")},
+            classifications={},
         )
 
     def mask(self, phase):
@@ -125,7 +154,10 @@ class Evaluator:
         formula = compile_expression(expression)
         if formula.lookback > self.policy.warmup_sessions:
             raise ValueError("formula history exceeds the frozen common warmup")
-        values = evaluate(formula, self.fields, self.membership)
+        missing = formula.required_fields - self.fields.keys()
+        if missing:
+            raise ValueError("formula fields unavailable: " + ", ".join(sorted(missing)))
+        values = evaluate(formula, self.fields, self.membership, eligibility=self.common)
         return np.where(self.common, values, np.nan)
 
     def diagnostics(self, values, phase):
@@ -194,6 +226,10 @@ class Evaluator:
         if direction not in (-1, 1):
             raise ValueError("invalid frozen direction")
         oriented = values * direction
+        formula_fields = tuple(sorted(compile_expression(expression).required_fields))
+        factors = dict(
+            zip(self.assets, np.where(np.isfinite(values), values, None).T.tolist(), strict=True)
+        )
         results = {}
         for phase in phases:
             if phase == "test" and not self.final_test:
@@ -208,25 +244,29 @@ class Evaluator:
                     end=max(self.policy.validation.end, period.end) + timedelta(days=32),
                 ),
             )
-            plan = ExperimentPlan(
+            plan = DiscoveryPlan(
                 research_id="discovery",
-                plan_id="plan-" + digest([expression, phase, direction])[:32],
+                plan_id="plan-" + digest([expression, phase, direction, self.policy.horizon])[:32],
                 hypothesis_id="candidate",
                 revision=1,
                 snapshot_id=self.manifest.snapshot_id,
-                universe="Point-in-time membership with frozen causal common-input history",
-                factor=FactorProposal(
+                universe=(
+                    f"Point-in-time S&P 500, market-cap rank ≥ {self.policy.market_cap_min_rank:g}"
+                    if self.policy.market_cap_min_rank is not None
+                    else "Point-in-time membership with frozen causal common-input history"
+                ),
+                factor=DiscoveryFactorProposal(
                     conceptual_expression=expression,
-                    required_fields=tuple(sorted(compile_expression(expression).required_fields)),
+                    required_fields=formula_fields,
                     lookback_days=self.policy.warmup_sessions,
                     direction="positive" if direction == 1 else "negative",
                 ),
                 splits=splits,
-                holding_period_days=5,
-                signal_lag_days=1,
-                rebalance_every_days=5,
-                purge_calendar_days=10,
-                costs_bps=(1.0,),
+                holding_period_days=self.policy.horizon,
+                signal_lag_days=self.policy.signal_lag,
+                rebalance_every_days=self.policy.horizon,
+                purge_calendar_days=max(10, self.policy.horizon),
+                costs_bps=(self.policy.cost_bps,),
                 metrics=("rank_ic", "ic_ir", "sharpe", "max_drawdown", "turnover"),
                 tests=metric_tests(),
                 rejection_criteria=("Discovery policy gates apply.",),
@@ -240,10 +280,6 @@ class Evaluator:
                 frozenset(),
                 self.policy.warmup_sessions,
             )
-            factors = {
-                a: [float(v) if np.isfinite(v) else None for v in values[:, j]]
-                for j, a in enumerate(self.assets)
-            }
             report = run_backtest(
                 plan,
                 C6Protocol(),
@@ -251,7 +287,7 @@ class Evaluator:
                 formula,
                 factors,
                 split="train" if phase == "train" else "validation",
-                cost_bps=1.0,
+                cost_bps=self.policy.cost_bps,
             )
             diagnostic = self.diagnostics(oriented, phase)
             expected = report.metrics["rank_ic"]
@@ -322,20 +358,45 @@ def similarity(left, right, mask, policy, left_rank=None, right_rank=None):
     }
 
 
-def prepare_benchmark(data_root, output, policy):
+def prepare_benchmark(data_root, output, policy, *, profile=OBSERVED, references=None):
     output = Path(output)
-    if (output / "benchmark.json").exists():
-        raise ValueError("benchmark already frozen; use a new output directory")
-    evaluator = Evaluator(data_root, output, policy)
+    if output.exists():
+        raise ValueError("use a new output directory for each benchmark attempt")
+    evaluator = Evaluator(data_root, output, policy, classifications=None)
     write_json(output / "policy.json", policy.model_dump(mode="json"))
-    write_json(output / "catalogue.json", cards())
+    catalogue = (
+        cards(profile, evaluator.classification_fields) if references is None else references
+    )
+    write_json(output / "catalogue.json", catalogue)
+    coverage = {}
+    for phase in ("train", "validation"):
+        membership = evaluator.membership[evaluator.mask(phase)]
+        population = membership.sum(axis=1)
+        active = population > 0
+        coverage[phase] = {
+            name: {
+                "member_days_defined": int(defined.sum()),
+                "member_days_total": int(population.sum()),
+                "min_daily_coverage": float((defined[active] / population[active]).min())
+                if active.any()
+                else None,
+            }
+            for name in evaluator.classification_fields
+            for defined in (
+                (membership & np.isfinite(evaluator.fields[name][evaluator.mask(phase)])).sum(
+                    axis=1
+                ),
+            )
+        }
+    write_json(output / "classification-coverage.json", coverage)
     rows = []
-    for card in cards():
+    for card in catalogue:
         row = {
             "factor_id": card["factor_id"],
             "expression": card["expression"],
             "status": card["status"],
             "exclusion_reasons": card["exclusion_reasons"],
+            "input_basis": card["input_basis"],
         }
         if card["status"] == "implemented":
             print("Benchmark", card["factor_id"], flush=True)
@@ -356,11 +417,14 @@ def prepare_benchmark(data_root, output, policy):
     if len(included) < 3:
         raise ValueError("fewer than three comparable baselines; inspect progress.json")
     fingerprint = {
-        "suite_id": suite_id(),
+        "suite_id": suite_id(catalogue) if references is None else "controls-" + digest(catalogue),
+        "data_profile": profile,
+        "classification_fields": list(evaluator.classification_fields),
         "snapshot_id": evaluator.manifest.snapshot_id,
         "policy_id": policy.policy_id,
         "operator_version": OPERATOR_VERSION,
         "evaluation_version": "discovery-evaluation-v2",
+        **({"reference_set": "target-controls-v1"} if references is not None else {}),
         "included": [r["factor_id"] for r in included],
     }
     benchmark = {
@@ -372,7 +436,6 @@ def prepare_benchmark(data_root, output, policy):
         "development_fingerprint": evaluator.development_fingerprint,
     }
     benchmark["integrity_sha256"] = digest(benchmark)
-    write_json(output / "benchmark.json", benchmark)
     # Calibration uses training signals only. Validation returns never choose the threshold.
     pairs = []
     train_mask = evaluator.mask("train")
@@ -412,6 +475,7 @@ def prepare_benchmark(data_root, output, policy):
         },
     )
     # Every source signal is hashed before any model can use the suite.
-    hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in output.glob("*.npy")}
+    hashes = {p.name: file_sha256(p) for p in sorted(output.glob("*.npy"))}
     write_json(output / "signal-hashes.json", hashes)
+    write_json(output / "benchmark.json", benchmark)
     return benchmark

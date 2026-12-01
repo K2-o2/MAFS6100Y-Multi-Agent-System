@@ -2,6 +2,8 @@ import asyncio
 import json
 from pathlib import Path
 
+from .policy import DATA_PROFILES, DEFAULT_DISCOVERY_MODEL, OBSERVED, glm_discovery_limits
+
 
 def add_parser(sub):
     parser = sub.add_parser("discovery", help="Alpha101 benchmark and batch discovery")
@@ -17,11 +19,25 @@ def add_parser(sub):
             p.add_argument("--output", type=Path, required=True)
         if name == "benchmark":
             p.add_argument("--policy", type=Path)
+            p.add_argument("--data-profile", choices=DATA_PROFILES, default=OBSERVED)
         if name == "run":
-            p.add_argument("--model")
+            p.add_argument("--model", default=DEFAULT_DISCOVERY_MODEL)
+            p.add_argument(
+                "--pilot", action="store_true", help="Run one candidate with bounded revisions"
+            )
             p.add_argument("--design-json-mode", choices=("object", "schema"))
             p.add_argument("--history-index", type=Path)
             p.add_argument("--memory", type=Path, action="append", default=[])
+            p.add_argument("--training-shortlist", type=Path)
+            p.add_argument("--stop-on-target", action="store_true")
+    target = actions.add_parser(
+        "target-benchmark", help="Freeze controls for absolute RankIC research"
+    )
+    target.add_argument("--data-root", type=Path, required=True)
+    target.add_argument("--output", type=Path, required=True)
+    target.add_argument("--horizon", type=int, choices=(5, 10, 20), default=20)
+    progress = actions.add_parser("progress", help="Summarize a discovery run from local records")
+    progress.add_argument("--study", type=Path, required=True)
     freeze = actions.add_parser("freeze-threshold")
     freeze.add_argument("--benchmark", type=Path, required=True)
     freeze.add_argument("--limit", type=float, required=True)
@@ -76,7 +92,15 @@ def execute(args):
             if args.policy
             else DiscoveryPolicy()
         )
-        result = prepare_benchmark(args.data_root, args.output, policy)
+        result = prepare_benchmark(args.data_root, args.output, policy, profile=args.data_profile)
+    elif args.discovery_command == "target-benchmark":
+        from .target import prepare_target_benchmark
+
+        result = prepare_target_benchmark(args.data_root, args.output, horizon=args.horizon)
+    elif args.discovery_command == "progress":
+        from .target import target_progress
+
+        result = target_progress(args.study)
     elif args.discovery_command == "freeze-threshold":
         result = freeze_threshold(args.benchmark, args.limit).model_dump(mode="json")
     elif args.discovery_command == "derive-benchmark":
@@ -98,11 +122,20 @@ def execute(args):
             raise ResearchError(
                 "Freeze the training-calibrated similarity threshold before model research."
             )
+        if args.stop_on_target and policy.min_rank_ic is None:
+            raise ResearchError("--stop-on-target requires a frozen absolute RankIC target")
         from research_layer.history import HistoryIndex
         from research_layer.hkust import DEFAULT_HKUST_MODEL, hkust_from_env, selected_model
 
         initial = HistoryIndex(args.history_index).query(limit=1000) if args.history_index else ()
         from .memory import Memory
+        from .target import read_training_shortlist
+
+        shortlist = (
+            read_training_shortlist(args.training_shortlist, policy)
+            if args.training_shortlist
+            else ()
+        )
 
         initial = list(initial)
         for memory_root in args.memory:
@@ -115,14 +148,31 @@ def execute(args):
         provider = hkust_from_env(
             args.model,
             operation_json_modes={"discovery_design": design_mode} if design_mode else None,
-            timeout_seconds=285,
+            timeout_seconds=75 if args.model == DEFAULT_DISCOVERY_MODEL else 285,
+        )
+        limits = (
+            glm_discovery_limits(pilot=args.pilot)
+            if args.model == DEFAULT_DISCOVERY_MODEL or args.pilot
+            else None
         )
 
         async def run():
             try:
                 await provider.prepare()
                 return await run_study(
-                    args.data_root, args.benchmark, args.output, provider, initial_history=initial
+                    args.data_root,
+                    args.benchmark,
+                    args.output,
+                    provider,
+                    initial_history=initial,
+                    model_limits=limits,
+                    pilot=args.pilot,
+                    training_shortlist=shortlist,
+                    stop_on_target=args.stop_on_target,
+                    study_context={
+                        "final_window_kind": "historical_review",
+                        "independent_final_test": False,
+                    },
                 )
             finally:
                 await provider.aclose()

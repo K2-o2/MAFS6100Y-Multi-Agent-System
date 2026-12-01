@@ -7,7 +7,7 @@ from pathlib import Path
 
 from execution_layer.protocol import canonical, digest
 
-from .catalogue import cards
+from .catalogue import OBSERVED, cards
 from .evaluation import write_json
 
 
@@ -102,7 +102,22 @@ class Memory:
 
 def retrieve(seed, snapshot, benchmark):
     tokens = set(re.findall("[a-z]+", (seed["mechanism"] + " " + seed["theme"]).lower()))
-    available = cards()
+    if benchmark.get("reference_set") == "target-controls-v1":
+        available = [
+            {
+                **r,
+                "number": index,
+                "family": "price_level"
+                if r["factor_id"] in {"ref-price", "ref-size"}
+                else "price_path",
+            }
+            for index, r in enumerate(benchmark["rows"])
+            if r["status"] == "included"
+        ]
+    else:
+        available = cards(
+            benchmark.get("data_profile", OBSERVED), benchmark.get("classification_fields")
+        )
 
     def score(c):
         formula = (c["expression"] or c["original_formula"]).lower()
@@ -113,9 +128,9 @@ def retrieve(seed, snapshot, benchmark):
             tags.update({"volatility", "risk"})
         if tags & {"ret", "returns", "delta"}:
             tags.update({"reversal", "momentum", "returns"})
-        return len(tokens & tags)
+        return len(tokens & tags), c["status"] == "implemented"
 
-    ordered = sorted(available, key=lambda c: (-score(c), c["factor_id"]))
+    ordered = sorted(available, key=lambda c: (score(c), -c["number"]), reverse=True)
     related = ordered[0]
     different = next((c for c in ordered if c["family"] != related["family"]), ordered[-1])
     # Technical errors are tool feedback; they do not count as evidence against a mechanism.

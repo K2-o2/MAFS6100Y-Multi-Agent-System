@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { FactorEvidence, type Factor, type LeaderboardData } from './FactorLeaderboard';
-import { admissionLabel, factorTitle, number, percent, selectHistoricalFactors } from './discoveryPresentation';
+import { admissionLabel, benchmarkLabel, factorTitle, number, percent, selectHistoricalFactors } from './discoveryPresentation';
 
 function WinsBar({ factor, phase }: { factor: Factor; phase: 'validation' | 'test' }) {
   const c = factor.comparison[phase];
   const available = c?.comparable && c.beats != null && c.baseline_count > 0;
-  return <div aria-label={`${phase === 'test' ? 'Later evaluation' : 'Validation'}: ${available ? `${c.beats} of ${c.baseline_count} baselines beaten` : 'not evaluated'}`} className={`showcase-bar ${phase === 'test' ? 'review' : ''} ${available ? '' : 'unavailable'}`}>
+  return <div aria-label={`${phase === 'test' ? 'Later evaluation' : 'Validation'}: ${available ? `${c.beats} of ${c.baseline_count} ${benchmarkLabel(factor)} beaten` : 'not evaluated'}`} className={`showcase-bar ${phase === 'test' ? 'review' : ''} ${available ? '' : 'unavailable'}`}>
     <span className="showcase-bar-track"><i style={{ width: available ? `${100 * c.beats! / c.baseline_count}%` : '0%' }} /></span>
     <span>{available ? `${c.beats}/${c.baseline_count}` : 'Not evaluated'}</span>
   </div>;
@@ -40,12 +40,12 @@ export function HistoricalFactorShowcase({ data }: { data?: LeaderboardData }) {
       <div><strong>{data ? shortlist.length - selected.length : '—'}</strong><span>High score, not selected</span><small>Similarity rejection / retrospective screen</small></div>
     </div>
     <div className="showcase-comparison">
-      <div className="showcase-chart-heading"><h3>How many Alpha101 baselines did each factor beat?</h3>
+      <div className="showcase-chart-heading"><h3>How many baselines did each factor beat?</h3>
         <div className="showcase-legend"><span><i /> Validation</span><span><i /> Later evaluation</span></div></div>
       <p>Strictly higher mean RankIC; ties are excluded from wins. Order is fixed by validation RankIC. Empty later bars mean not evaluated.</p>
       <div className="showcase-chart">
         {shortlist.map((r, i) => <a href={`#factor-example-${i}`} onClick={() => setFilter('all')} className="showcase-chart-row" key={r.factor_key}>
-          <span className="showcase-chart-label"><strong>{String(i + 1).padStart(2, '0')} · {factorTitle(r)}</strong><small>{r.candidate_id} · {r.policy.version.endsWith('v2') ? 'v2' : 'v1'}</small></span>
+          <span className="showcase-chart-label"><strong>{String(i + 1).padStart(2, '0')} · {factorTitle(r)}</strong><small>{r.candidate_id} · {benchmarkLabel(r)}</small></span>
           <div><WinsBar factor={r} phase="validation" /><WinsBar factor={r} phase="test" /></div>
         </a>)}
       </div>
@@ -71,7 +71,7 @@ export function HistoricalFactorShowcase({ data }: { data?: LeaderboardData }) {
             <span className={`showcase-status ${isSelected ? 'selected' : 'not-selected'}`}>{admissionLabel(r)}</span></div>
           <h3>{factorTitle(r)}</h3><p className="showcase-factor-id">{r.candidate_id} · {r.policy.version} · {r.logical_study_id}</p>
           <div className="showcase-score"><strong>{c?.comparable ? `${c.beats}/${c.baseline_count}` : '—'}</strong>
-            <span>Alpha101 beaten in {phase === 'test' ? 'later evaluation' : 'validation'}<small>Percentile {c?.comparable ? number(c.percentile, 2) : '—'}</small></span></div>
+            <span>{benchmarkLabel(r)} beaten in {phase === 'test' ? 'later evaluation' : 'validation'}<small>Percentile {c?.comparable ? number(c.percentile, 2) : '—'}</small></span></div>
           <div className="showcase-factor-metrics">
             <div><span>Mean RankIC</span><strong>{number(m?.rank_ic)}</strong></div>
             <div><span>Net return · 1 bps</span><strong className={m?.net_return != null && m.net_return < 0 ? 'negative' : ''}>{percent(m?.net_return)}</strong></div>
@@ -84,7 +84,7 @@ export function HistoricalFactorShowcase({ data }: { data?: LeaderboardData }) {
           </p>
           {r.retrospective_screen?.numeric_eligible && !isSelected && <p className="showcase-similarity">Archived v1 decision preserved. Passing a retrospective v2 screen does not register or admit this factor.</p>}
           <pre className="showcase-expression"><code>{r.expression}</code></pre>
-          <details className="showcase-evidence"><summary>Full metrics, control & beaten Alpha101 IDs</summary><FactorEvidence factor={r} phase={phase} /></details>
+          <details className="showcase-evidence"><summary>Full metrics, control & beaten baseline IDs</summary><FactorEvidence factor={r} phase={phase} /></details>
         </article>;
       })}
     </div>
