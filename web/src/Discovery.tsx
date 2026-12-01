@@ -54,7 +54,10 @@ export function Discovery() {
     return () => clearInterval(timer);
   }, []);
   const suite = data?.benchmarks[0];
-  const factors = data?.catalogue.filter(c => `${c.factor_id} ${c.original_formula}`.toLowerCase().includes(query.toLowerCase())) ?? [];
+  const baselines = suite?.benchmark?.rows.filter(r => r.status === 'included' && r.metrics) ?? [];
+  const comparableIds = new Set(baselines.map(r => r.factor_id));
+  const comparableFactors = data?.catalogue.filter(c => comparableIds.has(c.factor_id)) ?? [];
+  const factors = comparableFactors.filter(c => `${c.factor_id} ${c.original_formula}`.toLowerCase().includes(query.toLowerCase()));
   return <div className="content discovery-view">
     <div className="eyebrow">C1 → C8 · KNOWLEDGE-ASSISTED DISCOVERY</div>
     <h1>WorldQuant101 → original factor research</h1>
@@ -63,26 +66,25 @@ export function Discovery() {
     <nav className="discovery-page-nav" aria-label="Discovery page sections">
       <a href="#discovery-process">Research process</a><a href="#historical-factors">Historical factors</a>
       <a href="#full-leaderboard">Full leaderboard</a><a href="#benchmark-preparation">Benchmark</a>
-      <a href="#study-archive">Study archive</a><a href="#knowledge-catalogue">Source cards</a>
+      <a href="#study-archive">Study archive</a><a href="#knowledge-catalogue">Comparable formulas</a>
     </nav>
     {error && <div className="alert error">{error}</div>}
     <DiscoveryProcess cards={data?.catalogue.length ?? 0}
-      translated={data?.catalogue.filter(c => c.expression != null).length ?? 0}
-      baselines={suite?.benchmark?.K}
+      baselines={data ? baselines.length : undefined}
       example={data?.leaderboard?.rows.find(r => r.development_status === 'development_selected' && r.policy.version.endsWith('v2'))} />
     <HistoricalFactorShowcase data={data?.leaderboard} />
     <div id="full-leaderboard"><FactorLeaderboard data={data?.leaderboard} studyStates={Object.fromEntries(
       (data?.studies ?? []).map(s => [s.study_id, s.state ?? {}])
     )} /></div>
     <details id="benchmark-preparation" className="panel discovery-archive" style={{ padding: 24 }}>
-      <summary>Benchmark preparation · {suite?.benchmark?.K ?? '—'} comparable implementations</summary>
-      <p>{data?.catalogue.length ?? 0} registered formulas · {suite?.computed ?? 0} calculated · {suite?.benchmark?.K ?? '—'} comparable baselines</p>
+      <summary>Benchmark preparation · {data ? baselines.length : '—'} comparable implementations</summary>
+      <p>{data ? baselines.length : '—'} comparable baselines</p>
       <PolicySummary policy={suite?.policy} />
       <p>{suite?.threshold ? `Frozen training similarity limit: ${suite.threshold.similarity_limit}` : 'Similarity threshold awaits training-only calibration review. Candidate generation is locked.'}</p>
       {suite?.calibration && <p>Training pair similarities: {Object.entries(suite.calibration.quantiles).map(([q,x]) => `P${Number(q)*100}: ${value(x)}`).join(' · ')}</p>}
-      <table><thead><tr><th>Baseline</th><th>Status</th><th>Direction</th><th>Train RankIC</th><th>Validation RankIC</th><th>Net return</th></tr></thead>
-        <tbody>{suite?.benchmark?.rows.filter(r => r.metrics).map(r => <tr key={r.factor_id}>
-          <td>{r.factor_id}</td><td>{r.status}</td><td>{r.direction}</td>
+      <table><thead><tr><th>Baseline</th><th>Direction</th><th>Train RankIC</th><th>Validation RankIC</th><th>Net return</th></tr></thead>
+        <tbody>{baselines.map(r => <tr key={r.factor_id}>
+          <td>{r.factor_id}</td><td>{r.direction}</td>
           <td>{value(r.metrics?.train.rank_ic)}</td><td>{value(r.metrics?.validation.rank_ic)}</td>
           <td>{r.metrics?.validation.net_return == null ? '—' : `${(r.metrics.validation.net_return*100).toFixed(2)}%`}</td>
         </tr>)}</tbody></table>
@@ -132,13 +134,12 @@ export function Discovery() {
       </div>)}
     </details>
     <details id="knowledge-catalogue" className="panel discovery-archive" style={{ padding: 24 }}>
-      <summary>Source catalogue · {data?.catalogue.length ?? 0} Alpha101 cards</summary>
+      <summary>Comparable source formulas · {data ? comparableFactors.length : '—'} Alpha101 factors</summary>
       <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search factor ID or expression" aria-label="Search Alpha101" />
       {factors.map(c => <div key={c.factor_id} style={{ padding: '14px 0', borderBottom: '1px solid #ddd' }}>
-        <strong>{c.factor_id}</strong> · {c.status} · <a href={c.source} target="_blank" rel="noreferrer">Original paper</a>
+        <strong>{c.factor_id}</strong> · <a href={c.source} target="_blank" rel="noreferrer">Original paper</a>
         <p><code>{c.original_formula}</code></p>
         {c.expression && <p>Implemented: <code>{c.expression}</code></p>}
-        {!!c.exclusion_reasons.length && <p>Excluded: {c.exclusion_reasons.join(', ')}</p>}
       </div>)}
     </details>
   </div>;
