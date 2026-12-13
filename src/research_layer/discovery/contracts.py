@@ -15,10 +15,18 @@ class Seed(Contract):
     falsification: Text
 
 
+class IndependentSeed(Seed):
+    comparison_direction: Literal[-1, 1]
+    calculation_idea: str = Field(min_length=1, max_length=400)
+
+
 class Knowledge(Contract):
     reference_ids: tuple[str, ...]
     interpretation: Text
     limitations: tuple[str, ...]
+    simple_baseline_id: Literal[
+        "reversal-1d", "reversal-5d", "momentum-20d", "relative-volume-20d"
+    ] | None = None
 
 
 class ProposalRationale(Contract):
@@ -26,6 +34,8 @@ class ProposalRationale(Contract):
     change_rationale: Text
     source_factor_ids: tuple[str, ...]
     expected_improvement: Text
+    comparison_direction: Literal[-1, 1] | None = None
+    falsification: Text | None = None
 
 
 class FrozenProposalAssessment(Contract):
@@ -36,6 +46,9 @@ class FrozenProposalAssessment(Contract):
 class Proposal(ProposalRationale):
     expression: str = Field(min_length=1, max_length=1500)
     control_expression: str = Field(min_length=1, max_length=1500)
+    development_evidence_id: str | None = Field(
+        default=None, pattern=r"^evidence-[0-9a-f]{24}$"
+    )
 
 
 class Concern(Contract):

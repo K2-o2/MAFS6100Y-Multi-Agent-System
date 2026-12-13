@@ -26,7 +26,7 @@ ROLLING = {
     "delta",
     "ret",
 }
-PAIR = {"correlation", "covariance"}
+PAIR = {"correlation", "correlation_flat_zero", "covariance"}
 UNARY = {"rank", "scale", "abs", "sign", "log", "log1p", "sqrt"}
 ARITY = {
     **dict.fromkeys(ROLLING, 2),
@@ -367,6 +367,10 @@ def evaluate(formula, fields, membership, *, eligibility=None):
                     else (da * db).sum(axis=0)
                     / np.sqrt((da * da).sum(axis=0) * (db * db).sum(axis=0))
                 )
+                if name == "correlation_flat_zero":
+                    complete = np.isfinite(a).all(axis=0) & np.isfinite(b).all(axis=0)
+                    flat = (a == a[0]).all(axis=0) | (b == b[0]).all(axis=0)
+                    value = np.where(complete & flat, 0.0, value)
                 result[i] = value
         elif name == "rank":
             result = ranks(np.where(membership, x, np.nan))

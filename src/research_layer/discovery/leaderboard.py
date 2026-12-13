@@ -90,13 +90,21 @@ def build_leaderboard(artifacts, studies, reviews=()):
         for baseline in baseline_rows:
             expression_ids.setdefault(baseline["expression"], []).append(baseline["factor_id"])
         test_report = study.get("test") or {}
+        require_coverage = policy.get("require_rank_ic_coverage", True)
         test_candidates = {r["candidate_id"]: r for r in test_report.get("candidates", [])}
         test_baselines = []
         for baseline in test_report.get("baselines", []):
             names = expression_ids.get(baseline.get("expression"), [])
             name = baseline.get("factor_id") or (names[0] if len(names) == 1 else None)
             if name:
-                test_baselines.append((name, _score(baseline["metrics"]["test"])))
+                score = _score(baseline["metrics"]["test"])
+                if require_coverage or score is not None:
+                    test_baselines.append((name, score))
+        test_size = (
+            len(baseline_rows)
+            if require_coverage
+            else test_report.get("benchmark_K", len(baseline_rows))
+        )
         for path in sorted(directory.joinpath("results").glob("*.json")):
             if path.is_symlink():
                 continue
@@ -119,7 +127,7 @@ def build_leaderboard(artifacts, studies, reviews=()):
             metrics["test"] = (test or {}).get("metrics", {}).get("test")
             comparisons["test"] = (
                 comparison(_score(metrics["test"]), test_baselines)
-                if metrics["test"] and len(test_baselines) == len(baseline_rows)
+                if metrics["test"] and len(test_baselines) == test_size
                 else None
             )
             is_selected = candidate in selected.get(group, set())

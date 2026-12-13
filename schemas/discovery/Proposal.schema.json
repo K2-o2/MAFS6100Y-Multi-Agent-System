@@ -32,6 +32,36 @@
       "title": "Expected Improvement",
       "type": "string"
     },
+    "comparison_direction": {
+      "anyOf": [
+        {
+          "enum": [
+            -1,
+            1
+          ],
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Comparison Direction"
+    },
+    "falsification": {
+      "anyOf": [
+        {
+          "maxLength": 12000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Falsification"
+    },
     "expression": {
       "maxLength": 1500,
       "minLength": 1,
@@ -43,6 +73,19 @@
       "minLength": 1,
       "title": "Control Expression",
       "type": "string"
+    },
+    "development_evidence_id": {
+      "anyOf": [
+        {
+          "pattern": "^evidence-[0-9a-f]{24}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Development Evidence Id"
     }
   },
   "required": [

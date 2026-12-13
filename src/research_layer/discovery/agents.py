@@ -16,6 +16,7 @@ from .contracts import (
     FrozenProposalAssessment,
     ProposalRationale,
 )
+from .memory import history_case
 
 
 def unresolved_design_issues(challenge, defense, overruled_issue_ids):
@@ -92,6 +93,10 @@ class DiscoveryAgents(ResearchAgents):
                 )
             try:
                 validate(operation, payload, result)
+                if operation == "discovery_propose" and payload.get("idea_source") == "independent":
+                    result = result.model_copy(
+                        update={"comparison_direction": payload["seed"]["comparison_direction"]}
+                    )
                 return result
             except ValueError as exc:
                 self.runtime.audit.emit(
@@ -122,6 +127,19 @@ def validate(operation, payload, result):
             known = {row["factor_id"] for row in payload["retrieved"]["references"]}
             if not set(result.source_factor_ids) <= known:
                 raise ValueError("use allowed_source_factor_ids, or [] for no direct reference")
+        if evidence_id := getattr(result, "development_evidence_id", None):
+            retrieved = payload.get("retrieved", {})
+            allowed = {
+                case["evidence_id"]
+                for kind in ("experience", "failure")
+                if (case := history_case(retrieved.get(kind)))
+            }
+            if evidence_id not in allowed:
+                raise ValueError("development_evidence_id must come from a retrieved case")
+        if payload.get("idea_source") == "independent" and result.comparison_direction not in (
+            None, payload["seed"]["comparison_direction"],
+        ):
+            raise ValueError("use the comparison direction frozen before retrieval")
         if prior := payload.get("training_prior"):
             if (result.expression, result.control_expression) != (
                 prior["expression"],

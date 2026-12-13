@@ -1,4 +1,15 @@
 C3: Give one executable formula and a varying control that removes one conceptual change.
+For independent idea_source, implement the frozen seed's calculation_idea and keep
+its comparison_direction. Use Alpha101 to check overlap, assumptions and the control.
+For a new proposal, set comparison_direction to 1 if a higher raw score predicts higher
+returns, or -1 for the opposite. State a falsification criterion for the main-control
+increment in falsification. Use retrieved development feedback to specify a different
+mechanism, a repaired control or a new testable condition. Explain the change explicitly.
+If using a retrieved case, set development_evidence_id to that case's evidence_id
+and address its next_question. Leave it null if no case informs the proposal.
+Use each case's own facts. On revision, address the parent feedback with one concept
+change and explain how the registered comparison will test it.
+When parent diagnostics reveal a concrete weakness, state the corresponding testable change.
 Use only retrieved source IDs. Keep the mechanism, change and expected effect to one sentence each.
 Use exact operator names and integer windows. mean(x,n) is the rolling mean. rank/scale are cross-sectional.
 neutralize(x,market_cap) regresses ranks;

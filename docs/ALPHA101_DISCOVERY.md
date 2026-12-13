@@ -91,8 +91,55 @@ subindustry-neutralized alpha048 and sector-neutralized alpha082. The optional
 close-adv profile provides 58 translations. Its 16 additional formulas replace the
 paper's daily dollar volume with adjusted close multiplied by adjusted volume.
 Reports label each approximation and freeze the profile in the benchmark identity.
-The remaining 43 formulas require observed VWAP. Selection within either profile
-uses the frozen coverage and execution rules.
+The `ohlc4-vwap-amount` profile also implements the 43 VWAP-dependent formulas.
+It sets each stock's estimated daily VWAP to `(open + high + low + close) / 4`
+and estimates daily traded amount as that price times the same day's share volume.
+Each `advN` is a complete trailing N-session mean of daily estimated amounts.
+Source stock files stay in their supplied units. A missing required OHLC value
+propagates through the proxy. Fractional day counts use the paper's floor convention.
+All 101 formulas have translations in this profile. The comparison denominator is
+the count with usable classifications, successful execution, and comparable
+training and validation metrics on the chosen dataset.
+
+From the repository root, build a new suite and freeze the training similarity
+limit before passing that directory to `discovery run --benchmark`. The following
+PowerShell example uses the five-session policy used for the original 36 baselines.
+
+```powershell
+$prices = 'D:\IP-26Fall\data-forward-filled-20261116'
+$suite = 'artifacts/alpha101-benchmark-ohlc4-NEW'
+.\.venv\Scripts\python.exe -m research_layer discovery benchmark --data-root $prices --data-profile ohlc4-vwap-amount --output $suite
+.\.venv\Scripts\python.exe -m research_layer discovery freeze-threshold --benchmark $suite --limit 0.70
+.\.venv\Scripts\python.exe -m research_layer discovery compare-study --data-root $prices --benchmark $suite --study artifacts/discovery/studies/study-20261118-v2-001-retry06 --output artifacts/discovery/comparisons/ohlc4-v2-NEW
+```
+
+`compare-study` measures validation RankIC for every measured archived candidate
+using its saved direction on the selected benchmark data. Reports appear under
+**Knowledge & Benchmark → Alpha101 benchmark preparation**. For a 20-session
+mining lane, build a separate suite with `--policy` using that lane's dates,
+horizon, eligible universe and coverage rules. Supply its evaluation policy
+before threshold freeze (set `similarity_limit` to `null`).
+
+Pass `--no-rank-ic-coverage` to include the full formula catalogue and rank
+entries with finite training and validation RankIC. The suite records coverage
+and valid RankIC days for each factor. An execution failure due to insufficient
+tradable signals can retain the phase's RankIC diagnostics with unavailable
+portfolio returns. A formula without finite training RankIC has no direction
+and appears unranked. Percentiles use the ranked entries.
+
+```powershell
+$suite = 'artifacts/alpha101-benchmark-ohlc4-all-NEW'
+.\.venv\Scripts\python.exe -m research_layer discovery benchmark --data-root $prices --data-profile ohlc4-vwap-amount --no-rank-ic-coverage --reuse-measurements artifacts/alpha101-benchmark-ohlc4-5d-20261201 --output $suite
+.\.venv\Scripts\python.exe -m research_layer discovery freeze-threshold --benchmark $suite --limit 0.70
+```
+
+`--reuse-measurements` takes a frozen suite for the same inputs, implementation
+and execution policy. It reuses valid measurements and runs the formulas with
+missing results. Omit it to evaluate from scratch. Novelty continues to use
+training Spearman and its own overlap checks. In the full-catalogue mode, Alpha101
+references with insufficient overlap are recorded as unavailable for that
+comparison. A candidate needs at least one measurable comparison, and
+every measurable comparison must clear the similarity limit.
 
 The security master supplies gsector, gind and gsubind. The join matches PERMNO and
 takes the intersection of the classification validity interval and the PERMNO/GVKEY
@@ -129,6 +176,20 @@ These are explicit uniform evaluation semantics, not a reproduction of WorldQuan
 historical portfolios or publication-reported performance. Both baselines and candidates use
 the same interpreter, label definitions, common eligibility and portfolio accounting.
 
+### Extended 101-factor benchmark
+
+Select `--data-profile ohlc4-alpha096-flat-zero --no-rank-ic-coverage` to evaluate
+alpha096 with a separate, versioned constant-window convention. Its two internal
+three-session correlations return zero when both stock histories are complete and
+at least one input is constant. Incomplete windows remain missing. Daily
+cross-sectional RankIC and direction calibration use the standard evaluators.
+The other 100 expressions match the `ohlc4-vwap-amount` suite.
+
+To extend a frozen strict suite on the same snapshot and policy, pass that suite to
+`--reuse-measurements` and select a new output directory. Freeze the similarity
+threshold on the new directory before running discovery or comparing studies.
+The workbench archive selector exposes both conventions.
+
 ## Role integration
 
 1. C1 states the objective under the immutable policy and adjudicates concrete issues.
@@ -151,7 +212,11 @@ formulas and the previous version's actionable feedback. C4, C3 and C1 share iss
 IDs, the exact formula pair and their replies. When C4 records no issue, the runner
 archives an empty response without calling C3 again. C1's execution review receives
 coverage, primary/control metrics, frozen gate outcomes and the nearest training
-reference. The complete ledgers, comparison matrix and call records stay in C8.
+reference. The review also receives the shared comparison direction and its
+alignment with each independently oriented strategy. C8 ties development feedback
+to a case ID and supplies a follow-up question based on the measured outcome.
+C3 can cite that case ID in the next proposal. The complete ledgers, comparison
+matrix and call records stay in C8.
 
 The runner filters unavailable fields and exact repeats before debate, then checks
 the caller's source IDs and C5's exact registration. An indispensable unsupported
@@ -160,6 +225,36 @@ percentile and training-only similarity. C1 can retain a candidate after those
 checks pass. Two revisions per slot are available for evidenced changes. An invalid
 or transiently unavailable role response is archived after bounded retries; the
 remaining slots can continue within the shared budget.
+
+In open-ended batches of 15, five ideas record a mechanism, score direction and
+calculation idea in `seeds/` before retrieving formula cards or development history.
+The other ten use the standard seed. Both groups use the same execution and selection
+rules. Each `batch-N.json` records counts by idea source, including how many initial
+ideas produced a version that passed the gates and beat its control in the matched
+comparison. The count uses one entry per initial idea.
+
+### Paired evidence and early similarity observations
+
+- C3 proposes a shared score direction and a falsification criterion. The C5 plan
+  records both along with the change under study. Older proposals and frozen
+  registrations without a direction use the primary strategy's training direction.
+- C7 calculates matched RankIC in training and validation on dates where both
+  correlations are defined. Each day's two signals and forward return are reranked
+  on their common stocks. The overall and yearly differences use the same daily
+  observations for both formulas. It also compares validation net return and
+  turnover using the shared direction and the intersection of available signals
+  at signal time. The runner reuses an existing ledger when the mask and
+  direction already match. Mining Pipeline shows these differences alongside
+  the two independently calibrated portfolios.
+- C8 tags development evidence such as redundancy, weaker performance than the
+  control, insufficient coverage and concentration in one year. C2 retrieves a
+  relevant failure and a relevant positive example by mechanism and horizon.
+  Legacy unpaired evidence is tagged as an independent-strategy comparison.
+- Before debate, the runner samples up to 64 training dates for behavioral
+  similarity. It verifies clear sampled exceedances using the full training
+  window and records the matching reference. `novelty-screen.json` reports the
+  early flags and the full C7 outcomes. The experiment still runs under its
+  registered C7 gates, including exact similarity for borderline and sparse cases.
 
 
 ## Verification on the course dataset
@@ -173,6 +268,12 @@ in training and 99.8020% in validation.
 | --- | ---: | ---: | ---: | ---: |
 | Observed fields | 42 | 39 | 3 | 59 |
 | Close-based ADV sensitivity | 58 | 48 | 10 | 43 |
+
+The December 1 OHLC4 run on `data-forward-filled-20261116` evaluated all 101
+formulas under the five-session protocol. It retained 78 comparable baselines
+(39 using the OHLC4 proxy), excluded 21 by coverage or usable RankIC dates,
+and recorded execution failures for alpha096 and alpha097. All 36 baselines
+from the historical suite reproduced their validation RankIC in this run.
 
 All rows shared by the two profiles reproduced the same metrics. The new observed-input
 members are alpha029, alpha048 and alpha082. The legacy set of 36 was evaluated on its
@@ -253,7 +354,31 @@ Frozen numeric caches are reused read-only (same-volume hard links, or byte copi
 The derived manifest records the parent benchmark hash and `metrics_recomputed=false`.
 The current relative-v2 directory already exists; use a fresh output for any later revision.
 
-To exchange development memory between teammates, send the study's `research-evidence.zip`.
+### Factor storage and knowledge exchange
+
+`tools/run_discovery_campaign.py` defaults to `--storage factors`. It keeps candidate formulas,
+training and validation metrics, control comparisons, selection decisions, C8 memory, model
+checkpoints and the validation IC observations used by factor reports. The backtest still computes
+every trade. The runner skips writing the trade and daily ledgers. Batch selection temporarily uses
+candidate signal arrays. The runner records their hashes and releases the arrays after use. An
+interrupted run can verify regenerated signals against the archived hashes using the same data
+and benchmark. For a study that needs individual trade reconstruction from saved ledgers, use
+`--storage full`.
+
+The factor-mode runner writes `factor-knowledge.zip` when it finalizes a study or a stopped
+checkpoint. Open `factors.csv` in the ZIP to compare candidate versions, including rejections.
+It contains strict benchmark wins and ties, training similarity and train/validation performance.
+The ZIP also contains development memory and the benchmark, policy and implementation identifiers.
+A later review, if available when exporting, is stored separately from development memory.
+Keep the study directory and campaign logs for the web workbench or an exact continuation.
+To build a portable knowledge package from an existing study, use a new output path.
+
+```powershell
+.\.venv\Scripts\python.exe -m research_layer.factor_archive --study artifacts/discovery/studies/STUDY --output artifacts/discovery/knowledge/STUDY.zip
+.\.venv\Scripts\python.exe -m research_layer discovery import-evidence --archive artifacts/discovery/knowledge/STUDY.zip --memory .local/imported-study-memory
+```
+
+The original `research-evidence.zip` is also supported for memory exchange.
 Import verifies member hashes and safe paths before modifying the local memory, and repeating
 the same import does not add duplicate records:
 
@@ -331,7 +456,7 @@ Admission filters distinguish development selection, numerical eligibility await
 and retrospective v2 screens of older results. Switch between training, validation and final
 test/historical-review metrics; ordering stays fixed by validation RankIC. Expand a factor for
 its expression, registered control, full metrics and the exact beaten/tied Alpha101 IDs. Strict
-wins and ties are separate. The denominator is 36 comparable implementations, not all 101
+wins and ties are separate. The original historical denominator is 36 comparable implementations, not all 101
 catalogue entries. JSON export preserves the visible evidence, including losses and test marks.
 
 The page also includes an interactive C1–C8 process diagram and a historical showcase. The

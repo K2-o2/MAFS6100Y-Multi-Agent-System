@@ -20,6 +20,12 @@ def add_parser(sub):
         if name == "benchmark":
             p.add_argument("--policy", type=Path)
             p.add_argument("--data-profile", choices=DATA_PROFILES, default=OBSERVED)
+            p.add_argument(
+                "--no-rank-ic-coverage",
+                action="store_true",
+                help="Disable daily coverage and valid RankIC day-rate gates",
+            )
+            p.add_argument("--reuse-measurements", type=Path)
         if name == "run":
             p.add_argument("--model", default=DEFAULT_DISCOVERY_MODEL)
             p.add_argument(
@@ -30,6 +36,14 @@ def add_parser(sub):
             p.add_argument("--memory", type=Path, action="append", default=[])
             p.add_argument("--training-shortlist", type=Path)
             p.add_argument("--stop-on-target", action="store_true")
+    compare = actions.add_parser("compare-study", help="Compare archived factors on validation")
+    for name in ("data-root", "benchmark", "study", "output"):
+        compare.add_argument(f"--{name}", type=Path, required=True)
+    diagnostics = actions.add_parser(
+        "candidate-diagnostics", help="Add retrospective validation diagnostics to a frozen study"
+    )
+    for name in ("data-root", "study"):
+        diagnostics.add_argument(f"--{name}", type=Path, required=True)
     target = actions.add_parser(
         "target-benchmark", help="Freeze controls for absolute RankIC research"
     )
@@ -66,7 +80,17 @@ def execute(args):
 
         result = import_evidence(args.archive, args.memory)
     elif args.discovery_command == "schemas":
-        from .contracts import Challenge, Defense, Design, Knowledge, Proposal, Review, Scope, Seed
+        from .contracts import (
+            Challenge,
+            Defense,
+            Design,
+            IndependentSeed,
+            Knowledge,
+            Proposal,
+            Review,
+            Scope,
+            Seed,
+        )
 
         args.output.mkdir(parents=True, exist_ok=True)
         for model in (
@@ -74,6 +98,7 @@ def execute(args):
             Challenge,
             Defense,
             Design,
+            IndependentSeed,
             Knowledge,
             Proposal,
             Review,
@@ -92,7 +117,25 @@ def execute(args):
             if args.policy
             else DiscoveryPolicy()
         )
-        result = prepare_benchmark(args.data_root, args.output, policy, profile=args.data_profile)
+        if args.no_rank_ic_coverage:
+            policy = DiscoveryPolicy.model_validate(
+                {**policy.model_dump(mode="json"), "require_rank_ic_coverage": False}
+            )
+        result = prepare_benchmark(
+            args.data_root,
+            args.output,
+            policy,
+            profile=args.data_profile,
+            reuse_measurements=args.reuse_measurements,
+        )
+    elif args.discovery_command == "compare-study":
+        from .compare_study import compare_study
+
+        result = compare_study(args.data_root, args.benchmark, args.study, args.output)
+    elif args.discovery_command == "candidate-diagnostics":
+        from .compare_study import supplement_candidate_diagnostics
+
+        result = supplement_candidate_diagnostics(args.data_root, args.study)
     elif args.discovery_command == "target-benchmark":
         from .target import prepare_target_benchmark
 

@@ -60,6 +60,7 @@ def _study(directory: Path, state: dict, policy: dict, reviewed: bool, job: dict
     prescreen = as_object(read_record(directory, "study-context.json").get("prescreen"))
     screened = finite_number(prescreen.get("registered"))
     eligible = finite_number(prescreen.get("eligible"))
+    observed = read_record(directory, "novelty-screen.json")
     if state.get("stop_reason") == "budget_exhausted" and status in {"failed", "stopped"}:
         status = "budget_exhausted"
     return {
@@ -68,10 +69,18 @@ def _study(directory: Path, state: dict, policy: dict, reviewed: bool, job: dict
         "updated_at": max(stamp, _label(job.get("updated_at"), 40) or ""),
         "horizon": finite_number(policy.get("horizon", job.get("horizon"))),
         "target": finite_number(policy.get("min_rank_ic", job.get("target"))),
+        "min_percentile": finite_number(policy.get("min_percentile")),
         "prescreen": (
             {"registered": screened, "eligible": eligible}
             if screened is not None and eligible is not None and 0 <= eligible <= screened
             else None
+        ),
+        "novelty_screen": (
+            {
+                key: finite_number(observed.get(key))
+                for key in ("screened", "would_block", "would_block_measured")
+            }
+            if observed.get("mode") == "observe" else None
         ),
         "reviewed_rank_ic_floor": finite_number(job.get("reviewed_rank_ic_floor")),
         "reviewed": reviewed,
@@ -176,9 +185,10 @@ def _output_note(operation: str, result: dict) -> str | None:
     return _label(result.get(field)) if field else None
 
 
-def _calls(directory: Path, active: bool) -> tuple[dict, dict]:
+def _calls(directory: Path, active: bool) -> tuple[dict, dict, set[str]]:
     groups = {stage: [] for stage in ("brief", "debate", "registration", "backtest")}
     counts = {"live": 0, "replayed": 0, "recorded": 0, "live_tokens": 0}
+    proposed = set()
     for call_id, (start, finish) in _events(directory).items():
         operation = start["operation"]
         stage, role, title = OPERATIONS[operation]
@@ -186,6 +196,11 @@ def _calls(directory: Path, active: bool) -> tuple[dict, dict]:
             payload = read_record(directory, f"calls/{call_id:04d}-input.json").get("payload")
             if as_object(payload).get("stage") == "execution":
                 stage, title = "backtest", "Rule on measured results"
+        if operation == "discovery_propose" and finish.get("status") == "succeeded":
+            request = read_record(directory, f"calls/{call_id:04d}-input.json")
+            payload = as_object(request.get("payload"))
+            if isinstance(candidate_id := payload.get("candidate_id"), str):
+                proposed.add(candidate_id)
         mode = as_object(start.get("provider_settings")).get("response_mode")
         source = {"verified_replay": "replayed", "live": "live"}.get(mode, "recorded")
         tokens = finite_number(finish.get("observed_tokens"))
@@ -216,13 +231,16 @@ def _calls(directory: Path, active: bool) -> tuple[dict, dict]:
                 output = read_record(directory, f"calls/{key:04d}-output.json")
                 call["note"] = _output_note(operation, output)
         groups[stage] = {"count": len(calls), "items": recent}
-    return groups, counts
+    return groups, counts, proposed
 
 
 def _metrics(row: dict, window: str) -> dict:
     raw = window_metrics(row, window)
     return {
-        **{key: finite_number(raw.get(key)) for key in ("rank_ic", "net_return", "coverage")},
+        **{
+            key: finite_number(raw.get(key))
+            for key in ("rank_ic", "net_return", "coverage", "turnover")
+        },
         "yearly_rank_ic": {
             year: score
             for year, value in as_object(raw.get("annual_rank_ic")).items()
@@ -231,7 +249,116 @@ def _metrics(row: dict, window: str) -> dict:
     }
 
 
-def _candidate(row: dict, historical: dict, retained: bool) -> dict:
+def _matched_rank_ic(row: dict) -> dict | None:
+    paired = as_object(row.get("paired_rank_ic"))
+    validation = as_object(paired.get("validation"))
+    if not validation or paired.get("direction") not in (-1, 1):
+        return None
+    return {
+        "direction": paired["direction"],
+        "direction_source": _label(paired.get("direction_source"), 40),
+        **{
+            key: finite_number(validation.get(key)) for key in (
+                "observations", "eligible_dates", "min_coverage",
+                "primary_rank_ic", "control_rank_ic", "delta_rank_ic",
+            )
+        },
+        "annual": {
+            year: finite_number(as_object(values).get("delta_rank_ic"))
+            for year, values in as_object(validation.get("annual")).items()
+            if re.fullmatch(r"\d{4}", year)
+        },
+    }
+
+
+def _matched_portfolio(row: dict) -> dict | None:
+    portfolio = as_object(row.get("paired_portfolio"))
+    if not portfolio:
+        return None
+
+    def deltas(metrics):
+        return {
+            key: finite_number(metrics.get(key)) for key in ("delta_net_return", "delta_turnover")
+        }
+
+    return {
+        **deltas(portfolio),
+        "annual": {
+            year: deltas(as_object(values))
+            for year, values in as_object(portfolio.get("annual")).items()
+            if re.fullmatch(r"\d{4}", year)
+        },
+        "portfolio_available": not portfolio.get("errors"),
+    }
+
+
+def _candidate_diagnostics(row: dict, supplemental: dict) -> dict | None:
+    native = as_object(row.get("candidate_diagnostics"))
+    report = native or supplemental
+    if not report:
+        return None
+    source = "registered" if native else "retrospective"
+    if report.get("status") != "measured":
+        return {"status": "unavailable", "source": source, "reason": _label(report.get("reason"))}
+
+    def numbers(item, *keys):
+        return {key: finite_number(item.get(key)) for key in keys}
+
+    def sample(item):
+        return numbers(as_object(item.get("sample")), "dates", "stock_days")
+
+    quintiles = as_object(report.get("quintiles"))
+    periods = as_object(report.get("holding_periods"))
+    parameters = as_object(report.get("parameter_sensitivity"))
+    baseline = as_object(report.get("simple_baseline"))
+    return {
+        "status": "measured",
+        "source": source,
+        **numbers(report, "direction", "horizon"),
+        "quintiles": {
+            "groups": [
+                numbers(group, "group", "mean_return", "mean_excess", "days", "stock_days")
+                for group in object_rows(quintiles.get("groups"))
+                if group.get("group") in range(1, 6)
+            ],
+            "dates_by_group_count": numbers(as_object(quintiles.get("dates_by_group_count")),
+                                           *map(str, range(6))),
+        },
+        "holding_periods": {
+            "sample": sample(periods),
+            "periods": {
+                key: finite_number(value)
+                for key, value in as_object(periods.get("periods")).items()
+                if key in ("1", "3", "5", "10", "20")
+            },
+        },
+        "market_cap": [
+            {"group": item["group"], **numbers(item, "rank_ic", "dates", "stock_days")}
+            for item in object_rows(report.get("market_cap"))
+            if item.get("group") in ("small", "mid", "large")
+        ],
+        "simple_baseline": {
+            "id": _label(baseline.get("id"), 48),
+            "expression": _label(baseline.get("expression"), 200),
+            **numbers(
+                baseline, "primary_rank_ic", "control_rank_ic", "delta_rank_ic", "observations",
+                "eligible_dates", "min_coverage",
+            ),
+        },
+        "parameter_sensitivity": {
+            "operator": _label(parameters.get("operator"), 32),
+            "original_window": finite_number(parameters.get("original_window")),
+            "sample": sample(parameters),
+            "variants": [
+                {**numbers(item, "window", "rank_ic"), "expression": _label(item.get("expression"),
+                                                                          1500)}
+                for item in object_rows(parameters.get("variants"))
+            ],
+        } if parameters else None,
+    }
+
+
+def _candidate(row: dict, historical: dict, retained: bool, supplemental: dict) -> dict:
     train, validation, later = (
         _metrics(row, "train"),
         _metrics(row, "validation"),
@@ -250,6 +377,9 @@ def _candidate(row: dict, historical: dict, retained: bool) -> dict:
     else:
         decision = "not_retained"
     validation_passed = as_object(row.get("quality")).get("passed")
+    ablation = as_object(row.get("ablation"))
+    observation = as_object(row.get("novelty_observation"))
+    feedback = as_object(row.get("research_feedback"))
     return {
         "id": _label(row.get("candidate_id"), 80),
         "theme": _label(row.get("theme"), 150),
@@ -265,7 +395,82 @@ def _candidate(row: dict, historical: dict, retained: bool) -> dict:
         "train": train,
         "validation": validation,
         "later": later,
-        "control_validation": _metrics(as_object(row.get("ablation")), "validation"),
+        "control_validation": _metrics(ablation, "validation"),
+        "strategy_directions": {
+            "primary": finite_number(row.get("direction")),
+            "control": finite_number(ablation.get("direction")),
+        },
+        "matched_rank_ic": _matched_rank_ic(row),
+        "matched_portfolio": _matched_portfolio(row),
+        "diagnostics": _candidate_diagnostics(row, supplemental),
+        "novelty_observation": _label(observation.get("status"), 32),
+        "novelty_reference": _label(observation.get("reference_id"), 100),
+        "feedback_tags": [
+            label for tag in (feedback.get("tags") or [])
+            if (label := _label(tag, 48)) is not None
+        ] if isinstance(feedback.get("tags"), list) else [],
+    }
+
+
+def _batch_progress(directory, state, policy, proposed, candidates, rows):
+    context = read_record(directory, "study-context.json")
+    schedule = as_object(context.get("schedule"))
+    planned = finite_number(schedule.get("batches", policy.get("batches")))
+    active = state.get("status") in ACTIVE
+    current = finite_number(state.get("batch")) if active else None
+    completed = {}
+    for path in directory.glob("batch-*.json"):
+        match = re.fullmatch(r"batch-([1-9][0-9]*)", path.stem)
+        if match and (record := read_record(directory, path.name)):
+            completed[int(match[1])] = record
+    selected = {
+        entry["candidate_id"]
+        for entry in object_rows(state.get("accepted"))
+        if isinstance(entry.get("candidate_id"), str)
+    }
+    for record in completed.values():
+        if isinstance(record.get("selected"), list):
+            selected.update(key for key in record["selected"] if isinstance(key, str))
+    selected.update(row["id"] for row in candidates if row["retained"])
+    measured = {row["id"] for row in candidates if row["evaluated"]}
+    qualified = {key for key, row in rows.items() if row.get("status") == "eligible"} | selected
+    proposed = proposed | rows.keys() | selected
+    by_batch = {batch: [] for batch in completed}
+    if current is not None:
+        by_batch.setdefault(current, [])
+    for key in proposed:
+        if isinstance(key, str) and (match := re.fullmatch(r"b([1-9][0-9]*)-c\d+(?:-r\d+)?", key)):
+            by_batch.setdefault(int(match[1]), []).append(key)
+    return {
+        "planned": planned,
+        "initial_target": finite_number(schedule.get("candidates_per_batch")),
+        "initial_current": finite_number(state.get("initial_candidates")) if active else None,
+        "completed": len(completed),
+        "current": current,
+        "slot": finite_number(state.get("slot")) if active else None,
+        "revision": finite_number(state.get("revision")) if active else None,
+        "proposed": len(proposed),
+        "measured": len(measured),
+        "qualified": len(qualified),
+        "selected": len(selected),
+        "batches": [
+            {
+                "number": number,
+                "status": "complete"
+                if number in completed
+                else "running"
+                if number == current
+                else "incomplete",
+                "proposed": len(keys),
+                "initial_candidates": finite_number(
+                    completed.get(number, {}).get("initial_candidates")
+                ),
+                "measured": sum(key in measured for key in keys),
+                "qualified": sum(key in qualified for key in keys),
+                "selected": sum(key in selected for key in keys),
+            }
+            for number, keys in sorted(by_batch.items())
+        ],
     }
 
 
@@ -294,8 +499,17 @@ def study_detail(root: Path, study_id: str) -> dict | None:
     )
     rows = {row["candidate_id"]: row for row in results if isinstance(row.get("candidate_id"), str)}
     rows.update(retained)
+    supplemental = read_record(directory, "supplemental-diagnostics.json")
+    supplemental_rows = (
+        as_object(supplemental.get("candidates"))
+        if release.get("freeze_id") and supplemental.get("freeze_id") == release["freeze_id"]
+        else {}
+    )
     candidates = [
-        _candidate(row, reviews.get(key, {}), key in retained) for key, row in rows.items()
+        _candidate(
+            row, reviews.get(key, {}), key in retained, as_object(supplemental_rows.get(key))
+        )
+        for key, row in rows.items()
     ]
     admission = read_record(directory, "admission.json")
     if release and admission.get("freeze_id") == release.get("freeze_id"):
@@ -325,7 +539,7 @@ def study_detail(root: Path, study_id: str) -> dict | None:
             row["id"] or "",
         )
     )
-    calls, counts = _calls(directory, state.get("status") in ACTIVE)
+    calls, counts, proposed = _calls(directory, state.get("status") in ACTIVE)
     context = as_object(report.get("study_context"))
     return {
         **_study(directory, state, policy, bool(report), job),
@@ -339,6 +553,7 @@ def study_detail(root: Path, study_id: str) -> dict | None:
         "minimum_retention": MIN_RANK_IC_RETENTION,
         "calls": calls,
         "call_counts": counts,
-        "candidates": candidates[:50],
+        "batch_progress": _batch_progress(directory, state, policy, proposed, candidates, rows),
+        "candidates": candidates,
         "candidate_count": len(candidates),
     }

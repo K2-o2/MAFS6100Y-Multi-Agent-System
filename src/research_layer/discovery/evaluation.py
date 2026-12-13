@@ -1,10 +1,13 @@
 """C6 ledger reuse and C7 common-sample, direction-frozen benchmark comparisons."""
 
 import ast
+import copy
 import gc
 import hashlib
 import json
 import math
+import os
+import shutil
 import statistics
 from dataclasses import replace
 from datetime import timedelta
@@ -12,16 +15,18 @@ from pathlib import Path
 
 import numpy as np
 
-from execution_layer.backtest import run_backtest
+from execution_layer.backtest import BacktestError, run_backtest
 from execution_layer.data import CLASSIFICATIONS, CsvDataService
 from execution_layer.dsl import CompiledFormula
 from execution_layer.metric_validation import metric_tests
 from execution_layer.protocol import C6Protocol, digest
 from research_layer.contracts import DateRange, TimeSplits
 
+from .calibration import calibrate_training
 from .catalogue import OBSERVED, cards, suite_id
 from .contracts import DiscoveryFactorProposal, DiscoveryPlan
 from .engine import OPERATOR_VERSION, compile_expression, evaluate, pearson_rows, ranks, rolling_sum
+from .policy import OHLC4, OHLC4_FLAT_ZERO, OHLC4_PROFILES
 
 
 def write_json(path, value):
@@ -160,21 +165,28 @@ class Evaluator:
         values = evaluate(formula, self.fields, self.membership, eligibility=self.common)
         return np.where(self.common, values, np.nan)
 
-    def diagnostics(self, values, phase):
-        mask = self.mask(phase)
-        last = np.flatnonzero(mask)[-1]
-        scores, labels = [], []
-        days, coverage = [], []
-        for i in np.flatnonzero(mask):
-            entry, exit_ = (
-                i + self.policy.signal_lag,
-                i + self.policy.signal_lag + self.policy.horizon,
-            )
-            if exit_ > last:
+    def forward_returns(self, indices, horizon):
+        entry = indices + self.policy.signal_lag
+        opens = self.fields["open"]
+        return opens[entry + horizon] / opens[entry] - 1
+
+    def labeled_sessions(self, phase, *, horizon=None):
+        horizon = self.policy.horizon if horizon is None else horizon
+        indices = np.flatnonzero(self.mask(phase))
+        if not len(indices):
+            raise ValueError("no common evaluation observations")
+        last = indices[-1]
+        for i in indices:
+            if i + self.policy.signal_lag + horizon > last:
                 continue
             if not self.common[i].any():
                 continue
-            y = self.fields["open"][exit_] / self.fields["open"][entry] - 1
+            yield i, self.forward_returns(i, horizon)
+
+    def diagnostics(self, values, phase):
+        scores, labels = [], []
+        days, coverage = [], []
+        for i, y in self.labeled_sessions(phase):
             paired = self.common[i] & np.isfinite(values[i]) & np.isfinite(y)
             coverage.append(paired.sum() / self.common[i].sum())
             scores.append(np.where(paired, values[i], np.nan))
@@ -197,9 +209,12 @@ class Evaluator:
         for year in sorted({d[:4] for d in days}):
             a = rank_ic[np.array([d.startswith(year) for d in days])]
             annual[year] = number(np.nanmean(a)) if np.isfinite(a).any() else None
-        comparable = (
-            min(coverage) >= self.policy.min_daily_coverage
-            and np.isfinite(rank_ic).mean() >= self.policy.min_similarity_overlap
+        comparable = rank_mean is not None and (
+            not self.policy.require_rank_ic_coverage
+            or (
+                min(coverage) >= self.policy.min_daily_coverage
+                and np.isfinite(rank_ic).mean() >= self.policy.min_similarity_overlap
+            )
         )
         return {
             "rank_ic": rank_mean,
@@ -212,13 +227,81 @@ class Evaluator:
             "annual_rank_ic": annual,
         }
 
+    def paired_rank_ic(self, primary, control, *, direction, phase):
+        """Rerank both signals and labels on the same stock intersection each day."""
+        if phase not in {"train", "validation"} or direction not in {-1, 1}:
+            raise ValueError("paired discovery evidence requires a development phase and direction")
+        years, coverage, left, right, labels = [], [], [], [], []
+        for i, y in self.labeled_sessions(phase):
+            common = (
+                self.common[i] & np.isfinite(y) & np.isfinite(primary[i]) & np.isfinite(control[i])
+            )
+            years.append(self.dates[i].year)
+            coverage.append(common.sum() / self.common[i].sum())
+            left.append(np.where(common, primary[i], np.nan))
+            right.append(np.where(common, control[i], np.nan))
+            labels.append(np.where(common, y, np.nan))
+        if not years:
+            return {"observations": 0, "eligible_dates": 0, "min_coverage": None, "annual": {}}
+
+        target = ranks(np.array(labels))
+        a = direction * pearson_rows(ranks(np.array(left)), target)
+        b = direction * pearson_rows(ranks(np.array(right)), target)
+        valid = np.isfinite(a) & np.isfinite(b)
+        years = np.array(years)
+
+        def measure(mask):
+            paired = valid & mask
+            count = int(paired.sum())
+            return {
+                "observations": count,
+                "eligible_dates": int(mask.sum()),
+                "min_coverage": float(np.min(np.array(coverage)[mask])),
+                "primary_rank_ic": float(a[paired].mean()) if count else None,
+                "control_rank_ic": float(b[paired].mean()) if count else None,
+                "delta_rank_ic": float((a[paired] - b[paired]).mean()) if count else None,
+            }
+
+        return {
+            **measure(np.ones(len(valid), dtype=bool)),
+            "annual": {str(year): measure(years == year) for year in np.unique(years)},
+        }
+
     def assess(
-        self, expression, *, direction=None, phases=("train", "validation"), identity="candidate"
+        self,
+        expression,
+        *,
+        direction=None,
+        phases=("train", "validation"),
+        identity="candidate",
+        allow_rank_only=False,
+        values=None,
     ):
-        values = self.signal(expression)
+        if "test" in phases and not self.final_test:
+            raise ValueError("final test is locked")
+        if values is None:
+            values = self.signal(expression)
         raw = self.diagnostics(values, "train")
         if direction is None:
             if raw["rank_ic"] is None:
+                if allow_rank_only:
+                    metrics = {
+                        phase: {
+                            **self.diagnostics(values, phase),
+                            "rank_ic": None,
+                            "rank_ic_ir": None,
+                            "comparable": False,
+                        }
+                        for phase in phases
+                    }
+                    return {
+                        "expression": expression,
+                        "direction": None,
+                        "original_train_rank_ic": None,
+                        "metrics": metrics,
+                        "snapshot_id": self.manifest.snapshot_id,
+                        "error": "No finite training RankIC to determine direction.",
+                    }, values
                 raise ValueError(
                     "cannot calibrate direction from constant/unavailable training signal"
                 )
@@ -232,8 +315,6 @@ class Evaluator:
         )
         results = {}
         for phase in phases:
-            if phase == "test" and not self.final_test:
-                raise ValueError("final test is locked")
             period = getattr(self.policy, phase)
             # The legacy ledger is unchanged. The release gate controls this explicit test adapter.
             splits = TimeSplits(
@@ -280,16 +361,22 @@ class Evaluator:
                 frozenset(),
                 self.policy.warmup_sessions,
             )
-            report = run_backtest(
-                plan,
-                C6Protocol(),
-                panel,
-                formula,
-                factors,
-                split="train" if phase == "train" else "validation",
-                cost_bps=self.policy.cost_bps,
-            )
             diagnostic = self.diagnostics(oriented, phase)
+            try:
+                report = run_backtest(
+                    plan,
+                    C6Protocol(),
+                    panel,
+                    formula,
+                    factors,
+                    split="train" if phase == "train" else "validation",
+                    cost_bps=self.policy.cost_bps,
+                )
+            except BacktestError as exc:
+                if not allow_rank_only or exc.code != "INSUFFICIENT_DATA":
+                    raise
+                results[phase] = {**diagnostic, "portfolio_error": str(exc)}
+                continue
             expected = report.metrics["rank_ic"]
             if expected is None or diagnostic["rank_ic"] is None:
                 if expected != diagnostic["rank_ic"]:
@@ -358,15 +445,145 @@ def similarity(left, right, mask, policy, left_rank=None, right_rank=None):
     }
 
 
-def prepare_benchmark(data_root, output, policy, *, profile=OBSERVED, references=None):
+def observe_training_duplicates(values, references, train_mask, policy):
+    """Sample evenly across training and exactly verify any proposed early rejection."""
+    dates = np.flatnonzero(train_mask)
+    size = min(64, len(dates))
+    if size < 3 or not references:
+        return {"status": "needs_full_check", "sampled_dates": size}
+    sample = np.zeros_like(train_mask)
+    sample[dates[np.linspace(0, len(dates) - 1, size, dtype=int)]] = True
+    full_sample = size == len(dates)
+    screening_policy = policy.model_copy(
+        update={
+            "min_similarity_days": max(
+                3, math.ceil(policy.min_similarity_days * size / len(dates))
+            )
+        }
+    )
+    best = None
+    uncertain = False
+    for name, reference in references.items():
+        relation = similarity(values, reference, sample, screening_policy)
+        if not relation["comparable"]:
+            uncertain = True
+            continue
+        score = relation["value"]
+        if not full_sample and abs(score - policy.similarity_limit) <= 0.05:
+            uncertain = True
+        # Confirm clear sampled exceedances. Borderline cases go to normal C7.
+        if score >= policy.similarity_limit + (0 if full_sample else 0.05):
+            if best is None or score > best[1]["value"]:
+                best = (name, relation)
+    result = {"sampled_dates": size, "references": len(references)}
+    if best is not None:
+        name, sampled = best
+        exact = sampled if full_sample else similarity(values, references[name], train_mask, policy)
+        if exact["comparable"] and exact["value"] >= policy.similarity_limit:
+            return {**result, "status": "would_block", "reference_id": name, "exact": exact}
+        uncertain = True
+    return {**result, "status": "needs_full_check" if uncertain else "no_duplicate_detected"}
+
+
+def compare_validation_portfolios(evaluator, primary, control, *, direction, identity):
+    """Compare books on shared signal availability and direction using the C6 ledger."""
+    positions = np.isfinite(primary[1]) & np.isfinite(control[1])
+
+    def portfolio(leg, assessment):
+        result, values = assessment
+        metrics = result["metrics"]["validation"]
+        if result["direction"] == direction and np.array_equal(positions, np.isfinite(values)):
+            return metrics
+        try:
+            report, _ = evaluator.assess(
+                result["expression"],
+                direction=direction,
+                phases=("validation",),
+                identity=f"{identity}-matched-{leg}",
+                values=np.where(positions, values, np.nan),
+            )
+            return report["metrics"]["validation"]
+        except (ValueError, ArithmeticError) as exc:
+            return {"portfolio_error": str(exc)}
+
+    a, b = portfolio("primary", primary), portfolio("control", control)
+
+    def differences(left, right):
+        out = {}
+        for metric in ("net_return", "turnover"):
+            x, y = left.get(metric), right.get(metric)
+            out[f"primary_{metric}"] = x
+            out[f"control_{metric}"] = y
+            out[f"delta_{metric}"] = x - y if x is not None and y is not None else None
+        return out
+
+    left_years, right_years = a.get("annual", {}), b.get("annual", {})
+    return {
+        **differences(a, b),
+        "annual": {
+            year: differences(left_years[year], right_years[year])
+            for year in sorted(left_years.keys() & right_years.keys())
+        },
+        "errors": {
+            leg: result["portfolio_error"]
+            for leg, result in (("primary", a), ("control", b))
+            if result.get("portfolio_error")
+        },
+    }
+
+
+def prepare_benchmark(
+    data_root, output, policy, *, profile=OBSERVED, references=None, reuse_measurements=None
+):
     output = Path(output)
     if output.exists():
         raise ValueError("use a new output directory for each benchmark attempt")
+    saved = {}
+    retained_pairs = None
+    if reuse_measurements is not None:
+        from .study import load_benchmark
+
+        reuse_measurements = Path(reuse_measurements)
+        archive, archived_policy = load_benchmark(reuse_measurements)
+        expected = archived_policy.model_copy(
+            update={"require_rank_ic_coverage": False, "similarity_limit": None}
+        )
+        extending = archive.get("data_profile") == OHLC4 and profile == OHLC4_FLAT_ZERO
+        if (
+            policy.require_rank_ic_coverage
+            or references is not None
+            or policy != expected
+            or (archive.get("data_profile") != profile and not extending)
+            or archive["operator_version"] != OPERATOR_VERSION
+        ):
+            raise ValueError("reuse requires the same evaluation with RankIC coverage disabled")
+        saved = {r["factor_id"]: r for r in archive["rows"] if r.get("metrics")}
+        if extending:
+            saved.pop("alpha096", None)
+            retained_ids = {key for key, row in saved.items() if row["status"] == "included"}
+            calibration = json.loads((reuse_measurements / "calibration.json").read_bytes())
+            retained_pairs = {
+                (pair["left"], pair["right"]): pair
+                for pair in calibration["pairs"]
+                if {pair["left"], pair["right"]} <= retained_ids
+            }
     evaluator = Evaluator(data_root, output, policy, classifications=None)
     write_json(output / "policy.json", policy.model_dump(mode="json"))
     catalogue = (
         cards(profile, evaluator.classification_fields) if references is None else references
     )
+    if reuse_measurements is not None and (
+        archive["snapshot_id"] != evaluator.manifest.snapshot_id
+        or archive["development_fingerprint"] != evaluator.development_fingerprint
+        or archive["suite_id"]
+        != suite_id(cards(archive["data_profile"], evaluator.classification_fields))
+        or any(
+            saved[c["factor_id"]]["expression"] != c["expression"]
+            for c in catalogue
+            if c["factor_id"] in saved
+        )
+    ):
+        raise ValueError("saved measurements require the same snapshot and formulas")
     write_json(output / "catalogue.json", catalogue)
     coverage = {}
     for phase in ("train", "validation"):
@@ -401,18 +618,43 @@ def prepare_benchmark(data_root, output, policy, *, profile=OBSERVED, references
         if card["status"] == "implemented":
             print("Benchmark", card["factor_id"], flush=True)
             try:
-                result, values = evaluator.assess(card["expression"], identity=card["factor_id"])
+                signal_path = output / (card["factor_id"] + ".npy")
+                if card["factor_id"] in saved:
+                    result = copy.deepcopy(saved[card["factor_id"]])
+                    for metrics in result["metrics"].values():
+                        metrics["comparable"] = metrics["rank_ic"] is not None
+                    existing = reuse_measurements / signal_path.name
+                    try:
+                        os.link(existing, signal_path)
+                    except OSError:
+                        shutil.copyfile(existing, signal_path)
+                else:
+                    result, values = evaluator.assess(
+                        card["expression"],
+                        identity=card["factor_id"],
+                        allow_rank_only=not policy.require_rank_ic_coverage,
+                    )
+                    np.save(signal_path, values, allow_pickle=False)
                 row.update(result)
                 row["status"] = (
                     "included"
                     if all(m["comparable"] for m in result["metrics"].values())
+                    else "rank_ic_unavailable"
+                    if not policy.require_rank_ic_coverage
                     else "coverage_excluded"
                 )
-                np.save(output / (card["factor_id"] + ".npy"), values, allow_pickle=False)
             except (ValueError, ArithmeticError) as exc:
                 row.update(status="execution_failed", error=str(exc)[:500])
         rows.append(row)
         write_json(output / "progress.json", rows)
+    benchmark = _benchmark_results(evaluator, policy, profile, catalogue, rows, references)
+    train_mask = evaluator.mask("train")
+    del evaluator
+    gc.collect()
+    return _freeze_signals(output, benchmark, train_mask, policy, retained_pairs)
+
+
+def _benchmark_results(evaluator, policy, profile, catalogue, rows, references):
     included = [r for r in rows if r["status"] == "included"]
     if len(included) < 3:
         raise ValueError("fewer than three comparable baselines; inspect progress.json")
@@ -436,11 +678,11 @@ def prepare_benchmark(data_root, output, policy, *, profile=OBSERVED, references
         "development_fingerprint": evaluator.development_fingerprint,
     }
     benchmark["integrity_sha256"] = digest(benchmark)
-    # Calibration uses training signals only. Validation returns never choose the threshold.
+    return benchmark
+
+
+def _legacy_calibration(output, included, train_mask, policy):
     pairs = []
-    train_mask = evaluator.mask("train")
-    del evaluator
-    gc.collect()
     for row in included:
         values = np.load(output / (row["factor_id"] + ".npy"), mmap_mode="r", allow_pickle=False)
         np.save(
@@ -461,6 +703,35 @@ def prepare_benchmark(data_root, output, policy, *, profile=OBSERVED, references
             )
         print("Similarity", i + 1, "/", len(included), flush=True)
         write_json(output / "calibration-progress.json", pairs)
+    return pairs
+
+
+def _freeze_signals(output, benchmark, train_mask, policy, retained_pairs=None):
+    included = [r for r in benchmark["rows"] if r["status"] == "included"]
+    if benchmark["data_profile"] in OHLC4_PROFILES:
+        signals = {
+            row["factor_id"]: np.load(
+                output / (row["factor_id"] + ".npy"), mmap_mode="r", allow_pickle=False
+            )
+            for row in included
+        }
+        if retained_pairs:
+            pairs = []
+            names = list(signals)
+            for index, left in enumerate(names):
+                for right in names[:index]:
+                    pair = retained_pairs.get((left, right))
+                    if pair is None:
+                        pair = {
+                            "left": left,
+                            "right": right,
+                            **similarity(signals[left], signals[right], train_mask, policy),
+                        }
+                    pairs.append(pair)
+        else:
+            pairs = calibrate_training(signals, train_mask, policy)
+    else:
+        pairs = _legacy_calibration(output, included, train_mask, policy)
     values = [p["value"] for p in pairs if p["value"] is not None]
     write_json(
         output / "calibration.json",

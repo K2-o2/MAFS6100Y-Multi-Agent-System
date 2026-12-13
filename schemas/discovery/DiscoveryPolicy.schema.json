@@ -98,8 +98,11 @@
       "type": "integer"
     },
     "candidates_per_batch": {
-      "const": 5,
       "default": 5,
+      "enum": [
+        5,
+        15
+      ],
       "title": "Candidates Per Batch",
       "type": "integer"
     },
@@ -176,6 +179,11 @@
       "maximum": 1,
       "title": "Min Daily Coverage",
       "type": "number"
+    },
+    "require_rank_ic_coverage": {
+      "default": true,
+      "title": "Require Rank Ic Coverage",
+      "type": "boolean"
     },
     "min_similarity_overlap": {
       "default": 0.9,

@@ -54,8 +54,12 @@ class Memory:
                 k: row[k]
                 for k in (
                     "expression",
+                    "candidate_id",
+                    "study_id",
                     "mechanism",
+                    "theme",
                     "status",
+                    "horizon",
                     "research_as_of",
                     "entry_id",
                     "development_as_of",
@@ -65,6 +69,7 @@ class Memory:
                     "source_factor_ids",
                     "parent_factor_id",
                     "change_rationale",
+                    "falsification",
                     "rationale",
                     "unresolved",
                     "error",
@@ -75,13 +80,19 @@ class Memory:
                     "benchmark_percentile",
                     "novelty_passed",
                     "benchmark_comparison",
+                    "batch_redundancy",
                     "unsupported",
+                    "research_feedback",
                 )
                 if k in row
             }
             clean["metrics"] = {
                 k: v for k, v in row.get("metrics", {}).items() if k in {"train", "validation"}
             }
+            if pair := row.get("paired_rank_ic"):
+                clean["paired_rank_ic"] = {
+                    k: pair[k] for k in ("direction", "direction_source", "validation") if k in pair
+                }
             if row.get("experience"):
                 experience = row["experience"]
                 clean["experience"] = {k: v for k, v in experience.items() if k != "effects"}
@@ -100,7 +111,127 @@ class Memory:
         return key, body
 
 
-def retrieve(seed, snapshot, benchmark):
+def research_feedback(row, *, min_coverage=0.95, min_date_fraction=0.90):
+    """Summarize development evidence by outcome and its observed restrictions."""
+    context = row.get("experience", {}).get("context", {})
+    pair = row.get("paired_rank_ic", {}).get("validation", {})
+    tags = []
+    result = {"horizon": row.get("horizon") or context.get("horizon"), "tags": tags}
+    status = row.get("status")
+    observed = row.get("novelty_observation", {})
+    if (
+        status == "redundant"
+        or row.get("novelty_passed") is False
+        or observed.get("status") == "would_block"
+    ):
+        tags.append("redundant")
+        nearest = row.get("benchmark_comparison", {})
+        result["reference_id"] = (
+            row.get("batch_redundancy", {}).get("peer")
+            or nearest.get("nearest_reference_id")
+            or observed.get("reference_id")
+        )
+    if row.get("quality", {}).get("passed") is False or status == "metric_rejected":
+        tags.append("metric_rejected")
+    if status == "insufficient":
+        tags.append("insufficient_evidence")
+    if not pair:
+        delta = row.get("experience", {}).get("effects", {}).get("validation", {}).get("rank_ic")
+        if delta is not None:
+            result["independent_delta_rank_ic"] = delta
+            if delta < -1e-12:
+                tags.append("independent_control_better")
+            elif delta > 1e-12:
+                tags.append("independent_primary_better")
+        return result
+
+    years = {
+        year: values["delta_rank_ic"]
+        for year, values in pair.get("annual", {}).items()
+        if values.get("delta_rank_ic") is not None
+    }
+    delta = pair.get("delta_rank_ic")
+    result.update(paired_delta_rank_ic=delta, annual_delta_rank_ic=years)
+    coverage = pair.get("min_coverage")
+    adequate = (
+        delta is not None
+        and coverage is not None
+        and coverage >= min_coverage
+        and pair["observations"] >= pair["eligible_dates"] * min_date_fraction
+    )
+    if not adequate:
+        tags.append("insufficient_paired_coverage")
+    elif delta < -1e-12:
+        tags.append("control_better")
+    elif delta > 1e-12:
+        tags.append("positive_increment")
+    else:
+        tags.append("no_increment")
+    positive_years = {year: score for year, score in years.items() if score > 1e-12}
+    if len(years) > 1 and positive_years:
+        strongest = max(positive_years, key=positive_years.get)
+        if positive_years[strongest] >= 0.75 * sum(positive_years.values()):
+            tags.append("increment_concentrated")
+            result["strongest_year"] = strongest
+    return result
+
+
+def research_question(tags):
+    questions = (
+        ("redundant", "What different input or mechanism could change which stocks rank highest?"),
+        ("insufficient_paired_coverage", "Which input or condition reduces the shared sample?"),
+        ("insufficient_evidence", "Which evidence or capability must be repaired before testing?"),
+        ("control_better", "Can the added term be removed or justified by a testable condition?"),
+        ("no_increment", "Which single change could add information beyond the simple control?"),
+        ("increment_concentrated", "What mechanism could persist outside the strongest year?"),
+        ("metric_rejected", "Which change could improve validation against the benchmark?"),
+        ("positive_increment", "Which part of the observed increment could transfer to this idea?"),
+        ("independent_control_better", "Does the control still win at one shared direction?"),
+        ("independent_primary_better", "Does the advantage persist at one shared direction?"),
+    )
+    return next((question for tag, question in questions if tag in tags), None)
+
+
+def history_case(row):
+    if not row:
+        return None
+    facts = row["research_feedback"]
+    comparison = row.get("benchmark_comparison") or {}
+    pair = row.get("paired_rank_ic") or {}
+    # A batch peer can differ from the nearest reference used during C7 evaluation.
+    if row.get("batch_redundancy"):
+        similarity = row["batch_redundancy"].get("value")
+    elif facts.get("reference_id") == comparison.get("nearest_reference_id"):
+        similarity = (comparison.get("nearest_training_similarity") or {}).get("value")
+    else:
+        similarity = None
+    body = {
+        key: row[key]
+        for key in (
+            "study_id", "candidate_id", "entry_id", "expression", "control_expression",
+            "mechanism", "status", "change_rationale",
+        )
+        if key in row
+    }
+    body["research_feedback"] = {
+        **{
+            key: facts[key]
+            for key in (
+                "tags", "horizon", "reference_id", "paired_delta_rank_ic",
+                "annual_delta_rank_ic", "strongest_year", "independent_delta_rank_ic",
+            )
+            if key in facts
+        },
+        "paired_direction": pair.get("direction"),
+        "paired_direction_source": pair.get("direction_source"),
+        "paired_dates": (pair.get("validation") or {}).get("observations"),
+        "reference_similarity": similarity,
+    }
+    body["next_question"] = research_question(facts["tags"])
+    return {"evidence_id": "evidence-" + digest(body)[:24], **body}
+
+
+def retrieve(seed, snapshot, benchmark, *, horizon=None):
     tokens = set(re.findall("[a-z]+", (seed["mechanism"] + " " + seed["theme"]).lower()))
     if benchmark.get("reference_set") == "target-controls-v1":
         available = [
@@ -133,30 +264,62 @@ def retrieve(seed, snapshot, benchmark):
     ordered = sorted(available, key=lambda c: (score(c), -c["number"]), reverse=True)
     related = ordered[0]
     different = next((c for c in ordered if c["family"] != related["family"]), ordered[-1])
-    # Technical errors are tool feedback; they do not count as evidence against a mechanism.
-    failures = [
-        r
-        for r in snapshot["records"]
-        if r.get("status") in {"metric_rejected", "insufficient", "redundant"}
-    ]
-    failure = max(
-        failures,
-        key=lambda r: len(tokens & set(str(r.get("mechanism", "")).lower().split())),
-        default=None,
+    stopwords = {"a", "an", "and", "by", "for", "in", "of", "on", "that", "the", "to", "with"}
+    ranked = []
+    for row in snapshot["records"]:
+        if (
+            row.get("phase", "development") != "development"
+            or row.get("status") == "technical_failure"
+        ):
+            continue
+        evidence = row.get("research_feedback")
+        if not isinstance(evidence, dict) or not isinstance(evidence.get("tags"), list):
+            evidence = research_feedback(row)
+        tags = evidence["tags"]
+        term_overlap = (tokens - stopwords) & set(
+            re.findall("[a-z]+", f'{row.get("mechanism", "")} {row.get("theme", "")}'.lower())
+        )
+        measured_horizon = evidence.get("horizon")
+        if not tags or not term_overlap or (
+            horizon is not None and measured_horizon not in (None, horizon)
+        ):
+            continue
+        rank = (
+            measured_horizon is not None and measured_horizon == horizon,
+            len(term_overlap),
+            "redundant" in tags,
+        )
+        ranked.append((rank, {**row, "research_feedback": evidence}))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    positive_tags = {"positive_increment", "independent_primary_better"}
+    better = next(
+        (
+            row for tag in ("positive_increment", "independent_primary_better")
+            for _, row in ranked
+            if tag in row["research_feedback"]["tags"]
+            and not (
+                set(row["research_feedback"]["tags"])
+                - positive_tags - {"increment_concentrated"}
+            )
+        ),
+        None,
+    )
+    failure = next(
+        (
+            row for _, row in ranked
+            if set(row["research_feedback"]["tags"])
+            - positive_tags
+            and row is not better
+        ),
+        None,
     )
     training = {r["factor_id"]: r.get("metrics", {}).get("train") for r in benchmark["rows"]}
     refs = [
         {**c, "training_diagnostics": training.get(c["factor_id"])} for c in (related, different)
     ]
-    successes = [r for r in snapshot["records"] if r.get("experience")]
-    experience = max(
-        successes,
-        key=lambda r: len(tokens & set(r.get("mechanism", "").lower().split())),
-        default=None,
-    )
     return {
         "references": refs,
         "failure": failure,
-        "experience": experience.get("experience") if experience else None,
+        "experience": better,
         "snapshot_test_visible": False,
     }

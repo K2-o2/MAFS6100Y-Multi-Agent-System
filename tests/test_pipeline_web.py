@@ -96,6 +96,22 @@ def test_pipeline_projects_frozen_review_and_labeled_calls(tmp_path):
     assert candidate["decision"] == "withheld"
 
 
+def test_pipeline_only_projects_supplement_for_its_frozen_study(tmp_path):
+    study = archived_study(tmp_path)
+    report = {
+        "freeze_id": "another-release",
+        "candidates": {
+            "b1-c1-r1": {"status": "measured", "simple_baseline": {"id": "reversal-5d"}}
+        },
+    }
+    write(study, "supplemental-diagnostics.json", report)
+    assert study_detail(tmp_path, study.name)["candidates"][0]["diagnostics"] is None
+    write(study, "supplemental-diagnostics.json", {**report, "freeze_id": "release-1"})
+    diagnostic = study_detail(tmp_path, study.name)["candidates"][0]["diagnostics"]
+    assert diagnostic["source"] == "retrospective"
+    assert diagnostic["simple_baseline"]["id"] == "reversal-5d"
+
+
 def test_pipeline_ignores_mismatched_release_and_unrelated_directories(tmp_path):
     study = archived_study(tmp_path)
     write(study, "final-test/report.json", {"freeze_id": "another-release"})
@@ -105,6 +121,59 @@ def test_pipeline_ignores_mismatched_release_and_unrelated_directories(tmp_path)
     assert candidate["later"]["rank_ic"] is None
     assert study_detail(tmp_path, "linked") is None
     assert study_detail(tmp_path, "../study-fixture") is None
+
+
+def test_pipeline_exposes_relative_validation_target(tmp_path):
+    study = archived_study(tmp_path)
+    write(study, "policy.json", {"horizon": 5, "min_rank_ic": None, "min_percentile": 50})
+    summary = list_studies(tmp_path)["studies"][0]
+    detail = study_detail(tmp_path, study.name)
+    for row in (summary, detail):
+        assert row["target"] is None
+        assert row["min_percentile"] == 50
+
+
+def test_batch_progress_counts_proposals_and_gate_outcomes_once(tmp_path):
+    study = tmp_path / "live-study"
+    write(study, "study-context.json", {"schedule": {"batches": 3}})
+    write(study, "study.json", {"status": "running", "batch": 2, "slot": 1, "revision": 2})
+    write(study, "batch-1.json", {"selected": ["b1-c1-r1"]})
+    for key, status in (
+        ("b1-c1-r1", "eligible"),
+        ("b1-c2-r1", "redundant"),
+        ("b2-c1-r1", "eligible"),
+    ):
+        write(
+            study,
+            f"results/{key}.json",
+            {
+                "candidate_id": key,
+                "status": status,
+                "metrics": {"validation": {"rank_ic": 0.02}},
+                "quality": {"passed": True},
+            },
+        )
+    events = []
+    for call_id in (1, 2):
+        write(study, f"calls/{call_id:04d}-input.json", {"payload": {"candidate_id": "b2-c1-r2"}})
+        events.extend(
+            [
+                {"event": "call_started", "call_id": call_id, "operation": "discovery_propose"},
+                {"event": "call_finished", "call_id": call_id, "status": "succeeded"},
+            ]
+        )
+    (study / "events.jsonl").write_text("\n".join(json.dumps(event) for event in events))
+    progress = study_detail(tmp_path, study.name)["batch_progress"]
+    assert (progress["planned"], progress["completed"], progress["current"]) == (3, 1, 2)
+    assert (progress["slot"], progress["revision"]) == (1, 2)
+    assert (progress["proposed"], progress["measured"], progress["qualified"]) == (4, 3, 2)
+    assert progress["selected"] == 1
+    assert progress["batches"] == [
+        dict(number=1, status="complete", proposed=2, measured=2, qualified=1, selected=1,
+             initial_candidates=None),
+        dict(number=2, status="running", proposed=2, measured=1, qualified=1, selected=0,
+             initial_candidates=None),
+    ]
 
 
 @pytest.mark.parametrize("later", [-0.0094, 0, 0.0291])

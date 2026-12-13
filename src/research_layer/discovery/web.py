@@ -17,6 +17,27 @@ def read(path):
 def overview(repo):
     artifacts = Path(repo) / "artifacts"
     benchmarks = []
+    comparisons = {}
+    for path in sorted((artifacts / "discovery/comparisons").glob("*/comparison.json")):
+        if path.is_symlink() or path.parent.is_symlink():
+            continue
+        report = read(path)
+        if not report or report.get("kind") != "retrospective_validation_comparison":
+            continue
+        comparisons.setdefault(report["benchmark_id"], []).append(
+            {
+                "study": report["study"],
+                "rows": [
+                    {
+                        "candidate_id": row["candidate_id"],
+                        "rank_ic": (row.get("validation") or {}).get("rank_ic"),
+                        "beats": row["comparison"]["beats"],
+                        "percentile": row["comparison"]["percentile"],
+                    }
+                    for row in report["rows"]
+                ],
+            }
+        )
     benchmark_directories = (
         *artifacts.glob("alpha101-benchmark-*"),
         *artifacts.glob("alpha101-dated-*"),
@@ -37,6 +58,9 @@ def overview(repo):
             {
                 "directory": directory.name,
                 "benchmark": benchmark,
+                "comparisons": comparisons.get(benchmark.get("benchmark_id"), [])
+                if benchmark
+                else [],
                 "computed": sum(bool(r.get("metrics")) for r in progress),
                 "policy": read(directory / "policy.json"),
                 "calibration": {

@@ -10,7 +10,10 @@ from research_layer.runtime import RunLimits
 
 OBSERVED = "observed"
 CLOSE_ADV = "close-adv"
-DATA_PROFILES = (OBSERVED, CLOSE_ADV)
+OHLC4 = "ohlc4-vwap-amount"
+OHLC4_FLAT_ZERO = "ohlc4-alpha096-flat-zero"
+OHLC4_PROFILES = (OHLC4, OHLC4_FLAT_ZERO)
+DATA_PROFILES = (OBSERVED, CLOSE_ADV, *OHLC4_PROFILES)
 DEFAULT_DISCOVERY_MODEL = GLM_FLASH_MODEL
 
 
@@ -34,7 +37,7 @@ class DiscoveryPolicy(Contract):
     signal_lag: Literal[1] = 1
     cost_bps: Literal[1.0] = 1.0
     batches: Literal[3] = 3
-    candidates_per_batch: Literal[5] = 5
+    candidates_per_batch: Literal[5, 15] = 5
     max_revisions: Literal[2] = 2
     min_rank_ic: float | None = Field(default=None, ge=-1, le=1)
     min_percentile: float = Field(default=50.0, ge=0, le=100)
@@ -44,6 +47,7 @@ class DiscoveryPolicy(Contract):
     warmup_sessions: int = Field(default=252, ge=252, le=1500)
     market_cap_min_rank: float | None = Field(default=None, gt=0, lt=1)
     min_daily_coverage: float = Field(default=0.95, gt=0, le=1)
+    require_rank_ic_coverage: bool = True
     min_similarity_overlap: float = Field(default=0.90, gt=0, le=1)
     min_similarity_days: int = Field(default=60, ge=3)
     significance_tests: Literal[False] = False
@@ -69,10 +73,12 @@ class DiscoveryPolicy(Contract):
             raise ValueError("train, validation and test must be strictly separated")
         if self.version == "alpha101-discovery-v1" and (
             self.horizon != 5
+            or self.candidates_per_batch != 5
             or self.min_rank_ic != 0.01
             or self.min_percentile != 60.0
             or not self.require_positive_net_return
             or self.market_cap_min_rank is not None
+            or not self.require_rank_ic_coverage
         ):
             raise ValueError(
                 "v1 gates are frozen; register a v2 policy for different admission rules"
@@ -84,6 +90,8 @@ class DiscoveryPolicy(Contract):
         result = handler(self)
         if self.market_cap_min_rank is None:
             result.pop("market_cap_min_rank", None)
+        if self.require_rank_ic_coverage:
+            result.pop("require_rank_ic_coverage", None)
         if self.version == "alpha101-discovery-v1":
             # This field did not exist in v1. Preserve archived policy IDs and release equality.
             if not self.require_positive_net_return:

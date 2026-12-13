@@ -26,6 +26,24 @@
       },
       "title": "Limitations",
       "type": "array"
+    },
+    "simple_baseline_id": {
+      "anyOf": [
+        {
+          "enum": [
+            "reversal-1d",
+            "reversal-5d",
+            "momentum-20d",
+            "relative-volume-20d"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Simple Baseline Id"
     }
   },
   "required": [

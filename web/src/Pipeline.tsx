@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getPipelineStudy, listPipelineStudies } from './api';
+import { CandidateDiagnostics, type CandidateDiagnosticReport } from './CandidateDiagnostics';
 import './pipeline.css';
 
 const STAGES = [
@@ -23,8 +24,18 @@ type Call = {
 };
 type Period = { start: string | null; end: string | null };
 type Metrics = {
-  rank_ic: number | null; net_return: number | null; coverage: number | null;
+  rank_ic: number | null; net_return: number | null; coverage: number | null; turnover?: number | null;
   yearly_rank_ic: Record<string, number>;
+};
+type MatchedRankIC = {
+  direction: number; direction_source: string | null; observations: number | null;
+  eligible_dates: number | null; min_coverage: number | null;
+  primary_rank_ic: number | null; control_rank_ic: number | null; delta_rank_ic: number | null;
+  annual: Record<string, number | null>;
+};
+type PortfolioDeltas = { delta_net_return: number | null; delta_turnover: number | null };
+type MatchedPortfolio = PortfolioDeltas & {
+  annual: Record<string, PortfolioDeltas>; portfolio_available: boolean;
 };
 type Candidate = {
   id: string; theme: string | null; mechanism: string | null; control_note: string | null;
@@ -34,11 +45,16 @@ type Candidate = {
   reason: string | null;
   factor_id?: string;
   train: Metrics; validation: Metrics; later: Metrics; control_validation: Metrics;
+  strategy_directions?: { primary: number | null; control: number | null };
+  matched_rank_ic?: MatchedRankIC | null;
+  matched_portfolio?: MatchedPortfolio | null;
+  diagnostics?: CandidateDiagnosticReport | null;
+  feedback_tags?: string[];
 };
 
 export type PipelineSummary = {
   id: string; status: string; updated_at: string; horizon: number | null;
-  target: number | null; reviewed: boolean;
+  target: number | null; min_percentile: number | null; reviewed: boolean;
   reviewed_rank_ic_floor?: number | null;
   prescreen?: { registered: number; eligible: number } | null;
   campaign: string | null; lane: string | null; theme: string | null;
@@ -53,6 +69,16 @@ export type PipelineStudy = PipelineSummary & {
   calls: Record<Exclude<Stage, 'review'>, { count: number; items: Call[] }>;
   call_counts: { live: number; replayed: number; recorded: number; live_tokens: number };
   candidates: Candidate[]; candidate_count: number;
+  batch_progress: BatchProgress;
+};
+
+type BatchCounts = { proposed: number; measured: number; qualified: number; selected: number };
+type BatchProgress = BatchCounts & {
+  planned: number | null; completed: number; current: number | null;
+  initial_target: number | null; initial_current: number | null;
+  slot: number | null; revision: number | null;
+  batches: (BatchCounts & { number: number; status: 'complete' | 'running' | 'incomplete';
+    initial_candidates: number | null })[];
 };
 
 const SOURCE_LABEL = { live: 'Live', replayed: 'Verified replay', recorded: 'Recorded' };
@@ -176,6 +202,13 @@ export function Pipeline() {
   const candidate = activeStudy?.candidates.find((row) => row.id === candidateId) ?? activeStudy?.candidates[0];
   const stage = STAGES.find((item) => item.id === stageId) ?? STAGES[1];
   const picker = activeStudy ?? studies?.find((row) => row.id === selected);
+  const validationTarget = [];
+  if (picker?.target != null) {
+    validationTarget.push(`RankIC ≥ ${number(picker.target)}`);
+  }
+  if (picker?.min_percentile != null && picker.min_percentile > 0) {
+    validationTarget.push(`Benchmark percentile ≥ ${picker.min_percentile}`);
+  }
   const laterWindow = activeStudy?.independent_review ? 'Independent test' : 'Historical review';
 
   return (
@@ -189,7 +222,11 @@ export function Pipeline() {
         <dl className="pipeline-hero-meta">
           <div><dt>Model</dt><dd>{activeStudy?.model?.split('/').pop() ?? '—'}</dd></div>
           <div><dt>Holding period</dt><dd>{picker?.horizon != null ? `${picker.horizon} trading days` : '—'}</dd></div>
-          <div><dt>{picker?.reviewed_rank_ic_floor != null ? 'Reviewed RankIC floor' : 'Validation target'}</dt><dd>{picker?.target != null ? `RankIC ≥ ${number(picker.target)}` : '—'}</dd></div>
+          <div>
+            <dt>{picker?.reviewed_rank_ic_floor != null && picker.target != null && validationTarget.length === 1
+              ? 'Reviewed RankIC floor' : 'Validation target'}</dt>
+            <dd>{validationTarget.join(' · ') || '—'}</dd>
+          </div>
         </dl>
       </header>
 
@@ -211,11 +248,18 @@ export function Pipeline() {
         {activeStudy ? 'Refresh failed. Showing the last available record.' : 'Study records are temporarily unavailable. Retrying automatically.'}
       </div>}
       {picker?.theme && <p className="pipeline-study-theme">{picker.theme}</p>}
+      {activeStudy?.batch_progress && <StudyBatches progress={activeStudy.batch_progress} />}
 
       <section className="pipeline-process" aria-labelledby="pipeline-process-title">
-        <div className="pipeline-section-head">
-          <h2 id="pipeline-process-title">Production stages</h2>
-          <p>Select a stage to inspect the working record.</p>
+        <div className="pipeline-section-head pipeline-stage-heading">
+          <div>
+            <h2 id="pipeline-process-title">Production stages</h2>
+            <p>Select a stage to inspect the working record.</p>
+          </div>
+          <a className="pipeline-action" href={`?${new URLSearchParams({
+            view: 'improvements',
+            ...(selected ? { study: selected } : {}),
+          })}`}>Research Improvements <span aria-hidden="true">→</span></a>
         </div>
         <ol className="pipeline-stages">
           {STAGES.map((item, index) => {
@@ -276,6 +320,57 @@ export function Pipeline() {
         </section>
       </div>
     </div>
+  );
+}
+
+const BATCH_METRICS = [
+  ['proposed', 'Proposed versions'],
+  ['measured', 'Backtested versions'],
+  ['qualified', 'Passed development gates'],
+  ['selected', 'Selected for review'],
+] as const;
+
+const BATCH_STATUS = { complete: 'Complete', running: 'Running', incomplete: 'Incomplete' };
+
+function StudyBatches({ progress }: { progress: BatchProgress }) {
+  const planned = progress.planned == null ? '' : ` of ${progress.planned}`;
+  const initialTracked = progress.initial_current != null ||
+    progress.batches.some((row) => row.initial_candidates != null);
+  return (
+    <section className="pipeline-card pipeline-batches" aria-labelledby="pipeline-batches-title">
+      <div className="pipeline-section-head">
+        <h2 id="pipeline-batches-title">Batch progress</h2>
+        <p>{progress.current != null
+          ? [
+              `Batch ${progress.current}${planned}`,
+              progress.slot != null && `Candidate ${progress.slot}`,
+              progress.revision != null && `Revision ${progress.revision}`,
+            ].filter(Boolean).join(' · ')
+          : `${progress.completed}${planned} batches completed`}</p>
+      </div>
+      <dl className="pipeline-batch-totals">
+        {BATCH_METRICS.map(([key, label]) => <div key={key}>
+          <dt>{label}</dt><dd>{fmt.format(progress[key])}</dd>
+        </div>)}
+      </dl>
+      {progress.batches.length > 0 && <div className="pipeline-batch-table">
+        <table aria-label="Factor counts by batch">
+          <thead><tr>
+            <th scope="col">Batch</th><th scope="col">Status</th>
+            {initialTracked && <th scope="col">Initial candidates</th>}
+            <th scope="col">Proposed</th><th scope="col">Backtested</th>
+            <th scope="col">Passed gates</th><th scope="col">Selected</th>
+          </tr></thead>
+          <tbody>{progress.batches.map((row) => <tr key={row.number}>
+            <th scope="row">Batch {row.number}</th>
+            <td>{BATCH_STATUS[row.status]}</td>
+            {initialTracked && <td>{row.initial_candidates ?? (row.number === progress.current
+              ? progress.initial_current : null) ?? '—'} / {progress.initial_target ?? '—'}</td>}
+            {BATCH_METRICS.map(([key]) => <td key={key}>{fmt.format(row[key])}</td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>}
+    </section>
   );
 }
 
@@ -401,13 +496,28 @@ function Performance({ study, candidate, laterWindow }: { study: PipelineStudy; 
         </a>}
       </div>
       <details className="pipeline-factor-detail">
-        <summary>Inspect formula, control and yearly results</summary>
+        <summary>Inspect formula, control and validation diagnostics</summary>
         {candidate.mechanism && <p>{candidate.mechanism}</p>}
         {candidate.formula && <div><h3>Registered factor</h3><code>{candidate.formula}</code></div>}
         {candidate.control && <div><h3>Registered control</h3><code>{candidate.control}</code></div>}
         {candidate.control_note && <p>{candidate.control_note}</p>}
-        {candidate.control_validation.rank_ic != null && <p>
-          <strong>Control validation RankIC</strong> {number(candidate.control_validation.rank_ic)}
+        {candidate.control_validation.rank_ic != null && <div>
+          <h3>Validation strategies · independently calibrated</h3>
+          {([
+            { label: 'Primary', metrics: candidate.validation, sign: candidate.strategy_directions?.primary },
+            { label: 'Control', metrics: candidate.control_validation, sign: candidate.strategy_directions?.control },
+          ]).map(({ label, metrics, sign }) => <p key={label}>
+            <strong>{label}{sign != null && ` (direction ${sign > 0 ? '+1' : '−1'})`}</strong>
+            {' · RankIC '}{number(metrics.rank_ic)}
+            {metrics.net_return != null && ` · net return ${signedPercent.format(metrics.net_return)}`}
+            {metrics.turnover != null && ` · turnover ${signedPercent.format(metrics.turnover)}`}
+          </p>)}
+        </div>}
+        {candidate.matched_rank_ic && <MatchedRankICDetail pair={candidate.matched_rank_ic}
+          portfolio={candidate.matched_portfolio} />}
+        {candidate.diagnostics && <CandidateDiagnostics report={candidate.diagnostics} />}
+        {!!candidate.feedback_tags?.length && <p>
+          <strong>Development feedback</strong> {candidate.feedback_tags.map(tag => tag.replaceAll('_', ' ')).join(' · ')}
         </p>}
         {windows.filter(({ metrics }) => metrics.rank_ic != null).map(({ label, metrics }) => <div key={label}>
           <h3>{label}</h3>
@@ -421,4 +531,38 @@ function Performance({ study, candidate, laterWindow }: { study: PipelineStudy; 
       </details>
     </>
   );
+}
+
+function MatchedRankICDetail({ pair, portfolio }: {
+  pair: MatchedRankIC; portfolio?: MatchedPortfolio | null;
+}) {
+  const basis = pair.direction_source === 'proposal' ? 'registered hypothesis' : 'primary training';
+  return <div>
+    <h3>Matched validation RankIC · primary minus control</h3>
+    <p>Shared direction {pair.direction > 0 ? '+1' : '−1'} ({basis}) · {pair.observations ?? 0} / {pair.eligible_dates ?? 0} paired dates</p>
+    {pair.min_coverage != null && <p>Minimum common coverage {fmt.format(pair.min_coverage * 100)}%</p>}
+    <p>Primary {number(pair.primary_rank_ic)} · Control {number(pair.control_rank_ic)} · Δ {number(pair.delta_rank_ic)}</p>
+    {portfolio?.portfolio_available && <p>
+      Matched portfolio Δ net return {deltaPercent(portfolio.delta_net_return)} · Δ turnover {deltaPercent(portfolio.delta_turnover)}
+    </p>}
+    {portfolio && !portfolio.portfolio_available && <p>Matched portfolio metrics unavailable</p>}
+    {Object.keys(pair.annual).length > 0 && <div className="pipeline-batch-table">
+      <table aria-label="Annual differences between primary and control">
+        <thead><tr><th scope="col">Year</th><th scope="col">Δ RankIC</th>
+          {portfolio?.portfolio_available && <><th scope="col">Δ Net return</th><th scope="col">Δ Turnover</th></>}
+        </tr></thead>
+        <tbody>{Object.entries(pair.annual).map(([year, delta]) => <tr key={year}>
+          <th scope="row">{year}</th><td>{number(delta)}</td>
+          {portfolio?.portfolio_available && <>
+            <td>{deltaPercent(portfolio.annual[year]?.delta_net_return)}</td>
+            <td>{deltaPercent(portfolio.annual[year]?.delta_turnover)}</td>
+          </>}
+        </tr>)}</tbody>
+      </table>
+    </div>}
+  </div>;
+}
+
+function deltaPercent(value: number | null | undefined) {
+  return value == null ? '—' : signedPercent.format(value);
 }

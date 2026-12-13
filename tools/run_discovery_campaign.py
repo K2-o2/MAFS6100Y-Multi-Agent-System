@@ -4,20 +4,76 @@ import argparse
 import asyncio
 import hashlib
 import json
+import sys
 from contextlib import nullcontext
 from dataclasses import replace
+from math import inf
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, create_model
+from pydantic import AllowInfNan, Field, create_model, field_serializer, field_validator
 
 from execution_layer.protocol import canonical
+from research_layer import campaign_storage
 from research_layer.discovery.memory import Memory
 from research_layer.discovery.policy import DEFAULT_DISCOVERY_MODEL, glm_discovery_limits
 from research_layer.discovery.study import run_study
+from research_layer.factor_archive import export_knowledge
 from research_layer.history import HistoryIndex
 from research_layer.hkust import DEFAULT_HKUST_MODEL, hkust_from_env
-from research_layer.runtime import ModelResponse, RunLimits
+from research_layer.runtime import (
+    InvalidResponse,
+    ModelResponse,
+    ProviderUsage,
+    RunLimits,
+    TransientProviderError,
+    TruncatedResponse,
+)
+
+REPLAYABLE_FAILURES = {
+    "InvalidResponse": InvalidResponse,
+    "TransientProviderError": TransientProviderError,
+    "TruncatedResponse": TruncatedResponse,
+    "TimeoutError": TimeoutError,
+}
+
+
+class CampaignLimits(RunLimits):
+    max_calls: int | Annotated[float, AllowInfNan()] = Field(default=500, ge=1)
+    max_total_tokens: int | Annotated[float, AllowInfNan()] = Field(default=250000, ge=1)
+    run_timeout_seconds: float | None = Field(default=7200, gt=0, le=7200)
+
+    @field_validator("max_calls", "max_total_tokens", mode="before")
+    @classmethod
+    def parse_budget_cap(cls, value):
+        if value is None:
+            return inf
+        if isinstance(value, float) and value != inf:
+            raise ValueError("a bounded campaign budget must be an integer")
+        return value
+
+    @field_serializer("max_calls", "max_total_tokens")
+    def serialize_budget_cap(self, value):
+        # The numeric runtime can compare against infinity. Records use standard JSON null.
+        return None if value == inf else value
+
+
+def replay_failure(event):
+    error = REPLAYABLE_FAILURES[event["error_type"]]
+    detail = (event.get("error_diagnostics") or [{}])[0].get("detail", "")
+    if error is TimeoutError:
+        return TimeoutError(detail)
+    usage = (
+        ProviderUsage(
+            event["input_tokens"],
+            event["output_tokens"],
+            event.get("request_id"),
+            event.get("model"),
+        )
+        if "input_tokens" in event and "output_tokens" in event
+        else None
+    )
+    return error(detail, usage=usage)
 
 
 def knowledge_reference_contract(schema, reference_ids):
@@ -35,13 +91,41 @@ def main():
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--history-index", type=Path)
     parser.add_argument("--memory", type=Path, action="append", default=[])
+    parser.add_argument(
+        "--initial-history-file", type=Path, help="Reuse the exact initial history of another study"
+    )
     parser.add_argument("--resume-source", type=Path)
     parser.add_argument("--model", default=DEFAULT_DISCOVERY_MODEL)
     parser.add_argument("--challenge-reasoning", choices=("none", "low", "medium", "high"))
     parser.add_argument("--constrain-knowledge-references", action="store_true")
+    parser.add_argument(
+        "--max-input-bytes", type=int, help="Override the per-request input size limit"
+    )
+    parser.add_argument("--max-output-tokens", type=int, help="Override the per-call output cap")
+    parser.add_argument("--max-calls", type=int, help="Set the cumulative campaign call cap")
+    parser.add_argument(
+        "--max-total-tokens", type=int, help="Set the cumulative campaign token cap"
+    )
+    parser.add_argument(
+        "--no-model-budget", action="store_true", help="Disable the campaign call and token caps"
+    )
+    parser.add_argument(
+        "--no-run-timeout", action="store_true", help="Disable the campaign deadline"
+    )
     parser.add_argument("--evidence-cache-source", type=Path)
+    parser.add_argument(
+        "--storage",
+        choices=("factors", "full"),
+        default="factors",
+        help="Keep factor metrics, knowledge and restart records (default), or full ledgers",
+    )
     args = parser.parse_args()
+    if args.no_model_budget and (args.max_calls is not None or args.max_total_tokens is not None):
+        parser.error("--no-model-budget cannot be combined with explicit call or token caps")
+    if args.initial_history_file and (args.history_index or args.memory or args.resume_source):
+        parser.error("--initial-history-file supplies the complete history for a new study")
     output = args.output
+    storage = campaign_storage.FactorStorage(output) if args.storage == "factors" else None
     if args.evidence_cache_source and (
         not args.resume_source
         or args.evidence_cache_source.resolve() != args.resume_source.resolve()
@@ -57,6 +141,11 @@ def main():
         "reason": "The prior study opened 2023+ data; development uses train/validation only.",
     }
     prefix, debited_calls, debited_tokens = [], 0, 0
+    input_limit = args.max_input_bytes
+    output_limit = args.max_output_tokens
+    call_cap = inf if args.no_model_budget else args.max_calls
+    token_cap = inf if args.no_model_budget else args.max_total_tokens
+    no_run_timeout = args.no_run_timeout
     if args.resume_source:
         source = args.resume_source
         state = json.loads(source.joinpath("study.json").read_bytes())
@@ -69,6 +158,16 @@ def main():
             if hashlib.sha256(Path("src", name).read_bytes()).hexdigest() != expected:
                 raise ValueError("restore the campaign's frozen source before replay")
         previous = json.loads(logs.joinpath(f"{source.name}-resume.json").read_bytes())
+        previous_limits = CampaignLimits.model_validate(previous["limits"])
+        if call_cap is None:
+            call_cap = previous_limits.max_calls + previous["prior_failed_calls"]
+        if token_cap is None:
+            token_cap = previous_limits.max_total_tokens + previous["prior_failed_charged_tokens"]
+        if input_limit is None:
+            input_limit = previous["limits"].get("max_input_bytes")
+        if output_limit is None:
+            output_limit = previous["limits"].get("max_output_tokens")
+        no_run_timeout = no_run_timeout or previous["limits"]["run_timeout_seconds"] is None
         history_file = Path(previous["history_file"])
         if (
             hashlib.sha256(history_file.read_bytes()).hexdigest()
@@ -104,35 +203,54 @@ def main():
             ]
             if candidates and done[-1]["call_id"] == candidates[-1]["call_id"]:
                 dropped = [candidates[-1]]
-        ignored = {e["call_id"] for e in [*failures, *dropped]}
+        last_success = max((e["sequence"] for e in done if e["status"] == "succeeded"), default=0)
+        # Recover the skipped slots and retries exactly. Retry trailing interruptions live.
+        unreplayed_failures = [
+            e
+            for e in failures
+            if e["sequence"] >= last_success or e["error_type"] not in REPLAYABLE_FAILURES
+        ]
+        ignored = {e["call_id"] for e in [*unreplayed_failures, *dropped]}
         for event in done:
             if event["call_id"] in ignored:
                 continue
             call = event["call_id"]
+            response_path = source / "calls" / f"{call:04d}-response.json"
+            succeeded = event["status"] == "succeeded"
             prefix.append(
                 {
                     "input": json.loads(
                         source.joinpath("calls", f"{call:04d}-input.json").read_bytes()
                     ),
-                    "response": json.loads(
-                        source.joinpath("calls", f"{call:04d}-response.json").read_bytes()
-                    ),
+                    "response": json.loads(response_path.read_bytes()) if succeeded else None,
+                    "failure": None if succeeded else event,
                     "settings": starts[call].get("provider_settings") or {},
                 }
             )
-        debited_calls = previous["prior_failed_calls"] + len(failures) + len(dropped)
+        debited_calls = previous["prior_failed_calls"] + len(unreplayed_failures) + len(dropped)
         debited_tokens = previous["prior_failed_charged_tokens"] + sum(
-            e["charged_tokens"] for e in [*failures, *dropped]
+            e["charged_tokens"] for e in [*unreplayed_failures, *dropped]
         )
     else:
-        history = HistoryIndex(args.history_index).query(limit=1000) if args.history_index else []
-        for path in args.memory:
-            if not path.joinpath("discovery.sqlite3").is_file():
-                raise ValueError("prior memory does not exist")
-            history.extend(Memory(path).records())
+        context["study_id"] = output.name
         history_file = logs / f"{output.name}-initial-history.json"
-        with history_file.open("x", encoding="utf-8") as stream:
-            json.dump(history, stream, ensure_ascii=False, indent=2)
+        if args.initial_history_file:
+            body = args.initial_history_file.read_bytes()
+            history = json.loads(body)
+            if not isinstance(history, list) or any(not isinstance(row, dict) for row in history):
+                raise ValueError("initial history must be a JSON array of development records")
+            with history_file.open("xb") as stream:
+                stream.write(body)
+        else:
+            history = (
+                HistoryIndex(args.history_index).query(limit=1000) if args.history_index else []
+            )
+            for path in args.memory:
+                if not path.joinpath("discovery.sqlite3").is_file():
+                    raise ValueError("prior memory does not exist")
+                history.extend(Memory(path).records())
+            with history_file.open("x", encoding="utf-8") as stream:
+                json.dump(history, stream, ensure_ascii=False, indent=2)
     is_glm = args.model == DEFAULT_DISCOVERY_MODEL
     limits = (
         glm_discovery_limits()
@@ -145,11 +263,16 @@ def main():
             call_timeout_seconds=300,
         )
     )
-    limits = RunLimits.model_validate(
+    call_cap = limits.max_calls if call_cap is None else call_cap
+    token_cap = limits.max_total_tokens if token_cap is None else token_cap
+    limits = CampaignLimits.model_validate(
         {
             **limits.model_dump(),
-            "max_calls": limits.max_calls - debited_calls,
-            "max_total_tokens": limits.max_total_tokens - debited_tokens,
+            "max_calls": call_cap - debited_calls,
+            "max_total_tokens": token_cap - debited_tokens,
+            "max_input_bytes": limits.max_input_bytes if input_limit is None else input_limit,
+            "max_output_tokens": limits.max_output_tokens if output_limit is None else output_limit,
+            "run_timeout_seconds": None if no_run_timeout else limits.run_timeout_seconds,
         }
     )
     operation_modes = {"discovery_design": "schema"} if args.model == DEFAULT_HKUST_MODEL else {}
@@ -230,6 +353,8 @@ def main():
             if canonical(actual) != canonical(record["input"]):
                 raise ValueError("checkpoint context changed; replay refused")
             self.cursor += 1
+            if record["failure"] is not None:
+                raise replay_failure(record["failure"])
             response = record["response"]
             return ModelResponse(
                 response["content"],
@@ -248,11 +373,16 @@ def main():
         "history_file": str(history_file),
         "study_context": context,
         "initial_history_sha256": hashlib.sha256(history_file.read_bytes()).hexdigest(),
-        "replayed_validated_responses": len(prefix),
+        "replayed_validated_responses": sum(r["failure"] is None for r in prefix),
+        "replayed_failures": sum(r["failure"] is not None for r in prefix),
         "prior_failed_calls": debited_calls,
         "prior_failed_charged_tokens": debited_tokens,
         "limits": limits.model_dump(mode="json"),
         "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "storage": args.storage,
+        "storage_helper_sha256": hashlib.sha256(
+            Path(campaign_storage.__file__).read_bytes()
+        ).hexdigest(),
         "challenge_reasoning_override": args.challenge_reasoning,
         "knowledge_reference_constraint": args.constrain_knowledge_references,
         "evidence_cache_source": str(args.evidence_cache_source)
@@ -287,18 +417,30 @@ def main():
                     args.benchmark,
                     history,
                     logs / f"{output.name}-evidence-cache.jsonl",
+                    factor_storage=storage is not None,
                 )
                 replay_context = cache.install(study_module)
-            with replay_context:
-                result = await run_study(
-                    args.data_root,
-                    args.benchmark,
-                    output,
-                    Replay(),
-                    model_limits=limits,
-                    initial_history=history,
-                    study_context=context,
-                )
+            with replay_context, storage.recording() if storage else nullcontext():
+                try:
+                    result = await run_study(
+                        args.data_root,
+                        args.benchmark,
+                        output,
+                        Replay(),
+                        model_limits=limits,
+                        initial_history=history,
+                        study_context=context,
+                    )
+                finally:
+                    if storage and (output / "research-evidence.zip").exists():
+                        cause = sys.exception()
+                        try:
+                            storage.finish()
+                            export_knowledge(output, output / "factor-knowledge.zip")
+                        except Exception as archive_error:
+                            if cause is None:
+                                raise
+                            cause.add_note(f"Factor archive finalization failed: {archive_error}")
             print(
                 json.dumps(
                     {

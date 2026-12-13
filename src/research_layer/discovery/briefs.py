@@ -1,5 +1,7 @@
 """Bounded role handoffs derived from complete, separately archived research evidence."""
 
+from .memory import history_case, research_question
+
 POLICY_KEYS = (
     "horizon",
     "signal_lag",
@@ -11,6 +13,7 @@ POLICY_KEYS = (
     "require_positive_net_return",
     "similarity_limit",
     "min_daily_coverage",
+    "require_rank_ic_coverage",
 )
 METRIC_KEYS = ("rank_ic", "net_return", "turnover", "coverage", "comparable")
 DESIGN_KEYS = (
@@ -19,6 +22,8 @@ DESIGN_KEYS = (
     "mechanism",
     "change_rationale",
     "expected_improvement",
+    "comparison_direction",
+    "falsification",
     "source_factor_ids",
 )
 
@@ -32,6 +37,7 @@ def measured_summary(row):
         row,
         (
             "candidate_id",
+            "parent_factor_id",
             "status",
             "error",
             *DESIGN_KEYS,
@@ -66,7 +72,44 @@ def measured_summary(row):
         }
     effects = row.get("experience", {}).get("effects")
     if effects:
-        result["primary_minus_control"] = effects
+        result["independently_oriented_primary_minus_control"] = effects
+    pair = row.get("paired_rank_ic")
+    if pair:
+        result["matched_rank_ic"] = select(
+            pair,
+            (
+                "direction", "direction_source", "primary_strategy_direction",
+                "control_strategy_direction", "validation",
+            ),
+        )
+        result["matched_rank_ic"]["strategy_direction_alignment"] = {
+            leg: pair["direction"] == pair[f"{leg}_strategy_direction"]
+            if pair.get(f"{leg}_strategy_direction") is not None else None
+            for leg in ("primary", "control")
+        }
+    if feedback := row.get("research_feedback"):
+        result["research_feedback"] = feedback
+        result["next_question"] = research_question(feedback["tags"])
+    diagnostic = row.get("candidate_diagnostics", {})
+    if diagnostic.get("status") == "measured":
+        result["candidate_diagnostics"] = {
+            "strategy_direction": diagnostic["direction"],
+            "quintile_excess_returns": [
+                group["mean_excess"] for group in diagnostic["quintiles"]["groups"]
+            ],
+            "quintile_dates_by_group_count": diagnostic["quintiles"]["dates_by_group_count"],
+            "horizon_rank_ic": diagnostic["holding_periods"]["periods"],
+            "size_rank_ic": {
+                group["group"]: group["rank_ic"] for group in diagnostic["market_cap"]
+            },
+            "simple_baseline": select(
+                diagnostic["simple_baseline"], ("id", "delta_rank_ic", "observations")
+            ),
+            "parameter_rank_ic": {
+                str(variant["window"]): variant["rank_ic"]
+                for variant in (diagnostic["parameter_sensitivity"] or {}).get("variants", ())
+            },
+        }
     return result
 
 
@@ -82,16 +125,8 @@ def retrieved_summary(retrieved):
     experience = retrieved.get("experience")
     return {
         "references": references,
-        "failure": select(
-            failure, ("candidate_id", "expression", "mechanism", "status", "error", "rationale")
-        )
-        if failure
-        else None,
-        "experience": select(
-            experience, ("problem", "intervention", "evidence_run_ids", "effects", "limitations")
-        )
-        if experience
-        else None,
+        "failure": history_case(failure),
+        "experience": history_case(experience),
     }
 
 
@@ -99,7 +134,8 @@ def compact_payload(operation, payload):
     suffix = operation.removeprefix("discovery_")
     shared = select(
         payload,
-        ("candidate_id", "candidate_slot", "slot", "stage", "revision", "remaining_revisions"),
+        ("candidate_id", "candidate_slot", "slot", "stage", "revision", "remaining_revisions",
+         "idea_source"),
     )
     if suffix in {"scope", "seed", "propose", "challenge", "design"}:
         shared.update(select(payload, ("research_theme", "max_expression_chars")))
@@ -134,11 +170,11 @@ def compact_payload(operation, payload):
     role_keys = {
         "scope": (),
         "seed": ("scope", "prior_themes", "current_batch_themes", "training_theme"),
-        "knowledge": ("seed",),
+        "knowledge": ("seed", "simple_baselines"),
         "propose": ("seed", "knowledge"),
-        "challenge": ("knowledge",),
+        "challenge": ("knowledge", "frozen_hypothesis"),
         "defense": ("challenge", "knowledge"),
-        "design": ("ruling",),
+        "design": ("ruling", "diagnostic_registration"),
         "review": ("challenge", "defense"),
     }
     shared.update(select(payload, role_keys[suffix]))
