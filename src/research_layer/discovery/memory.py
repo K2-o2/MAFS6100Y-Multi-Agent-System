@@ -208,8 +208,14 @@ def history_case(row):
     body = {
         key: row[key]
         for key in (
-            "study_id", "candidate_id", "entry_id", "expression", "control_expression",
-            "mechanism", "status", "change_rationale",
+            "study_id",
+            "candidate_id",
+            "entry_id",
+            "expression",
+            "control_expression",
+            "mechanism",
+            "status",
+            "change_rationale",
         )
         if key in row
     }
@@ -217,8 +223,13 @@ def history_case(row):
         **{
             key: facts[key]
             for key in (
-                "tags", "horizon", "reference_id", "paired_delta_rank_ic",
-                "annual_delta_rank_ic", "strongest_year", "independent_delta_rank_ic",
+                "tags",
+                "horizon",
+                "reference_id",
+                "paired_delta_rank_ic",
+                "annual_delta_rank_ic",
+                "strongest_year",
+                "independent_delta_rank_ic",
             )
             if key in facts
         },
@@ -277,11 +288,13 @@ def retrieve(seed, snapshot, benchmark, *, horizon=None):
             evidence = research_feedback(row)
         tags = evidence["tags"]
         term_overlap = (tokens - stopwords) & set(
-            re.findall("[a-z]+", f'{row.get("mechanism", "")} {row.get("theme", "")}'.lower())
+            re.findall("[a-z]+", f"{row.get('mechanism', '')} {row.get('theme', '')}".lower())
         )
         measured_horizon = evidence.get("horizon")
-        if not tags or not term_overlap or (
-            horizon is not None and measured_horizon not in (None, horizon)
+        if (
+            not tags
+            or not term_overlap
+            or (horizon is not None and measured_horizon not in (None, horizon))
         ):
             continue
         rank = (
@@ -294,22 +307,21 @@ def retrieve(seed, snapshot, benchmark, *, horizon=None):
     positive_tags = {"positive_increment", "independent_primary_better"}
     better = next(
         (
-            row for tag in ("positive_increment", "independent_primary_better")
+            row
+            for tag in ("positive_increment", "independent_primary_better")
             for _, row in ranked
             if tag in row["research_feedback"]["tags"]
             and not (
-                set(row["research_feedback"]["tags"])
-                - positive_tags - {"increment_concentrated"}
+                set(row["research_feedback"]["tags"]) - positive_tags - {"increment_concentrated"}
             )
         ),
         None,
     )
     failure = next(
         (
-            row for _, row in ranked
-            if set(row["research_feedback"]["tags"])
-            - positive_tags
-            and row is not better
+            row
+            for _, row in ranked
+            if set(row["research_feedback"]["tags"]) - positive_tags and row is not better
         ),
         None,
     )

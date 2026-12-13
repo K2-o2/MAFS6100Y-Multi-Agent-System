@@ -169,10 +169,24 @@ def test_batch_progress_counts_proposals_and_gate_outcomes_once(tmp_path):
     assert (progress["proposed"], progress["measured"], progress["qualified"]) == (4, 3, 2)
     assert progress["selected"] == 1
     assert progress["batches"] == [
-        dict(number=1, status="complete", proposed=2, measured=2, qualified=1, selected=1,
-             initial_candidates=None),
-        dict(number=2, status="running", proposed=2, measured=1, qualified=1, selected=0,
-             initial_candidates=None),
+        dict(
+            number=1,
+            status="complete",
+            proposed=2,
+            measured=2,
+            qualified=1,
+            selected=1,
+            initial_candidates=None,
+        ),
+        dict(
+            number=2,
+            status="running",
+            proposed=2,
+            measured=1,
+            qualified=1,
+            selected=0,
+            initial_candidates=None,
+        ),
     ]
 
 

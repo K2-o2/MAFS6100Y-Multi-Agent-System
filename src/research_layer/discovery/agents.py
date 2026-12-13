@@ -137,7 +137,8 @@ def validate(operation, payload, result):
             if evidence_id not in allowed:
                 raise ValueError("development_evidence_id must come from a retrieved case")
         if payload.get("idea_source") == "independent" and result.comparison_direction not in (
-            None, payload["seed"]["comparison_direction"],
+            None,
+            payload["seed"]["comparison_direction"],
         ):
             raise ValueError("use the comparison direction frozen before retrieval")
         if prior := payload.get("training_prior"):

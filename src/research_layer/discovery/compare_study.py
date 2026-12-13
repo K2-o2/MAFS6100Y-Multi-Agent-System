@@ -92,7 +92,9 @@ def supplement_candidate_diagnostics(data_root, study):
     rows = {}
     with TemporaryDirectory(dir=study.parent, prefix=".candidate-diagnostics-") as directory:
         evaluator = Evaluator(
-            data_root, directory, policy,
+            data_root,
+            directory,
+            policy,
             classifications=tuple(benchmark.get("classification_fields", ())),
         )
         if (
@@ -120,7 +122,8 @@ def supplement_candidate_diagnostics(data_root, study):
                     direction=row["direction"],
                     baseline_id=baseline_id,
                     parameters=parameter_neighbors(expression, policy.warmup_sessions)
-                    if row["status"] == "eligible" else None,
+                    if row["status"] == "eligible"
+                    else None,
                     baseline_signals=baseline_signals,
                 )
             except (ValueError, ArithmeticError) as exc:

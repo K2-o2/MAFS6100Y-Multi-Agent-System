@@ -456,9 +456,7 @@ def observe_training_duplicates(values, references, train_mask, policy):
     full_sample = size == len(dates)
     screening_policy = policy.model_copy(
         update={
-            "min_similarity_days": max(
-                3, math.ceil(policy.min_similarity_days * size / len(dates))
-            )
+            "min_similarity_days": max(3, math.ceil(policy.min_similarity_days * size / len(dates)))
         }
     )
     best = None

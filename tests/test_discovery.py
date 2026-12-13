@@ -586,8 +586,11 @@ def test_retrieval_uses_same_horizon_and_distinguishes_control_evidence(tmp_path
     memory = Memory(tmp_path)
     for row in (
         measured("short-positive", 5, 0.01),
-        {**measured("short-redundant-positive", 5, 0.03), "status": "redundant",
-         "batch_redundancy": {"peer": "b1-c1-r1", "value": 0.79}},
+        {
+            **measured("short-redundant-positive", 5, 0.03),
+            "status": "redundant",
+            "batch_redundancy": {"peer": "b1-c1-r1", "value": 0.79},
+        },
         measured("short-control-better", 5, -0.01),
         measured("short-sparse", 5, 0.10, coverage=0.1),
         measured("long-positive", 20, 0.01),
@@ -607,8 +610,11 @@ def test_retrieval_uses_same_horizon_and_distinguishes_control_evidence(tmp_path
     )
     # A citation must belong to this exact retrieval, including its source and outcome.
     proposal = Proposal(
-        expression="close", control_expression="open", mechanism="Test",
-        change_rationale="Use closing price", source_factor_ids=(),
+        expression="close",
+        control_expression="open",
+        mechanism="Test",
+        change_rationale="Use closing price",
+        source_factor_ids=(),
         expected_improvement="Test conditional reversal",
         development_evidence_id=failure["evidence_id"],
     )
@@ -658,7 +664,11 @@ def test_candidate_diagnostics_freeze_windows_dates_and_ties():
     evaluator.signal = lambda expr: baseline if expr in SIMPLE_BASELINES.values() else values
 
     report = candidate_diagnostics(
-        evaluator, values, direction=-1, baseline_id="reversal-5d", parameters=variants,
+        evaluator,
+        values,
+        direction=-1,
+        baseline_id="reversal-5d",
+        parameters=variants,
         baseline_signals={},
     )
     assert report["quintiles"]["dates_by_group_count"] == dict(
@@ -673,10 +683,17 @@ def test_candidate_diagnostics_freeze_windows_dates_and_ties():
     assert sum(item["stock_days"] for item in report["market_cap"]) == 180
 
     opens[16:] *= 10  # Post-window prices cannot affect any reported measure.
-    assert candidate_diagnostics(
-        evaluator, values, direction=-1, baseline_id="reversal-5d", parameters=variants,
-        baseline_signals={},
-    ) == report
+    assert (
+        candidate_diagnostics(
+            evaluator,
+            values,
+            direction=-1,
+            baseline_id="reversal-5d",
+            parameters=variants,
+            baseline_signals={},
+        )
+        == report
+    )
 
 
 def test_early_duplicate_flag_requires_exact_training_confirmation():
@@ -696,13 +713,15 @@ def test_early_duplicate_flag_requires_exact_training_confirmation():
     sampled = np.linspace(0, 143, 64, dtype=int)
     reference = rng.normal(size=signal.shape)
     reference[sampled] = signal[sampled]
-    assert observe_training_duplicates(signal, {"alpha001": reference}, train, policy)[
-        "status"
-    ] == "needs_full_check"
+    assert (
+        observe_training_duplicates(signal, {"alpha001": reference}, train, policy)["status"]
+        == "needs_full_check"
+    )
     reference[:] = np.nan
-    assert observe_training_duplicates(signal, {"alpha001": reference}, train, policy)[
-        "status"
-    ] == "needs_full_check"
+    assert (
+        observe_training_duplicates(signal, {"alpha001": reference}, train, policy)["status"]
+        == "needs_full_check"
+    )
 
 
 def test_matched_portfolios_use_the_common_signal_mask_and_shared_direction():
@@ -868,7 +887,12 @@ class FakeEvaluator:
         return enumerate(self.forward_returns(slice(None), horizon or self.policy.horizon))
 
     def assess(
-        self, expression, *, direction=None, phases=("train", "validation"), identity="x",
+        self,
+        expression,
+        *,
+        direction=None,
+        phases=("train", "validation"),
+        identity="x",
         values=None,
     ):
         return {
@@ -901,25 +925,33 @@ async def test_observation_flag_still_runs_full_debate_and_both_backtests(tmp_pa
 
     class RegisteredProposal(ScriptedDiscovery):
         async def generate(self, request):
-            if request.operation == "discovery_review" and json.loads(request.payload_json)[
-                "stage"
-            ] == "execution":
+            if (
+                request.operation == "discovery_review"
+                and json.loads(request.payload_json)["stage"] == "execution"
+            ):
                 return ModelResponse(
-                    json.dumps({
-                        "action": "stop", "overruled_issue_ids": [], "rationale": "Duplicate",
-                    }),
+                    json.dumps(
+                        {
+                            "action": "stop",
+                            "overruled_issue_ids": [],
+                            "rationale": "Duplicate",
+                        }
+                    ),
                     1,
                     1,
                 )
             response = await super().generate(request)
             if request.operation == "discovery_propose":
                 return ModelResponse(
-                    json.dumps({
-                        **json.loads(response.content),
-                        "comparison_direction": -1,
-                        "falsification": "No positive matched increment.",
-                    }),
-                    1, 1,
+                    json.dumps(
+                        {
+                            **json.loads(response.content),
+                            "comparison_direction": -1,
+                            "falsification": "No positive matched increment.",
+                        }
+                    ),
+                    1,
+                    1,
                 )
             return response
 
@@ -1152,15 +1184,19 @@ async def test_eligible_execution_revise_spends_remaining_budget(tmp_path, monke
                 evidence = payload["result"]
                 assert evidence["status"] == "eligible"
                 assert evidence["matched_rank_ic"]["strategy_direction_alignment"] == {
-                    "primary": False, "control": False,
+                    "primary": False,
+                    "control": False,
                 }
                 return ModelResponse(
-                    json.dumps({
-                        "action": "revise",
-                        "overruled_issue_ids": [],
-                        "rationale": "Repair the negative matched increment.",
-                    }),
-                    1, 1,
+                    json.dumps(
+                        {
+                            "action": "revise",
+                            "overruled_issue_ids": [],
+                            "rationale": "Repair the negative matched increment.",
+                        }
+                    ),
+                    1,
+                    1,
                 )
             return response
 

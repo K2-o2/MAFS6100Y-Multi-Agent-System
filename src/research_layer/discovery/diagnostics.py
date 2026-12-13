@@ -21,7 +21,10 @@ def simple_baseline_for(seed, horizon):
     if terms & {"momentum", "trend", "continuation", "breakout"}:
         return "momentum-20d"
     if not terms & {"reversal", "revert", "meanreversion"} and terms & {
-        "volume", "turnover", "liquidity", "activity",
+        "volume",
+        "turnover",
+        "liquidity",
+        "activity",
     }:
         return "relative-volume-20d"
     return "reversal-1d" if horizon <= 1 else "reversal-5d"
@@ -31,7 +34,8 @@ def parameter_neighbors(expression, warmup):
     """Vary one occurrence of the longest adjustable window, with AST order breaking ties."""
     tree = compile_expression(expression).tree
     calls = [
-        node for node in ast.walk(tree)
+        node
+        for node in ast.walk(tree)
         if isinstance(node, ast.Call)
         and node.func.id in ROLLING | PAIR | {"style_premium", "market_move_scaled"}
         and node.args[-1].value > 1
@@ -57,7 +61,9 @@ def parameter_neighbors(expression, warmup):
                 "operator": call.func.id,
                 "original_window": window,
                 "variants": [
-                    variants[0], {"window": window, "expression": expression}, variants[1],
+                    variants[0],
+                    {"window": window, "expression": expression},
+                    variants[1],
                 ],
             }
     return None
@@ -178,7 +184,8 @@ def candidate_diagnostics(
     report["parameter_sensitivity"] = None
     if parameters:
         signals = [
-            scores if variant["window"] == parameters["original_window"]
+            scores
+            if variant["window"] == parameters["original_window"]
             else evaluator.signal(variant["expression"])[indices] * direction
             for variant in parameters["variants"]
         ]

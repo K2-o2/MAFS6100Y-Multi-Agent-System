@@ -78,13 +78,17 @@ def measured_summary(row):
         result["matched_rank_ic"] = select(
             pair,
             (
-                "direction", "direction_source", "primary_strategy_direction",
-                "control_strategy_direction", "validation",
+                "direction",
+                "direction_source",
+                "primary_strategy_direction",
+                "control_strategy_direction",
+                "validation",
             ),
         )
         result["matched_rank_ic"]["strategy_direction_alignment"] = {
             leg: pair["direction"] == pair[f"{leg}_strategy_direction"]
-            if pair.get(f"{leg}_strategy_direction") is not None else None
+            if pair.get(f"{leg}_strategy_direction") is not None
+            else None
             for leg in ("primary", "control")
         }
     if feedback := row.get("research_feedback"):
@@ -134,8 +138,15 @@ def compact_payload(operation, payload):
     suffix = operation.removeprefix("discovery_")
     shared = select(
         payload,
-        ("candidate_id", "candidate_slot", "slot", "stage", "revision", "remaining_revisions",
-         "idea_source"),
+        (
+            "candidate_id",
+            "candidate_slot",
+            "slot",
+            "stage",
+            "revision",
+            "remaining_revisions",
+            "idea_source",
+        ),
     )
     if suffix in {"scope", "seed", "propose", "challenge", "design"}:
         shared.update(select(payload, ("research_theme", "max_expression_chars")))

@@ -741,7 +741,8 @@ async def _run_study(
                 registration = {
                     "direction": proposal.comparison_direction,
                     "direction_source": (
-                        "proposal" if proposal.comparison_direction is not None
+                        "proposal"
+                        if proposal.comparison_direction is not None
                         else "primary_training"
                     ),
                     "change": proposal.change_rationale,
@@ -892,7 +893,8 @@ async def _run_study(
                             direction=row["direction"],
                             baseline_id=selected_baseline,
                             parameters=diagnostic_registration["parameters"]
-                            if row["status"] == "eligible" else None,
+                            if row["status"] == "eligible"
+                            else None,
                             baseline_signals=simple_baseline_signals,
                         )
                     except (ValueError, ArithmeticError) as exc:

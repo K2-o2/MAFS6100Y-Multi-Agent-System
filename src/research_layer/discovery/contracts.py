@@ -24,9 +24,9 @@ class Knowledge(Contract):
     reference_ids: tuple[str, ...]
     interpretation: Text
     limitations: tuple[str, ...]
-    simple_baseline_id: Literal[
-        "reversal-1d", "reversal-5d", "momentum-20d", "relative-volume-20d"
-    ] | None = None
+    simple_baseline_id: (
+        Literal["reversal-1d", "reversal-5d", "momentum-20d", "relative-volume-20d"] | None
+    ) = None
 
 
 class ProposalRationale(Contract):
@@ -46,9 +46,7 @@ class FrozenProposalAssessment(Contract):
 class Proposal(ProposalRationale):
     expression: str = Field(min_length=1, max_length=1500)
     control_expression: str = Field(min_length=1, max_length=1500)
-    development_evidence_id: str | None = Field(
-        default=None, pattern=r"^evidence-[0-9a-f]{24}$"
-    )
+    development_evidence_id: str | None = Field(default=None, pattern=r"^evidence-[0-9a-f]{24}$")
 
 
 class Concern(Contract):

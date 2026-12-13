@@ -80,7 +80,8 @@ def _study(directory: Path, state: dict, policy: dict, reviewed: bool, job: dict
                 key: finite_number(observed.get(key))
                 for key in ("screened", "would_block", "would_block_measured")
             }
-            if observed.get("mode") == "observe" else None
+            if observed.get("mode") == "observe"
+            else None
         ),
         "reviewed_rank_ic_floor": finite_number(job.get("reviewed_rank_ic_floor")),
         "reviewed": reviewed,
@@ -258,9 +259,14 @@ def _matched_rank_ic(row: dict) -> dict | None:
         "direction": paired["direction"],
         "direction_source": _label(paired.get("direction_source"), 40),
         **{
-            key: finite_number(validation.get(key)) for key in (
-                "observations", "eligible_dates", "min_coverage",
-                "primary_rank_ic", "control_rank_ic", "delta_rank_ic",
+            key: finite_number(validation.get(key))
+            for key in (
+                "observations",
+                "eligible_dates",
+                "min_coverage",
+                "primary_rank_ic",
+                "control_rank_ic",
+                "delta_rank_ic",
             )
         },
         "annual": {
@@ -321,8 +327,9 @@ def _candidate_diagnostics(row: dict, supplemental: dict) -> dict | None:
                 for group in object_rows(quintiles.get("groups"))
                 if group.get("group") in range(1, 6)
             ],
-            "dates_by_group_count": numbers(as_object(quintiles.get("dates_by_group_count")),
-                                           *map(str, range(6))),
+            "dates_by_group_count": numbers(
+                as_object(quintiles.get("dates_by_group_count")), *map(str, range(6))
+            ),
         },
         "holding_periods": {
             "sample": sample(periods),
@@ -341,8 +348,13 @@ def _candidate_diagnostics(row: dict, supplemental: dict) -> dict | None:
             "id": _label(baseline.get("id"), 48),
             "expression": _label(baseline.get("expression"), 200),
             **numbers(
-                baseline, "primary_rank_ic", "control_rank_ic", "delta_rank_ic", "observations",
-                "eligible_dates", "min_coverage",
+                baseline,
+                "primary_rank_ic",
+                "control_rank_ic",
+                "delta_rank_ic",
+                "observations",
+                "eligible_dates",
+                "min_coverage",
             ),
         },
         "parameter_sensitivity": {
@@ -350,11 +362,15 @@ def _candidate_diagnostics(row: dict, supplemental: dict) -> dict | None:
             "original_window": finite_number(parameters.get("original_window")),
             "sample": sample(parameters),
             "variants": [
-                {**numbers(item, "window", "rank_ic"), "expression": _label(item.get("expression"),
-                                                                          1500)}
+                {
+                    **numbers(item, "window", "rank_ic"),
+                    "expression": _label(item.get("expression"), 1500),
+                }
                 for item in object_rows(parameters.get("variants"))
             ],
-        } if parameters else None,
+        }
+        if parameters
+        else None,
     }
 
 
@@ -406,9 +422,10 @@ def _candidate(row: dict, historical: dict, retained: bool, supplemental: dict) 
         "novelty_observation": _label(observation.get("status"), 32),
         "novelty_reference": _label(observation.get("reference_id"), 100),
         "feedback_tags": [
-            label for tag in (feedback.get("tags") or [])
-            if (label := _label(tag, 48)) is not None
-        ] if isinstance(feedback.get("tags"), list) else [],
+            label for tag in (feedback.get("tags") or []) if (label := _label(tag, 48)) is not None
+        ]
+        if isinstance(feedback.get("tags"), list)
+        else [],
     }
 
 
