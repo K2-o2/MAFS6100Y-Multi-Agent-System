@@ -473,6 +473,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
+        if path == "/api/pipeline" or path.startswith("/api/pipeline/"):
+            from .discovery.pipeline_web import list_studies, study_detail
+            from .discovery.study_records import STUDIES_ROOT
+
+            if path == "/api/pipeline":
+                self._send(list_studies(STUDIES_ROOT))
+            else:
+                study = study_detail(STUDIES_ROOT, path.removeprefix("/api/pipeline/"))
+                if study is None:
+                    self._send({"error": "Unknown discovery study."}, 404)
+                else:
+                    self._send(study)
+            return
         if path == "/api/discovery":
             from .discovery.web import overview
 
@@ -660,6 +673,8 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 saved, created = factors.add(self.factor_library, entry)
                 self._send({"factor": saved, "created": created})
+            except factors.AdmissionRejected as exc:
+                self._send({"error": str(exc)}, 422)
             except KeyError as exc:
                 self._send({"error": str(exc)}, 404)
             except Exception as exc:  # noqa: BLE001

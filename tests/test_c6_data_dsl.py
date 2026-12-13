@@ -40,6 +40,21 @@ def test_snapshot_checks_content_not_just_size(source):
     assert changed.snapshot_id != manifest.snapshot_id
 
 
+def test_classification_uses_intersection_of_link_and_industry_dates(source):
+    root, service, original = source
+    (root / SECURITY_FILE).write_text(
+        "permno,indfrom,indthru,linkdt,linkenddt,gsector,gind,gsubind\n"
+        "10001,2019-01-01,,2019-01-01,2020-01-14,10,101010,10101010\n"
+        "10001,2019-01-01,,2020-01-15,,20,201010,20101010\n"
+    )
+    manifest = service.freeze(research_as_of=original.research_as_of, source_kind="synthetic")
+    assert {"sector", "industry", "subindustry"} <= set(
+        service.catalog(manifest.snapshot_id).available_fields
+    )
+    panel = service.load_panel(manifest.snapshot_id, date(2020, 1, 14), date(2020, 1, 16), warmup=0)
+    assert panel.classifications["subindustry"]["s10001"] == ["10101010", "20101010", "20101010"]
+
+
 def test_optional_classification_conflicts_are_disclosed_without_blocking_numeric_fields(source):
     root, service, original = source
     path = root / SECURITY_FILE

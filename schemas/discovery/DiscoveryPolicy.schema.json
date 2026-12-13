@@ -70,8 +70,12 @@
       }
     },
     "horizon": {
-      "const": 5,
       "default": 5,
+      "enum": [
+        5,
+        10,
+        20
+      ],
       "title": "Horizon",
       "type": "integer"
     },
@@ -94,8 +98,11 @@
       "type": "integer"
     },
     "candidates_per_batch": {
-      "const": 5,
       "default": 5,
+      "enum": [
+        5,
+        15
+      ],
       "title": "Candidates Per Batch",
       "type": "integer"
     },
@@ -152,12 +159,31 @@
       "title": "Warmup Sessions",
       "type": "integer"
     },
+    "market_cap_min_rank": {
+      "anyOf": [
+        {
+          "exclusiveMaximum": 1,
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Market Cap Min Rank"
+    },
     "min_daily_coverage": {
       "default": 0.95,
       "exclusiveMinimum": 0,
       "maximum": 1,
       "title": "Min Daily Coverage",
       "type": "number"
+    },
+    "require_rank_ic_coverage": {
+      "default": true,
+      "title": "Require Rank Ic Coverage",
+      "type": "boolean"
     },
     "min_similarity_overlap": {
       "default": 0.9,

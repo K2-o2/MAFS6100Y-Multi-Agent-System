@@ -7,14 +7,6 @@
       "title": "Schema Version",
       "type": "string"
     },
-    "expression": {
-      "title": "Expression",
-      "type": "string"
-    },
-    "control_expression": {
-      "title": "Control Expression",
-      "type": "string"
-    },
     "extra_required_capabilities": {
       "items": {
         "type": "string"
@@ -27,13 +19,21 @@
       "minLength": 1,
       "title": "Rationale",
       "type": "string"
+    },
+    "expression": {
+      "title": "Expression",
+      "type": "string"
+    },
+    "control_expression": {
+      "title": "Control Expression",
+      "type": "string"
     }
   },
   "required": [
-    "expression",
-    "control_expression",
     "extra_required_capabilities",
-    "rationale"
+    "rationale",
+    "expression",
+    "control_expression"
   ],
   "title": "Design",
   "type": "object"

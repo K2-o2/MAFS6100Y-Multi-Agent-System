@@ -41,8 +41,8 @@ const steps = [
     output: 'Append-only SQLite records and evidence files. Completed-batch development experience becomes available to the next batch’s C2; the current batch’s shared memory stays frozen.' },
 ];
 
-export function DiscoveryProcess({ cards, translated, baselines, example }: {
-  cards: number; translated: number; baselines?: number; example?: Factor;
+export function DiscoveryProcess({ cards, baselines, example }: {
+  cards: number; baselines?: number; example?: Factor;
 }) {
   const [active, setActive] = useState(2);
   const step = steps[active];
@@ -55,10 +55,10 @@ export function DiscoveryProcess({ cards, translated, baselines, example }: {
       <article className="knowledge-path"><span className="path-label">KNOWLEDGE / C2</span>
         <h3>{cards || '—'} source cards → ideas</h3>
         <p>Alpha101 formulas, operators and limitations help explain mechanisms. Retrieval follows the initial hypothesis and includes a different-family reference to broaden the search.</p>
-        <a href="#knowledge-catalogue">Explore source cards ↓</a>
+        <a href="#knowledge-catalogue">Explore comparable formulas ↓</a>
       </article>
       <article className="knowledge-path benchmark-path"><span className="path-label">BENCHMARK / C7</span>
-        <h3>{translated || '—'} translated → {baselines ?? '—'} comparable</h3>
+        <h3>{baselines ?? '—'} comparable factors</h3>
         <p>Computable implementations are frozen and evaluated with the same protocol. Wins compare mean RankIC in the same period; the denominator is the comparable set, not all 101 formulas.</p>
         <a href="#benchmark-preparation">Inspect the benchmark ↓</a>
       </article>

@@ -7,12 +7,44 @@ import pytest
 from pydantic import ValidationError
 
 from research_layer.discovery.contracts import Knowledge
+from research_layer.runtime import AgentRuntime, AuditLog, ModelResponse
 
 spec = importlib.util.spec_from_file_location(
     "campaign_runner", Path(__file__).resolve().parents[1] / "tools/run_discovery_campaign.py"
 )
 runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
+
+
+def test_campaign_can_disable_overall_timeout_without_changing_call_timeout():
+    limits = runner.CampaignLimits(run_timeout_seconds=None)
+    assert limits.model_dump()["run_timeout_seconds"] is None
+    assert limits.call_timeout_seconds == runner.RunLimits().call_timeout_seconds
+    assert runner.CampaignLimits().run_timeout_seconds == 7200
+
+
+async def test_unbounded_campaign_still_records_calls_and_tokens(tmp_path):
+    class Provider:
+        name = "test"
+
+        async def generate(self, request):
+            return ModelResponse(
+                '{"reference_ids":[],"interpretation":"Test evidence.","limitations":[]}', 7, 3
+            )
+
+    limits = runner.CampaignLimits(max_calls=None, max_total_tokens=None)
+    assert limits.model_dump(mode="json")["max_calls"] is None
+    assert limits.model_dump(mode="json")["max_total_tokens"] is None
+    audit = AuditLog(tmp_path / "events.jsonl")
+    try:
+        runtime = AgentRuntime(Provider(), limits, audit)
+        runtime.calls = 500
+        runtime.charged_tokens = 1200000
+        await runtime.call("C2", "discovery_knowledge", "Use the supplied evidence.", {}, Knowledge)
+        assert runtime.calls == 501
+        assert runtime.charged_tokens == 1200010
+    finally:
+        audit.close()
 
 
 def test_knowledge_citations_are_restricted_to_retrieved_formula_ids():

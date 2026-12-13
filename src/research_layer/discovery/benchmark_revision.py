@@ -21,13 +21,14 @@ def derive_benchmark(source, output, policy, similarity_limit):
     policy = DiscoveryPolicy.model_validate(
         policy.model_copy(update={"similarity_limit": None}).model_dump(mode="json")
     )
-    # Returns, coverage and similarity calibration can only be reused for these gate-only changes.
+    # Admission rules and the search schedule do not change the frozen baseline measurements.
     gate_fields = {
         "version",
         "min_rank_ic",
         "min_percentile",
         "require_positive_net_return",
         "similarity_limit",
+        "candidates_per_batch",
     }
     old_execution = {
         k: v for k, v in parent_policy.model_dump(mode="json").items() if k not in gate_fields

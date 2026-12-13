@@ -14,11 +14,14 @@ from research_layer import hkust, local_config  # noqa: E402
 from research_layer.discovery.contracts import Design  # noqa: E402
 from research_layer.hkust import ConnectionAnswer, HKUSTProvider  # noqa: E402
 from research_layer.runtime import (  # noqa: E402
+    AgentRuntime,
+    AuditLog,
     InvalidResponse,
     ModelRequest,
     ProviderError,
     RunLimits,
     TransientProviderError,
+    TruncatedResponse,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -161,6 +164,7 @@ async def test_design_schema_override_and_timeout_are_scoped_and_audited():
 def test_verified_default_effort_is_scoped_to_pinned_school_model(monkeypatch):
     monkeypatch.setattr(hkust, "HKUSTProvider", lambda model, **kwargs: kwargs)
     assert hkust.hkust_from_env()["reasoning_effort"] == "low"
+    assert hkust.hkust_from_env(hkust.GLM_FLASH_MODEL)["reasoning_effort"] == "low"
     assert hkust.hkust_from_env("other/model")["reasoning_effort"] is None
     monkeypatch.setenv("HKUST_REASONING_EFFORT", "high")
     assert hkust.hkust_from_env()["reasoning_effort"] == "high"
@@ -218,6 +222,32 @@ async def test_invalid_school_responses_cannot_become_evidence(kind):
             await p.generate(request())
     finally:
         await p.aclose()
+
+
+@pytest.mark.parametrize("kind", ["bad_contract", "length"])
+async def test_invalid_hkust_completion_charges_reported_tokens_only(tmp_path, kind):
+    body = response('{"answer":"wrong"}')
+    if kind == "length":
+        body["choices"][0]["finish_reason"] = "length"
+    p = provider(lambda req: httpx.Response(200, json=body))
+    audit = AuditLog(tmp_path / "events.jsonl")
+    runtime = AgentRuntime(p, RunLimits(max_retries=0), audit)
+    try:
+        with pytest.raises(TruncatedResponse if kind == "length" else InvalidResponse):
+            await runtime.call(
+                "C1", "test", "Follow the contract.", {"question": "test"}, ConnectionAnswer
+            )
+    finally:
+        audit.close()
+        await p.aclose()
+    assert runtime.observed_tokens == runtime.charged_tokens == 300
+    finished = json.loads((tmp_path / "events.jsonl").read_text().splitlines()[-1])
+    assert (finished["input_tokens"], finished["output_tokens"], finished["status"]) == (
+        100,
+        200,
+        "failed",
+    )
+    assert not list((tmp_path / "calls").glob("*-output.json"))
 
 
 async def test_gateway_redirect_does_not_forward_school_key():

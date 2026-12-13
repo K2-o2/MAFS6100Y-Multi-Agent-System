@@ -31,7 +31,8 @@ OPERATIONS = {
 
 def prompt_for(operation: str) -> str:
     root = files("research_layer").joinpath("prompts")
-    common = root.joinpath("common.md").read_text(encoding="utf-8")
+    common_name = "discovery_common.md" if operation.startswith("discovery_") else "common.md"
+    common = root.joinpath(common_name).read_text(encoding="utf-8")
     role = root.joinpath(f"{operation}.md").read_text(encoding="utf-8")
     return f"Prompt version {__version__}\n{common}\n{role}"
 

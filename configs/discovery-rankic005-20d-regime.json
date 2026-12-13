@@ -1,0 +1,88 @@
+{
+  "horizon": 20,
+  "target_rank_ic": 0.05,
+  "train_windows": [
+    [
+      "2001-01-01",
+      "2006-12-31"
+    ],
+    [
+      "2007-01-01",
+      "2010-12-31"
+    ],
+    [
+      "2011-01-01",
+      "2014-12-31"
+    ],
+    [
+      "2015-01-01",
+      "2019-12-01"
+    ]
+  ],
+  "candidates": [
+    {
+      "theme": "original drawdown",
+      "expression": "where(market_move_scaled(60,126)<-1,(rank(-(close-ts_min(low,60))/(ts_max(high,60)-ts_min(low,60)+1e-9))+rank(-close/mean(close,20))+rank(-ret(close,10)))/3,(rank(-close)+rank(-(mean(high,60)-mean(low,60))/mean(close,60))+rank(-(mean(high,40)-mean(low,40))/mean(close,40)))/3)",
+      "control_expression": "(rank(-close)+rank(-(mean(high,60)-mean(low,60))/mean(close,60))+rank(-(mean(high,40)-mean(low,40))/mean(close,40)))/3",
+      "validation_informed_round": true,
+      "mechanism": "a 60-session market move below minus one volatility-scaled unit activates the mean of three ranks: proximity to the 60-session low, low close relative to its 20-session mean, and weak 10-session returns; otherwise the quiet-market arm ranks low nominal price and low normalized high-low ranges at 40 and 60 sessions.",
+      "ablation": "The control keeps the same quiet-market arm on every day."
+    },
+    {
+      "theme": "drawdown plus industry overnight reversal",
+      "expression": "where(market_move_scaled(60,126)<-1,(rank(-(close-ts_min(low,60))/(ts_max(high,60)-ts_min(low,60)+1e-9))+rank(-close/mean(close,20))+rank(-ret(close,10)))/3,coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40))))",
+      "control_expression": "coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40)))",
+      "validation_informed_round": true,
+      "mechanism": "a 60-session market move below minus one volatility-scaled unit activates the mean of three ranks: proximity to the 60-session low, low close relative to its 20-session mean, and weak 10-session returns; otherwise rank 40-session industry-average overnight reversal, with stock-level overnight reversal only when the industry signal is missing.",
+      "ablation": "The control uses the same industry overnight arm every day."
+    },
+    {
+      "theme": "drawdown plus diversified overnight reversal",
+      "expression": "where(market_move_scaled(60,126)<-1,(rank(-(close-ts_min(low,60))/(ts_max(high,60)-ts_min(low,60)+1e-9))+rank(-close/mean(close,20))+rank(-ret(close,10)))/3,(coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40)))+rank(-sum(log(open/delay(close,1)),40)))/2)",
+      "control_expression": "(coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40)))+rank(-sum(log(open/delay(close,1)),40)))/2",
+      "validation_informed_round": true,
+      "mechanism": "a 60-session market move below minus one volatility-scaled unit activates the mean of three ranks: proximity to the 60-session low, low close relative to its 20-session mean, and weak 10-session returns; otherwise mix 40-session industry-average overnight reversal, with stock-level overnight reversal only when the industry signal is missing with stock-level overnight reversal at equal weights.",
+      "ablation": "The control uses the same overnight blend every day."
+    },
+    {
+      "theme": "drawdown plus blended slow style",
+      "expression": "where(market_move_scaled(60,126)<-1,(rank(-(close-ts_min(low,60))/(ts_max(high,60)-ts_min(low,60)+1e-9))+rank(-close/mean(close,20))+rank(-ret(close,10)))/3,(0.65*coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40)))+0.35*(rank(-close)+rank(-(mean(high,60)-mean(low,60))/mean(close,60))+rank(-(mean(high,40)-mean(low,40))/mean(close,40)))/3))",
+      "control_expression": "(0.65*coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40)))+0.35*(rank(-close)+rank(-(mean(high,60)-mean(low,60))/mean(close,60))+rank(-(mean(high,40)-mean(low,40))/mean(close,40)))/3)",
+      "validation_informed_round": true,
+      "mechanism": "a 60-session market move below minus one volatility-scaled unit activates the mean of three ranks: proximity to the 60-session low, low close relative to its 20-session mean, and weak 10-session returns; otherwise combine 40-session industry-average overnight reversal, with stock-level overnight reversal only when the industry signal is missing at 65% with the low-price and low-range style at 35%.",
+      "ablation": "The control keeps that fallback blend every day."
+    },
+    {
+      "theme": "drawdown with unconditional industry residual",
+      "expression": "0.5*(where(market_move_scaled(60,126)<-1,(rank(-(close-ts_min(low,60))/(ts_max(high,60)-ts_min(low,60)+1e-9))+rank(-close/mean(close,20))+rank(-ret(close,10)))/3,(rank(-close)+rank(-(mean(high,60)-mean(low,60))/mean(close,60))+rank(-(mean(high,40)-mean(low,40))/mean(close,40)))/3))+0.5*(coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40))))",
+      "control_expression": "where(market_move_scaled(60,126)<-1,(rank(-(close-ts_min(low,60))/(ts_max(high,60)-ts_min(low,60)+1e-9))+rank(-close/mean(close,20))+rank(-ret(close,10)))/3,(rank(-close)+rank(-(mean(high,60)-mean(low,60))/mean(close,60))+rank(-(mean(high,40)-mean(low,40))/mean(close,40)))/3)",
+      "validation_informed_round": true,
+      "mechanism": "The score is an equal-weight blend of a market-state reversal component and 40-session industry-average overnight reversal, with stock-level overnight reversal only when the industry signal is missing. In the state component, a 60-session market move below minus one volatility-scaled unit activates the mean of three ranks: proximity to the 60-session low, low close relative to its 20-session mean, and weak 10-session returns; otherwise the quiet-market arm ranks low nominal price and low normalized high-low ranges at 40 and 60 sessions.",
+      "ablation": "The control removes only the unconditional industry overnight reversal leg, leaving the market-state component intact."
+    },
+    {
+      "theme": "drawdown with unconditional stock gap",
+      "expression": "0.5*(where(market_move_scaled(60,126)<-1,(rank(-(close-ts_min(low,60))/(ts_max(high,60)-ts_min(low,60)+1e-9))+rank(-close/mean(close,20))+rank(-ret(close,10)))/3,(rank(-close)+rank(-(mean(high,60)-mean(low,60))/mean(close,60))+rank(-(mean(high,40)-mean(low,40))/mean(close,40)))/3))+0.5*(rank(-sum(log(open/delay(close,1)),40)))",
+      "control_expression": "where(market_move_scaled(60,126)<-1,(rank(-(close-ts_min(low,60))/(ts_max(high,60)-ts_min(low,60)+1e-9))+rank(-close/mean(close,20))+rank(-ret(close,10)))/3,(rank(-close)+rank(-(mean(high,60)-mean(low,60))/mean(close,60))+rank(-(mean(high,40)-mean(low,40))/mean(close,40)))/3)",
+      "validation_informed_round": true,
+      "mechanism": "The score gives half its weight to a market-state reversal component and half to a stock-level 40-session overnight reversal rank. In the state component, a 60-session market move below minus one volatility-scaled unit activates the mean of three ranks: proximity to the 60-session low, low close relative to its 20-session mean, and weak 10-session returns; otherwise the quiet-market arm ranks low nominal price and low normalized high-low ranges at 40 and 60 sessions.",
+      "ablation": "The control keeps only the market-state reversal component."
+    },
+    {
+      "theme": "slow transition between stress and industry",
+      "expression": "clip(-market_move_scaled(60,126),0,1)*((rank(-(close-ts_min(low,60))/(ts_max(high,60)-ts_min(low,60)+1e-9))+rank(-close/mean(close,20))+rank(-ret(close,10)))/3)+(1-clip(-market_move_scaled(60,126),0,1))*(coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40))))",
+      "control_expression": "coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40)))",
+      "validation_informed_round": true,
+      "mechanism": "Blend the three stock reversal ranks with 40-session industry-average overnight reversal, with stock-level overnight reversal only when the industry signal is missing. The reversal weight is the negative 60-session scaled market move clipped to [0,1].",
+      "ablation": "The control uses only the industry overnight reversal arm."
+    },
+    {
+      "theme": "drawdown plus overnight-trend blend",
+      "expression": "where(market_move_scaled(60,126)<-1,(rank(-(close-ts_min(low,60))/(ts_max(high,60)-ts_min(low,60)+1e-9))+rank(-close/mean(close,20))+rank(-ret(close,10)))/3,(coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40)))+rank(-mean(close,20)/mean(close,60)))/2)",
+      "control_expression": "(coalesce(1-rank(mean(log(open/delay(close,1))-indneutralize(log(open/delay(close,1)),industry),40)),rank(-sum(log(open/delay(close,1)),40)))+rank(-mean(close,20)/mean(close,60)))/2",
+      "validation_informed_round": true,
+      "mechanism": "a 60-session market move below minus one volatility-scaled unit activates the mean of three ranks: proximity to the 60-session low, low close relative to its 20-session mean, and weak 10-session returns; otherwise blend 40-session industry-average overnight reversal, with stock-level overnight reversal only when the industry signal is missing and the negative ratio of 20-session to 60-session mean close.",
+      "ablation": "The control uses the same fallback blend on every day."
+    }
+  ]
+}

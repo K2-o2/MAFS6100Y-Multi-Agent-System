@@ -1,0 +1,18 @@
+{
+  "7": "where(mean(close*volume,20)<volume,-ts_rank(abs(delta(close,7)),60)*sign(delta(close,7)),-1)",
+  "17": "-rank(ts_rank(close,10))*rank(delta(delta(close,1),1))*rank(ts_rank(volume/mean(close*volume,20),5))",
+  "21": "where(mean(close,8)+std(close,8)<mean(close,2),-1,where(mean(close,2)<mean(close,8)-std(close,8),1,where(volume/mean(close*volume,20)>=1,1,-1)))",
+  "28": "scale(correlation(mean(close*volume,20),low,5)+(high+low)/2-close)",
+  "31": "rank(rank(rank(decay_linear(-rank(rank(delta(close,10))),10))))+rank(-delta(close,3))+sign(scale(correlation(mean(close*volume,20),low,12)))",
+  "39": "-rank(delta(close,7)*(1-rank(decay_linear(volume/mean(close*volume,20),9))))*(1+rank(sum(ret(close,1),250)))",
+  "43": "ts_rank(volume/mean(close*volume,20),20)*ts_rank(-delta(close,7),8)",
+  "68": "-(ts_rank(correlation(rank(high),rank(mean(close*volume,15)),8),13)<rank(delta(close*0.518371+low*0.481629,1)))",
+  "80": "-rank(sign(delta(indneutralize(open*0.868128+high*0.131872,industry),4)))**ts_rank(correlation(high,mean(close*volume,10),5),5)",
+  "85": "rank(correlation(high*0.876703+close*0.123297,mean(close*volume,30),9))**rank(correlation(ts_rank((high+low)/2,3),ts_rank(volume,10),7))",
+  "88": "minimum(rank(decay_linear(rank(open)+rank(low)-rank(high)-rank(close),8)),ts_rank(decay_linear(correlation(ts_rank(close,8),ts_rank(mean(close*volume,60),20),8),6),2))",
+  "90": "-rank(close-ts_max(close,4))**ts_rank(correlation(indneutralize(mean(close*volume,40),subindustry),low,5),3)",
+  "92": "minimum(ts_rank(decay_linear((high+low)/2+close<low+open,14),18),ts_rank(decay_linear(correlation(rank(low),rank(mean(close*volume,30)),7),6),6))",
+  "95": "rank(open-ts_min(open,12))<ts_rank(rank(correlation(sum((high+low)/2,19),sum(mean(close*volume,40),19),12))**5,11)",
+  "99": "-(rank(correlation(sum((high+low)/2,19),sum(mean(close*volume,60),19),8))<rank(correlation(low,volume,6)))",
+  "100": "-(1.5*scale(indneutralize(indneutralize(rank(((close-low)-(high-close))/(high-low)*volume),subindustry),subindustry))-scale(indneutralize(correlation(close,rank(mean(close*volume,20)),5)-rank(ts_argmin(close,30)),subindustry)))*(volume/mean(close*volume,20))"
+}

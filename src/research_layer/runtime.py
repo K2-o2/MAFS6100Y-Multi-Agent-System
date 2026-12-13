@@ -18,8 +18,20 @@ from .contracts import Contract
 T = TypeVar("T", bound=BaseModel)
 
 
+@dataclass(frozen=True)
+class ProviderUsage:
+    input_tokens: int
+    output_tokens: int
+    request_id: str | None = None
+    model: str | None = None
+
+
 class ResearchError(Exception):
     """Expected, auditable failure of a research run."""
+
+    def __init__(self, *args, usage: ProviderUsage | None = None):
+        super().__init__(*args)
+        self.usage = usage
 
 
 class BudgetExceeded(ResearchError):
@@ -36,6 +48,10 @@ class TransientProviderError(ResearchError):
 
 class ProviderError(ResearchError):
     pass
+
+
+class TruncatedResponse(ProviderError):
+    """The provider spent the text budget before completing the structured response."""
 
 
 def error_diagnostics(error: BaseException) -> list[dict[str, Any]]:
@@ -192,6 +208,7 @@ class AgentRuntime:
                 )
                 start = time.monotonic()
                 response: ModelResponse | None = None
+                rejected_usage: ProviderUsage | None = None
                 observed_usage: int | None = None
                 retryable = False
                 error: BaseException | None = None
@@ -226,6 +243,8 @@ class AgentRuntime:
                         parsed.model_dump_json(indent=2) + "\n", encoding="utf-8"
                     )
                 except (ValidationError, InvalidResponse) as exc:
+                    if isinstance(exc, InvalidResponse):
+                        rejected_usage = exc.usage
                     error = InvalidResponse(f"invalid structured output for {operation}")
                     error.__cause__ = exc
                     retryable = True
@@ -233,8 +252,13 @@ class AgentRuntime:
                     error = exc
                     retryable = True
                 except BaseException as exc:
+                    if isinstance(exc, ResearchError):
+                        rejected_usage = exc.usage
                     error = exc
                 finally:
+                    if observed_usage is None and rejected_usage is not None:
+                        observed_usage = rejected_usage.input_tokens + rejected_usage.output_tokens
+                    accounting = response or rejected_usage
                     observed = observed_usage if observed_usage is not None else 0
                     # On timeout/transport/parsing failure with unknown usage, retain full reserve.
                     charged = observed if observed_usage is not None else reservation
@@ -253,8 +277,16 @@ class AgentRuntime:
                         elapsed_seconds=round(time.monotonic() - start, 6),
                         charged_tokens=charged,
                         observed_tokens=observed,
-                        request_id=response.request_id if response else None,
-                        model=response.model if response else self._model_for(role),
+                        request_id=accounting.request_id if accounting else None,
+                        model=accounting.model if accounting else self._model_for(role),
+                        **(
+                            {
+                                "input_tokens": rejected_usage.input_tokens,
+                                "output_tokens": rejected_usage.output_tokens,
+                            }
+                            if rejected_usage is not None
+                            else {}
+                        ),
                     )
                 if self.charged_tokens > self.limits.max_total_tokens:
                     raise BudgetExceeded("reported usage exceeded reserved budget")

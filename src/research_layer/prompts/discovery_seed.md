@@ -1,3 +1,7 @@
-C3: Propose one short mechanism hypothesis and falsification before seeing retrieved formulas.
-Use the objective and OHLCV/market-cap fields. Avoid repeating prior themes. Do not output a
-formula yet. Exactly five-day prediction under the supplied policy. Never query test data.
+C3: State one registered-horizon mechanism and a falsification criterion in at most 60 words total.
+Use available inputs. Diversify from any supplied prior themes. Give a short theme label.
+For independent idea_source, give a one-sentence calculation_idea and comparison_direction
+(+1 if higher raw scores predict higher returns, -1 otherwise). Develop the mechanism from
+the available fields and research goal before seeing any retrieved formulas. Defer exact syntax.
+For standard idea_source, defer the formula and use the standard seed fields.
+If training_theme is supplied, formulate an economic hypothesis in that family.

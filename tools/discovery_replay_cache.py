@@ -12,21 +12,18 @@ from pathlib import Path
 import numpy as np
 
 from execution_layer.protocol import digest
-
-
-def array_digest(values):
-    values = np.ascontiguousarray(values)
-    result = hashlib.sha256(str((values.shape, values.dtype.str)).encode())
-    result.update(memoryview(values).cast("B"))
-    return result.hexdigest()
+from research_layer.campaign_storage import DIGESTS, array_digest, retain_ledger
 
 
 class EvidenceReplayCache:
-    def __init__(self, source, benchmark_root, history, audit_path):
+    def __init__(self, source, benchmark_root, history, audit_path, *, factor_storage=False):
         self.source = Path(source)
         self.audit_path = Path(audit_path)
         self.archive = zipfile.ZipFile(self.source / "research-evidence.zip")
         self.manifest = json.loads(self.archive.read("manifest.json"))
+        self.factor_storage = factor_storage
+        self.compact_source = DIGESTS in self.manifest
+        self.signal_keys = json.loads(self.verified(DIGESTS)) if self.compact_source else {}
         self.policy = json.loads(self.verified("policy.json"))
         self.benchmark = json.loads(self.verified("benchmark.json"))
         current = json.loads(Path(benchmark_root, "benchmark.json").read_bytes())
@@ -47,8 +44,16 @@ class EvidenceReplayCache:
             ):
                 raise ValueError("invalid cached candidate signal path")
             self.rows[row["candidate_id"]] = row
-            signal = np.load(self.source / row["signal_file"], mmap_mode="r", allow_pickle=False)
-            key = array_digest(signal)
+            if self.compact_source:
+                key = self.signal_keys.get(row["candidate_id"])
+                if not isinstance(key, str) or not re.fullmatch("[0-9a-f]{64}", key):
+                    raise ValueError("missing or invalid archived signal digest")
+            else:
+                signal = np.load(
+                    self.source / row["signal_file"], mmap_mode="r", allow_pickle=False
+                )
+                key = array_digest(signal)
+                self.signal_keys[row["candidate_id"]] = key
             self.left[key].append(row)
             self.references[key].add(row["candidate_id"])
         for row in current["rows"]:
@@ -85,6 +90,7 @@ class EvidenceReplayCache:
         if (
             row is None
             or evaluator.final_test
+            or (self.compact_source and not self.factor_storage)
             or kwargs.get("phases", ("train", "validation")) != ("train", "validation")
         ):
             return original(evaluator, expression, **kwargs)
@@ -108,22 +114,24 @@ class EvidenceReplayCache:
             result["direction"],
         ):
             raise ValueError("cached expression/direction differs from the registered pair")
-        values = evaluator.signal(expression)
+        values = kwargs.get("values")
+        if values is None:
+            values = evaluator.signal(expression)
+        key = array_digest(values)
         if not control:
-            expected = np.load(self.source / row["signal_file"], mmap_mode="r", allow_pickle=False)
-            if not np.array_equal(values, expected, equal_nan=True):
+            if key != self.signal_keys[primary_id]:
                 raise ValueError("cached primary signal differs from current frozen inputs")
-            self.verified_left_keys.add(array_digest(values))
+            self.verified_left_keys.add(key)
         for phase in ("train", "validation"):
             for filename in ("daily.json", "trades.json", "ic.json"):
+                if self.factor_storage and not retain_ledger(identity, phase, filename):
+                    continue
                 name = f"execution/ledgers/{identity}/{phase}/{filename}"
                 body = self.verified(name)
                 target = evaluator.output / "ledgers" / identity / phase / filename
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(body)
-        self.log(
-            {"component": "assessment", "identity": identity, "signal_sha256": array_digest(values)}
-        )
+        self.log({"component": "assessment", "identity": identity, "signal_sha256": key})
         return copy.deepcopy(result), values
 
     @contextmanager
@@ -154,7 +162,7 @@ class EvidenceReplayCache:
 
         def cached_similarity(left, right, mask, policy, *args, **kwargs):
             if (
-                not args
+                all(arg is None for arg in args)
                 and not kwargs
                 and policy.model_dump(mode="json") == cache.policy
                 and array_digest(mask) == cache.train_mask_digest

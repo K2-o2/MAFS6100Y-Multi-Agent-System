@@ -17,7 +17,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
-def fixture(tmp_path, *, tamper=False):
+def fixture(tmp_path, *, tamper=False, compact=False, factor_storage=False):
     source, benchmark = tmp_path / "source", tmp_path / "benchmark"
     source.mkdir()
     benchmark.mkdir()
@@ -54,7 +54,12 @@ def fixture(tmp_path, *, tamper=False):
     }
     for phase in ("train", "validation"):
         for name in ("daily.json", "trades.json", "ic.json"):
+            if compact and not module.retain_ledger("b1-c1-r1", phase, name):
+                continue
             members[f"execution/ledgers/b1-c1-r1/{phase}/{name}"] = b"[]"
+    if compact:
+        members[module.DIGESTS] = json.dumps({"b1-c1-r1": module.array_digest(values)}).encode()
+        (source / "b1-c1-r1.npy").unlink()
     hashes = {key: hashlib.sha256(body).hexdigest() for key, body in members.items()}
     if tamper:
         members["policy.json"] = b'{"version":2}'
@@ -62,7 +67,9 @@ def fixture(tmp_path, *, tamper=False):
         for name, body in members.items():
             archive.writestr(name, body)
         archive.writestr("manifest.json", json.dumps(hashes))
-    cache = module.EvidenceReplayCache(source, benchmark, [], tmp_path / "audit.jsonl")
+    cache = module.EvidenceReplayCache(
+        source, benchmark, [], tmp_path / "audit.jsonl", factor_storage=factor_storage
+    )
     return cache, values, reference, result, relation
 
 
@@ -124,3 +131,23 @@ def test_changed_primary_signal_is_rejected(tmp_path):
 def test_tampered_evidence_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="hash mismatch"):
         fixture(tmp_path, tamper=True)
+
+
+@pytest.mark.parametrize("compact_source", [True, False])
+def test_factor_mode_recovers_without_restoring_working_files(tmp_path, compact_source):
+    cache, values, reference, result, relation = fixture(
+        tmp_path, compact=compact_source, factor_storage=True
+    )
+    study = SimpleNamespace(Evaluator=evaluator_type(tmp_path, values), similarity=lambda *a: None)
+    with cache.install(study):
+        evaluator = study.Evaluator()
+        restored, _ = evaluator.assess("x", identity="b1-c1-r1")
+        assert restored == result
+        assert (
+            study.similarity(values, reference, evaluator.mask("train"), evaluator.policy)
+            == relation
+        )
+        assert [p.name for p in evaluator.output.rglob("*.json")] == ["ic.json"]
+        values[0, 0] += 1
+        with pytest.raises(ValueError, match="signal differs"):
+            evaluator.assess("x", identity="b1-c1-r1")

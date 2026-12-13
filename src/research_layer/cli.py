@@ -296,6 +296,9 @@ def parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="Make one small structured generation; consumes school credit",
             )
+    from .mining import add_parser as add_mining_parser
+
+    add_mining_parser(sub)
     export = sub.add_parser("export-schemas")
     export.add_argument("--output", type=Path, default=Path("schemas"))
     return p
@@ -310,6 +313,10 @@ def main() -> int:
     try:
         if args.command == "discovery":
             from .discovery.cli import execute
+
+            return execute(args)
+        if args.command == "mining":
+            from .mining import execute
 
             return execute(args)
         if args.command == "data-check":

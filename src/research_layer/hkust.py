@@ -19,11 +19,14 @@ from .runtime import (
     ModelRequest,
     ModelResponse,
     ProviderError,
+    ProviderUsage,
     TransientProviderError,
+    TruncatedResponse,
 )
 
 HKUST_BASE_URL = "https://hkust.azure-api.net/hkust-genai/v1"
 DEFAULT_HKUST_MODEL = "deepseek/deepseek-v4-flash-0731"
+GLM_FLASH_MODEL = "z-ai/glm-5.3-flash"
 ModelName = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")]
 
 
@@ -178,21 +181,31 @@ class HKUSTProvider:
             raise TransientProviderError("HKUST model connection failed") from exc
         except APIStatusError as exc:
             raise _http_error(exc) from exc
+        usage = response.usage
+        observed = None
+        if usage is not None and all(
+            type(value) is int and value >= 0
+            for value in (usage.prompt_tokens, usage.completion_tokens)
+        ):
+            observed = ProviderUsage(
+                usage.prompt_tokens, usage.completion_tokens, response.id, response.model
+            )
         if len(response.choices) != 1 or response.choices[0].finish_reason != "stop":
             reason = response.choices[0].finish_reason if len(response.choices) == 1 else "choices"
             allowed = {"length", "content_filter", "tool_calls", "function_call", "choices"}
             reason = reason if reason in allowed else "unknown"
-            raise ProviderError(
+            error = TruncatedResponse if reason == "length" else ProviderError
+            raise error(
                 f"HKUST response was incomplete or refused (finish_reason={reason}); "
-                "check the model output limit and reasoning settings."
+                "check the model output limit and reasoning settings.",
+                usage=observed,
             )
         message = response.choices[0].message
         if getattr(message, "refusal", None) or getattr(message, "tool_calls", None):
-            raise ProviderError("HKUST response was refused or contained unexpected tool calls")
-        if response.usage is None or any(
-            type(value) is not int or value < 0
-            for value in (response.usage.prompt_tokens, response.usage.completion_tokens)
-        ):
+            raise ProviderError(
+                "HKUST response was refused or contained unexpected tool calls", usage=observed
+            )
+        if observed is None:
             raise ProviderError(
                 "HKUST omitted valid token usage; cannot account for research budget"
             )
@@ -205,12 +218,13 @@ class HKUSTProvider:
                 else ["invalid_content_type"]
             )
             raise InvalidResponse(
-                "HKUST structured output failed local contract validation: " + ", ".join(codes)
+                "HKUST structured output failed local contract validation: " + ", ".join(codes),
+                usage=observed,
             ) from exc
         return ModelResponse(
             parsed.model_dump_json(),
-            response.usage.prompt_tokens,
-            response.usage.completion_tokens,
+            observed.input_tokens,
+            observed.output_tokens,
             request_id=response.id,
             model=response.model,
         )
@@ -226,9 +240,10 @@ def hkust_from_env(
     timeout_seconds: float = 180,
 ) -> HKUSTProvider:
     model = selected_model(model)
-    # This pinned school model was verified with low effort on the full C4 contract.
+    # Low effort was verified for these HKUST model IDs; GLM Flash requires reasoning.
     effort = os.environ.get(
-        "HKUST_REASONING_EFFORT", "low" if model == DEFAULT_HKUST_MODEL else None
+        "HKUST_REASONING_EFFORT",
+        "low" if model in {DEFAULT_HKUST_MODEL, GLM_FLASH_MODEL} else None,
     )
     if effort is not None and effort not in {"none", "low", "medium", "high"}:
         raise ValueError("HKUST_REASONING_EFFORT must be none, low, medium or high")
