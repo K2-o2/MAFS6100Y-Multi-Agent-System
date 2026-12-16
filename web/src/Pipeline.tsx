@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getPipelineStudy, listPipelineStudies } from './api';
 import { CandidateDiagnostics, type CandidateDiagnosticReport } from './CandidateDiagnostics';
+import { ALPHA101_ADMISSION_TEXT } from './alpha101Admission';
 import './pipeline.css';
 
 const STAGES = [
@@ -41,8 +42,10 @@ type Candidate = {
   id: string; theme: string | null; mechanism: string | null; control_note: string | null;
   formula: string | null; control: string | null;
   validation_passed: boolean | null; retained: boolean; evaluated: boolean;
-  decision: 'admitted' | 'withheld' | 'review_passed' | 'pending_review' | 'not_retained';
+  decision: 'admitted' | 'withheld' | 'eligible' | 'unmeasured' | 'review_passed' | 'pending_review' | 'not_retained';
   reason: string | null;
+  benchmark_percentile: number | null;
+  maximum_training_similarity: number | null;
   factor_id?: string;
   train: Metrics; validation: Metrics; later: Metrics; control_validation: Metrics;
   strategy_directions?: { primary: number | null; control: number | null };
@@ -55,6 +58,7 @@ type Candidate = {
 export type PipelineSummary = {
   id: string; status: string; updated_at: string; horizon: number | null;
   target: number | null; min_percentile: number | null; reviewed: boolean;
+  maximum_similarity?: number | null;
   reviewed_rank_ic_floor?: number | null;
   prescreen?: { registered: number; eligible: number } | null;
   campaign: string | null; lane: string | null; theme: string | null;
@@ -86,6 +90,8 @@ const CALL_STATUS = { running: 'In progress', succeeded: 'Completed', failed: 'F
 const DECISION_LABEL = {
   admitted: 'Admitted to the factor library',
   withheld: 'Library admission withheld',
+  eligible: 'Eligible for the factor library',
+  unmeasured: 'Awaiting admission evidence',
   review_passed: 'Later review passed',
   pending_review: 'Awaiting later review',
   not_retained: 'Not retained for review',
@@ -140,7 +146,7 @@ export function Pipeline() {
   const [studies, setStudies] = useState<PipelineSummary[] | null>(null);
   const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get('study') ?? '');
   const [study, setStudy] = useState<PipelineStudy | null>(null);
-  const [candidateId, setCandidateId] = useState('');
+  const [candidateId, setCandidateId] = useState(() => new URLSearchParams(location.search).get('candidate') ?? '');
   const [stageId, setStageId] = useState<Stage>('debate');
   const [listError, setListError] = useState(false);
   const [detailError, setDetailError] = useState(false);
@@ -196,6 +202,7 @@ export function Pipeline() {
     setDetailError(false);
     const query = new URLSearchParams(location.search);
     query.set('study', id);
+    query.delete('candidate');
     history.replaceState(null, '', `?${query}`);
   }
 
@@ -208,6 +215,9 @@ export function Pipeline() {
   }
   if (picker?.min_percentile != null && picker.min_percentile > 0) {
     validationTarget.push(`Benchmark percentile ≥ ${picker.min_percentile}`);
+  }
+  if (picker?.maximum_similarity != null) {
+    validationTarget.push(`Training similarity < ${picker.maximum_similarity.toFixed(2)}`);
   }
   const laterWindow = activeStudy?.independent_review ? 'Independent test' : 'Historical review';
 
@@ -286,10 +296,11 @@ export function Pipeline() {
           </div>
           {stage.id !== 'review' ? <CallTrace study={activeStudy} stage={stage.id} /> : (
             <div className="pipeline-review-detail">
-              <h3>Retention gate</h3>
+              <h3>{activeStudy?.maximum_similarity != null ? 'Alpha101 admission' : 'Historical review'}</h3>
               <p>{activeStudy
-                ? `Later RankIC must stay positive and retain at least ${Math.round(activeStudy.minimum_retention * 100)}% of positive validation RankIC.`
-                : 'Later RankIC is compared with positive validation RankIC to detect severe decay.'}</p>
+                ? (activeStudy.maximum_similarity != null ? ALPHA101_ADMISSION_TEXT :
+                  `The archived review compares later RankIC with ${Math.round(activeStudy.minimum_retention * 100)}% of positive validation RankIC.`)
+                : ALPHA101_ADMISSION_TEXT}</p>
               {candidate?.reason && <p><strong>Recorded decision.</strong> {candidate.reason}</p>}
               {activeStudy?.reviewed && !activeStudy.independent_review && (
                 <p>This historical review was used for research assessment. An independent final test is still outstanding.</p>
@@ -482,14 +493,18 @@ function Performance({ study, candidate, laterWindow }: { study: PipelineStudy; 
       </div>}
       <div className={`pipeline-verdict ${candidate.decision}`}>
         <strong>{DECISION_LABEL[candidate.decision]}</strong>
-        <p>
+        {study.maximum_similarity != null ? <>
+          <p>Validation percentile {candidate.benchmark_percentile?.toFixed(2) ?? '—'}
+            {' · '}Maximum training similarity {number(candidate.maximum_training_similarity)}</p>
+          {candidate.reason && <p>{candidate.reason}</p>}
+        </> : <p>
           {candidate.validation_passed === true ? 'Validation gates passed. ' :
             candidate.validation_passed === false ? 'Validation gates did not pass. ' : ''}
           {candidate.reason ?? (candidate.decision === 'pending_review' ? 'The frozen candidate is awaiting a complete later review.' :
             candidate.decision === 'admitted' ? 'The candidate cleared the frozen review and retention gates.' :
             candidate.decision === 'review_passed' ? 'The candidate cleared the later-window review.' :
             'The study did not select this candidate for later review.')}
-        </p>
+        </p>}
         {rankIcChange != null && <span>Change from validation {rankIcChange > 0 ? '+' : ''}{number(rankIcChange)}</span>}
         {candidate.factor_id && <a className="pipeline-report-link" href={`?view=factors&factor=${encodeURIComponent(candidate.factor_id)}`}>
           Open Factor Report

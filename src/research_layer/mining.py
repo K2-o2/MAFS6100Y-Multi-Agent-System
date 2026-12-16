@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .discovery.policy import DEFAULT_DISCOVERY_MODEL, glm_discovery_limits
 from .discovery.study_records import STUDIES_ROOT
+from .factor_admission import ALPHA101_ADMISSION_RULE, full_alpha101
 from .factors import DEFAULT_PATH
 from .hkust import hkust_from_env
 
@@ -37,7 +38,7 @@ class Campaign(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Name
     data_root: Path
-    review_data_root: Path
+    review_data_root: Path | None = None
     parallelism: int = Field(default=2, ge=1, le=8)
     memory: list[Path] = Field(default_factory=list)
     lanes: list[Lane] = Field(min_length=1)
@@ -145,7 +146,8 @@ def _run_lane(
         _status(job, metadata, "running")
         history = [row for root in plan.memory for row in Memory(root).records()]
         release = asyncio.run(_develop(plan, lane, study, history))
-        if release["candidates"]:
+        rule = release.get("study_context", {}).get("admission_rule")
+        if release["candidates"] and rule != ALPHA101_ADMISSION_RULE:
             _status(job, metadata, "reviewing")
             final_test(plan.review_data_root, lane.benchmark, study)
         summary = admit(study, library)
@@ -168,9 +170,8 @@ def supervise(plan: Campaign, root: Path, library: Path) -> dict:
 
     if len({lane.name for lane in plan.lanes}) != len(plan.lanes):
         raise ValueError("lane names must be unique")
-    for directory in (plan.data_root, plan.review_data_root):
-        if not directory.is_dir():
-            raise ValueError(f"missing market data directory: {directory}")
+    if not plan.data_root.is_dir():
+        raise ValueError(f"missing market data directory: {plan.data_root}")
     if any(not (directory / "discovery.sqlite3").is_file() for directory in plan.memory):
         raise ValueError("prior discovery memory is missing")
     jobs = root.parent / "jobs"
@@ -182,18 +183,26 @@ def supervise(plan: Campaign, root: Path, library: Path) -> dict:
         study, job = root / identity, jobs / f"{identity}.json"
         if study.exists() or job.exists():
             raise ValueError(f"study already exists: {identity}")
-        _, policy = load_benchmark(lane.benchmark)
+        benchmark, policy = load_benchmark(lane.benchmark)
+        numeric = full_alpha101(benchmark)
         floor = lane.reviewed_rank_ic_floor
-        if floor is not None and (
-            not lane.training_shortlist or policy.min_rank_ic != floor or policy.min_percentile < 50
-        ):
-            raise ValueError(
-                "reviewed admission requires a fixed shortlist and matching rank gates"
-            )
-        if (policy.min_rank_ic or 0) < (
-            floor if floor is not None else MIN_VALIDATION_RANK_IC
-        ) or not policy.require_positive_net_return:
-            raise ValueError("each lane must freeze RankIC and positive net return gates")
+        if not numeric:
+            if plan.review_data_root is None or not plan.review_data_root.is_dir():
+                raise ValueError(f"missing review market data directory: {plan.review_data_root}")
+            if floor is not None and (
+                not lane.training_shortlist
+                or policy.min_rank_ic != floor
+                or policy.min_percentile < 50
+            ):
+                raise ValueError(
+                    "reviewed admission requires a fixed shortlist and matching rank gates"
+                )
+            if (policy.min_rank_ic or 0) < (
+                floor if floor is not None else MIN_VALIDATION_RANK_IC
+            ) or not policy.require_positive_net_return:
+                raise ValueError(
+                    "each legacy lane must freeze RankIC and positive net return gates"
+                )
         _shortlist(lane, policy)
         queued.append(
             (
@@ -207,8 +216,8 @@ def supervise(plan: Campaign, root: Path, library: Path) -> dict:
                     "theme": lane.theme,
                     "model": DEFAULT_DISCOVERY_MODEL,
                     "horizon": policy.horizon,
-                    "target": policy.min_rank_ic,
-                    "reviewed_rank_ic_floor": floor,
+                    "target": None if numeric else policy.min_rank_ic,
+                    "reviewed_rank_ic_floor": None if numeric else floor,
                     "max_calls": lane.max_calls,
                     "max_tokens": lane.max_tokens,
                 },

@@ -3,6 +3,7 @@ import type { Data, Layout } from 'plotly.js';
 import { Chart } from './Chart';
 import { InlineDebate } from './InlineDebate';
 import { listFactors, removeFactor } from './api';
+import { ALPHA101_ADMISSION_TEXT } from './alpha101Admission';
 import type { FactorEntry } from './types';
 
 const QUANTILE_STOPS = ['#50759a', '#348c8d', '#72935c', '#b79449', '#b66955'];
@@ -107,7 +108,10 @@ function FactorReport({
   );
   const diagnostics = factor.diagnostics;
   const mined = factor.provenance?.engine === 'discovery-c6-c7';
-  const studyLink = `?view=pipeline&study=${encodeURIComponent(factor.run_id)}`;
+  const admission = factor.provenance?.alpha101_admission;
+  const studyLink = `?${new URLSearchParams({
+    view: 'pipeline', study: factor.run_id, candidate: factor.plan_id,
+  })}`;
   const windowLabel = (label: string) => mined && label === 'decay'
     ? (factor.provenance.independent_final_test ? 'Independent test' : 'Historical review')
     : (WINDOW_LABEL[label] ?? label);
@@ -337,6 +341,15 @@ function FactorReport({
       <pre className="formula">
         <code>{factor.expression}</code>
       </pre>
+
+      <div className="factor-admission-summary">
+        {admission ? <>
+          <strong>Admitted under the Alpha101 rule</strong>
+          <span>Validation percentile {num(admission.validation_percentile, 2)}
+            {' · '}{admission.baselines_beaten} / {admission.baseline_count} baselines beaten
+            {' · '}Maximum training similarity {num(admission.maximum_training_similarity, 4)}</span>
+        </> : <span>Earlier admission record</span>}
+      </div>
 
       <div className="factor-tabs">
         <button
@@ -641,7 +654,13 @@ export function Factors({ onOpenRun }: { onOpenRun?: (runId: string) => void }) 
   useEffect(() => {
     listFactors()
       .then((data) => {
-        const ordered = [...data.factors].sort((a, b) => b.created.localeCompare(a.created));
+        const ordered = [...data.factors].sort((a, b) => {
+          const first = a.provenance?.alpha101_admission;
+          const second = b.provenance?.alpha101_admission;
+          return Number(!!second) - Number(!!first)
+            || (second?.validation_percentile ?? 0) - (first?.validation_percentile ?? 0)
+            || b.created.localeCompare(a.created);
+        });
         setFactors(ordered);
         setSelected((current) => current ?? ordered[0]?.factor_id ?? null);
       })
@@ -662,6 +681,7 @@ export function Factors({ onOpenRun }: { onOpenRun?: (runId: string) => void }) 
   };
 
   const current = factors.find((factor) => factor.factor_id === selected) ?? factors[0];
+  const admitted = factors.filter((factor) => factor.provenance?.alpha101_admission).length;
   return (
     <div className="content content-wide">
       {error && <div className="alert error">{error}</div>}
@@ -676,6 +696,10 @@ export function Factors({ onOpenRun }: { onOpenRun?: (runId: string) => void }) 
               {collapsed ? 'show list' : 'hide list'}
             </button>
           </div>
+        </div>
+        <div className="factor-admission-summary">
+          <strong>Alpha101 admission · {admitted} factors</strong>
+          <span>{ALPHA101_ADMISSION_TEXT}</span>
         </div>
       </div>
       {factors.length === 0 ? (
@@ -697,6 +721,11 @@ export function Factors({ onOpenRun }: { onOpenRun?: (runId: string) => void }) 
                 <div className="factor-row-meta">
                   IC {num(factor.metrics.rank_ic, 3)} · ICIR {num(factor.metrics.ic_ir, 2)} · H
                   {factor.horizon_days}
+                </div>
+                <div className="factor-row-meta">
+                  {factor.provenance?.alpha101_admission
+                    ? `Percentile ${num(factor.provenance.alpha101_admission.validation_percentile, 2)} · Similarity ${num(factor.provenance.alpha101_admission.maximum_training_similarity, 4)}`
+                    : 'Earlier admission'}
                 </div>
               </button>
             ))}

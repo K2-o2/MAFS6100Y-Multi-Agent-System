@@ -13,11 +13,12 @@ point is `research discovery`; its policy is separate from the legacy 0.05/0.03 
 - Five trading-day open-to-open labels, lag one, five-day rebalancing. History windows may differ.
 - Top/bottom 10% of eligible stocks, each leg 10% NAV; existing net-delta ledger; 1 bps one-way fee.
 - Direction is chosen once from training mean RankIC, including for baselines and ablations.
-- Current v2 development performance gate: validation benchmark percentile >= 50. There is no
-  absolute RankIC floor or positive-net-return gate. RankIC still drives ranking/percentiles;
-  cost-adjusted returns are still calculated at 1 bps and displayed, even when negative.
-- The selected v2 training maximum similarity is strictly below 0.70. Archived v1 studies keep
-  RankIC >= 0.01, percentile >= 60, net return > 0 and their own frozen similarity threshold.
+- Current admission with the full 101-factor benchmark requires validation RankIC at or above
+  benchmark percentile 50 and maximum comparable training similarity strictly below 0.60.
+  Cost-adjusted returns, ablation evidence, C1 decisions and later-window scores are reported
+  as research evidence.
+- Historical study policies remain in their frozen manifests. The full Alpha101 admission
+  evaluates every measured version, including versions outside the C1 selection.
 - Novelty is a hard condition, using only training mean absolute daily Spearman correlations.
   Compare with all comparable Alpha101 baselines and prior development candidates. Undefined or
   inadequately covered comparisons cannot be declared low similarity. Structural AST identity
@@ -36,8 +37,8 @@ The configuration template keeps the similarity limit **null** until an explicit
 frozen. For the existing data, the user explicitly selected 0.70 and it is registered in
 `artifacts/alpha101-benchmark-20261118-relative-v2/policy.json`. No existing freeze was overwritten.
 
-See [v2 admission rules and retrospective comparison](ALPHA101_ADMISSION_V2.md). Current v2
-qualification denotes relative-benchmark performance and independence, not profitability.
+Run `research mining admit --study STUDY_PATH` to register qualifying versions from a completed
+full Alpha101 study in the Factor Library. [Historical v2 policy](ALPHA101_ADMISSION_V2.md).
 
 ## Absolute RankIC discovery
 

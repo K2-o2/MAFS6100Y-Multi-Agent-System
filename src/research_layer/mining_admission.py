@@ -1,8 +1,9 @@
-"""Promote reviewed discovery candidates into the existing Factor Report template."""
+"""Promote measured discovery candidates into the Factor Library."""
 
 from __future__ import annotations
 
 import json
+import zipfile
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,10 +12,19 @@ from statistics import mean
 from execution_layer.protocol import digest
 
 from . import factors
-from .discovery.evaluation import quality, write_json
+from .discovery.evaluation import file_sha256, percentile, quality, write_json
 from .discovery.policy import DiscoveryPolicy
-from .discovery.study_records import IDENTIFIER, reviewed_candidates, window_metrics
-from .factor_admission import decay_reason, finite_number
+from .discovery.study_records import IDENTIFIER, read_record, reviewed_candidates, window_metrics
+from .factor_admission import (
+    ALPHA101_ADMISSION_RULE,
+    ALPHA101_MAX_SIMILARITY,
+    ALPHA101_MIN_PERCENTILE,
+    alpha101_checks,
+    decay_reason,
+    finite_number,
+    full_alpha101,
+    maximum_training_similarity,
+)
 
 MAX_EXPRESSION_CHARS = 429
 MIN_VALIDATION_RANK_IC = 0.05
@@ -97,7 +107,9 @@ def _diagnostics(path: Path) -> dict:
     }
 
 
-def _entry(study: Path, release: dict, row: dict, later: dict, report: dict) -> dict:
+def _entry(
+    study: Path, release: dict, row: dict, later: dict, report: dict, *, alpha101=None
+) -> dict:
     policy = release["policy"]
     candidate = row["candidate_id"]
     horizon = policy["horizon"]
@@ -109,12 +121,14 @@ def _entry(study: Path, release: dict, row: dict, later: dict, report: dict) -> 
         ("decay", later, "test"),
     ):
         metrics = window_metrics(source, phase)
+        if not metrics:
+            continue
         windows[label] = {
             "window": policy[phase],
-            "rank_ic": metrics["rank_ic"],
-            "ic_ir": metrics["ic_ir"],
-            "net_return": metrics["net_return"],
-            "signal_dates": metrics["ic_observations"],
+            "rank_ic": metrics.get("rank_ic"),
+            "ic_ir": metrics.get("ic_ir"),
+            "net_return": metrics.get("net_return"),
+            "signal_dates": metrics.get("ic_observations"),
         }
         yearly.extend(
             {"year": int(year), "ic": value, "window": label}
@@ -145,7 +159,7 @@ def _entry(study: Path, release: dict, row: dict, later: dict, report: dict) -> 
         "status": "promising",
         "notes": row.get("mechanism", ""),
         "created": datetime.now(UTC).isoformat(),
-        "validation": "reviewed",
+        "validation": "benchmark-qualified" if alpha101 else "reviewed",
         "windows": windows,
         "metrics": {
             **{
@@ -160,12 +174,12 @@ def _entry(study: Path, release: dict, row: dict, later: dict, report: dict) -> 
                     "turnover",
                 )
             },
-            "signal_dates": validation["ic_observations"],
+            "signal_dates": validation.get("ic_observations"),
         },
         "yearly_rank_ic": validation.get("annual_rank_ic", {}),
         "yearly_history": yearly,
         "quantile_mean_returns": None,
-        "diagnostics": _diagnostics(validation_ledger),
+        **({"diagnostics": _diagnostics(validation_ledger)} if validation_ledger.is_file() else {}),
         "provenance": {
             "engine": "discovery-c6-c7",
             "validation": policy["validation"],
@@ -175,19 +189,94 @@ def _entry(study: Path, release: dict, row: dict, later: dict, report: dict) -> 
             "reviewed_rank_ic_floor": release.get("study_context", {}).get(
                 "reviewed_rank_ic_floor"
             ),
-            "later_window": report["test_period"],
-            "later_snapshot_id": later["snapshot_id"],
+            **(
+                {"later_window": report["test_period"], "later_snapshot_id": later["snapshot_id"]}
+                if later
+                else {}
+            ),
+            **({"alpha101_admission": alpha101} if alpha101 else {}),
             "independent_final_test": report.get("study_context", {}).get(
                 "independent_final_test", False
             ),
             "cost_bps": policy["cost_bps"],
             "signal_lag": policy["signal_lag"],
-            "control_expression": row["control_expression"],
+            "control_expression": row.get("control_expression"),
             "control_validation_rank_ic": window_metrics(row.get("ablation", {}), "validation").get(
                 "rank_ic"
             ),
         },
     }
+
+
+def _admit_alpha101(study, library, release, benchmark, reviews, report):
+    if (
+        file_sha256(study / "benchmark.json") != release.get("benchmark_sha256")
+        or benchmark["benchmark_id"] != release["benchmark_id"]
+    ):
+        raise ValueError("benchmark does not match the frozen release")
+
+    # The evidence archive also covers measured versions that the chair did not retain.
+    with zipfile.ZipFile(study / "research-evidence.zip") as archive:
+        hashes = json.loads(archive.read("manifest.json"))
+    baselines = [
+        window_metrics(row, "validation").get("rank_ic")
+        for row in benchmark["rows"]
+        if row["status"] == "included"
+    ]
+    admitted, withheld = [], []
+    for path in sorted((study / "results").glob("*.json")):
+        if path.is_symlink() or file_sha256(path) != hashes.get(f"results/{path.name}"):
+            raise ValueError(f"measured candidate evidence changed: {path.name}")
+        row = json.loads(path.read_bytes())
+        key = row["candidate_id"]
+        if key != path.stem or not IDENTIFIER.fullmatch(key):
+            raise ValueError("invalid candidate identifier")
+        score = finite_number(window_metrics(row, "validation").get("rank_ic"))
+        if score is None:
+            continue
+        if (
+            row.get("snapshot_id") != release["snapshot_id"]
+            or row.get("benchmark_id") != release["benchmark_id"]
+            or row.get("direction") not in (-1, 1)
+        ):
+            raise ValueError("candidate data or direction does not match the frozen study")
+        position = percentile(score, baselines)
+        maximum = maximum_training_similarity(row.get("similarity", {}))
+        gate = alpha101_checks(position, maximum)
+        if not gate["passed"]:
+            reason = (
+                f"Validation RankIC percentile must reach {ALPHA101_MIN_PERCENTILE:g}."
+                if not gate["checks"]["percentile"]
+                else (
+                    f"Maximum comparable training similarity must be below "
+                    f"{ALPHA101_MAX_SIMILARITY:.2f}."
+                )
+            )
+            withheld.append({"candidate_id": key, "reason": reason})
+            continue
+        evidence = {
+            "validation_percentile": position,
+            "maximum_training_similarity": maximum,
+            "baseline_count": len(baselines),
+            "baselines_beaten": sum(score > baseline for baseline in baselines),
+        }
+        later = reviews.get(key, {})
+        if later and (
+            later["expression"] != row["expression"] or later["direction"] != row["direction"]
+        ):
+            raise ValueError("later review does not match the measured factor")
+        entry = _entry(study, release, row, later, report, alpha101=evidence)
+        factors.compile_entry(entry)
+        saved, _ = factors.add(library, entry, keep_existing=True)
+        admitted.append({"candidate_id": key, "factor_id": saved["factor_id"]})
+    result = {
+        "freeze_id": release["freeze_id"],
+        "rule": ALPHA101_ADMISSION_RULE,
+        "admitted": admitted,
+        "withheld": withheld,
+    }
+    write_json(study / "admission.json", result)
+    return result
 
 
 def admit(study: Path, library: Path) -> dict:
@@ -197,6 +286,9 @@ def admit(study: Path, library: Path) -> dict:
     if freeze_id != "release-" + digest({k: v for k, v in release.items() if k != "freeze_id"}):
         raise ValueError("release integrity check failed")
     report, reviews = reviewed_candidates(study, release)
+    benchmark = read_record(study, "benchmark.json")
+    if full_alpha101(benchmark):
+        return _admit_alpha101(study, library, release, benchmark, reviews, report)
     if release["candidates"] and not report:
         raise ValueError("complete the frozen later-window review before admission")
     if report and report.get("test_period") != release["policy"]["test"]:

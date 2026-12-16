@@ -50,6 +50,7 @@ export const number = (n: number | null | undefined, digits = 5) =>
 export const percent = (n: number | null | undefined) =>
   n == null || !Number.isFinite(n) ? '—' : `${(100 * n).toFixed(2)}%`;
 export function admissionLabel(r: Factor) {
+  if (r.library_factor_id) return 'Admitted · Alpha101';
   if (r.development_status === 'development_selected') return 'Development selected';
   if (r.retrospective_screen?.numeric_eligible) return 'Retrospective screen only';
   if (r.original_result_status === 'redundant') return 'Not selected · similarity';

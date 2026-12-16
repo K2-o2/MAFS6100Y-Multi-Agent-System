@@ -1,10 +1,12 @@
+import json
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from execution_layer.protocol import digest
 from research_layer import factors
-from research_layer.discovery.evaluation import write_json
+from research_layer.discovery.evaluation import file_sha256, write_json
 from research_layer.discovery.pipeline_web import list_studies, study_detail
 from research_layer.discovery.policy import DiscoveryPolicy
 from research_layer.discovery.study import screen_shortlist
@@ -159,6 +161,60 @@ def test_admit_generates_existing_factor_report_with_audit_and_is_idempotent(tmp
     projected = study_detail(tmp_path, study.name)["candidates"][0]
     assert projected["decision"] == "admitted"
     assert projected["factor_id"] == saved["factor_id"]
+
+
+def test_full_alpha101_admits_unretained_versions_using_only_two_thresholds(tmp_path):
+    study = release_study(tmp_path)
+    library = tmp_path / "factors.json"
+    release = json.loads((study / "release.json").read_bytes())
+    release.pop("freeze_id")
+    candidate = release["candidates"].pop()
+    benchmark = {
+        "benchmark_id": release["benchmark_id"],
+        "rows": [
+            {
+                "factor_id": f"alpha{i:03}",
+                "status": "included",
+                "metrics": {"validation": {"rank_ic": i / 10_000}},
+            }
+            for i in range(1, 102)
+        ],
+    }
+    write_json(study / "benchmark.json", benchmark)
+    release["benchmark_sha256"] = file_sha256(study / "benchmark.json")
+    write_json(study / "release.json", {**release, "freeze_id": "release-" + digest(release)})
+    hashes = {}
+    for index, (score, similarity) in enumerate(
+        [(0.0051, 0.5999), (0.0051, 0.60), (0.0050, 0.20)], 1
+    ):
+        key = f"b1-c{index}-r1"
+        row = {
+            **candidate,
+            "candidate_id": key,
+            "expression": f"rank(close+{index})",
+            "benchmark_id": release["benchmark_id"],
+            "snapshot_id": release["snapshot_id"],
+            "quality": {"passed": False},
+            "metrics": {"validation": {"rank_ic": score, "net_return": -0.02, "comparable": False}},
+            "similarity": {"alpha001": {"value": similarity, "comparable": True}},
+        }
+        filename = f"results/{key}.json"
+        write_json(study / filename, row)
+        hashes[filename] = file_sha256(study / filename)
+    with zipfile.ZipFile(study / "research-evidence.zip", "w") as archive:
+        archive.writestr("manifest.json", json.dumps(hashes))
+
+    result = admit(study, library)
+    assert [row["candidate_id"] for row in result["admitted"]] == ["b1-c1-r1"]
+    assert len(result["withheld"]) == 2
+    saved = factors.load(library)["factors"][0]
+    assert saved["metrics"]["net_return"] == -0.02
+    assert saved["provenance"]["alpha101_admission"]["validation_percentile"] == 50.0
+    assert "decay" not in saved["windows"]
+    assert admit(study, library) == result
+    projected = study_detail(tmp_path, study.name, library)
+    assert projected["candidates"][0]["decision"] == "admitted"
+    assert projected["batch_progress"]["qualified"] == 1
 
 
 @pytest.mark.parametrize(

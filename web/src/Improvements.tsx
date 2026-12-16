@@ -1,5 +1,22 @@
 const IMPROVEMENTS = [
   {
+    id: 'alpha101-admission',
+    roles: 'C7 · C8',
+    title: 'Use two thresholds for Alpha101 admission',
+    purpose: 'Compare each measured candidate with the 101-factor benchmark and its training references.',
+    steps: [
+      {
+        label: 'Validation RankIC · 50th percentile or higher',
+        text: 'Rank the candidate’s validation RankIC within the frozen Alpha101 benchmark.',
+      },
+      {
+        label: 'Maximum training similarity · below 0.60',
+        text: 'Use the largest measured similarity among comparable training references.',
+      },
+    ],
+    evidence: 'Factors shows the percentile, baselines beaten and maximum training similarity in each Alpha101 admission record.',
+  },
+  {
     id: 'validation-diagnostics',
     roles: 'C2 · C5 · C7',
     title: 'See where each candidate works',

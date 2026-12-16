@@ -10,6 +10,14 @@ from pathlib import Path
 import numpy as np
 
 from execution_layer.protocol import digest
+from research_layer.factor_admission import (
+    ALPHA101_ADMISSION_RULE,
+    ALPHA101_MAX_SIMILARITY,
+    ALPHA101_MIN_PERCENTILE,
+    alpha101_checks,
+    full_alpha101,
+    maximum_training_similarity,
+)
 from research_layer.runtime import (
     AgentRuntime,
     AuditLog,
@@ -53,7 +61,7 @@ from .memory import Memory, research_feedback, retrieve
 from .policy import CAPABILITIES, OHLC4_FLAT_ZERO, OHLC4_PROFILES, DiscoveryPolicy
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
-ORCHESTRATION_VERSION = "discovery-routing-v6"
+ORCHESTRATION_VERSION = "discovery-routing-v7"
 
 
 def load_benchmark(root, *, require_threshold=True):
@@ -135,6 +143,49 @@ def select_batch(candidates, accepted, load_signal, train_mask, policy):
     return chosen, decisions
 
 
+def record_paired_evidence(row, registration, proposal, values, control_values, evaluator):
+    key = row["candidate_id"]
+    control = row["ablation"]
+    direction = registration["direction"] or row["direction"]
+    row["paired_rank_ic"] = {
+        **registration,
+        "direction": direction,
+        "primary_strategy_direction": row["direction"],
+        "control_strategy_direction": control["direction"],
+        **{
+            phase: evaluator.paired_rank_ic(
+                values, control_values, direction=direction, phase=phase
+            )
+            for phase in ("train", "validation")
+        },
+    }
+    row["paired_portfolio"] = compare_validation_portfolios(
+        evaluator, (row, values), (control, control_values), direction=direction, identity=key
+    )
+    effects = {}
+    for phase in ("train", "validation"):
+        effects[phase] = {}
+        for metric in ("rank_ic", "net_return", "turnover"):
+            primary = row["metrics"][phase].get(metric)
+            ablation = control["metrics"][phase].get(metric)
+            effects[phase][metric] = (
+                primary - ablation if primary is not None and ablation is not None else None
+            )
+    row["experience"] = {
+        "context": {
+            "snapshot_id": row["snapshot_id"],
+            "horizon": evaluator.policy.horizon,
+            "cost_bps": evaluator.policy.cost_bps,
+        },
+        "problem": proposal.expected_improvement,
+        "intervention": proposal.change_rationale,
+        "evidence_run_ids": [key, key + "-control"],
+        "confidence": "single_paired_comparison",
+        "limitations": ["Descriptive comparison; not a causal mechanism test."],
+        "effects": effects,
+    }
+
+
 def screen_shortlist(
     shortlist,
     evaluator,
@@ -144,6 +195,7 @@ def screen_shortlist(
     *,
     validation_baselines=None,
     optional_similarity_refs=frozenset(),
+    alpha101=False,
 ):
     """Measure the fixed primary signals before spending model calls on their designs."""
     selected, decisions = [], []
@@ -159,7 +211,7 @@ def screen_shortlist(
                 train_coverage=train.get("coverage"),
                 train_observations=train.get("ic_observations"),
             )
-            if score is None or not train["comparable"]:
+            if score is None or (not alpha101 and not train["comparable"]):
                 row["reason"] = "Training coverage or finite RankIC observations are insufficient."
                 decisions.append(row)
                 continue
@@ -170,7 +222,7 @@ def screen_shortlist(
                 validation_coverage=validation.get("coverage"),
                 validation_observations=validation.get("ic_observations"),
             )
-            if validation["comparable"] and rank_ic is not None:
+            if rank_ic is not None and (alpha101 or validation["comparable"]):
                 row["status"] = "metric_rejected"
                 rank_passed = policy.min_rank_ic is None or rank_ic >= policy.min_rank_ic
                 position = (
@@ -282,6 +334,21 @@ async def _run_study(
     if output.exists():
         raise ValueError("use a new study directory; archived attempts are immutable")
     b, p = load_benchmark(benchmark_root)
+    alpha101 = full_alpha101(b)
+    screening_policy = (
+        p.model_copy(
+            update={
+                "version": "alpha101-discovery-v2",
+                "min_percentile": ALPHA101_MIN_PERCENTILE,
+                "similarity_limit": ALPHA101_MAX_SIMILARITY,
+                "min_rank_ic": None,
+                "require_positive_net_return": False,
+                "require_rank_ic_coverage": False,
+            }
+        )
+        if alpha101
+        else p
+    )
     # External memories need a dated development scope; an unknown scope is not evidence.
     initial_history = tuple(
         r
@@ -304,6 +371,7 @@ async def _run_study(
         "schedule": {"batches": batches, "candidates_per_batch": candidates_per_batch},
         "pilot": pilot,
         "study_id": (study_context or {}).get("study_id", output.name),
+        **({"admission_rule": ALPHA101_ADMISSION_RULE} if alpha101 else {}),
         **({"independent_candidates_per_batch": independent_per_batch} if proposal_quota else {}),
         **({"training_shortlist_hash": digest(training_shortlist)} if training_shortlist else {}),
         **(
@@ -351,6 +419,7 @@ async def _run_study(
         package / "agents.py",
         package / "runtime.py",
         package / "hkust.py",
+        package / "factor_admission.py",
         package.parent / "execution_layer/backtest.py",
         package.parent / "execution_layer/data.py",
     ]
@@ -391,7 +460,8 @@ async def _run_study(
     if b.get("data_profile") != OHLC4_FLAT_ZERO:
         operators.discard("correlation_flat_zero")
     base = {
-        "policy": p.model_dump(mode="json"),
+        "policy": screening_policy.model_dump(mode="json"),
+        **({"admission_rule": study_context["admission_rule"]} if alpha101 else {}),
         "capabilities": CAPABILITIES,
         "operators": sorted(operators),
         "execution_profile": "benchmark-discovery",
@@ -420,7 +490,9 @@ async def _run_study(
         if r["status"] == "included"
     }
     optional_similarity_refs = (
-        frozenset(reference_signals) if not p.require_rank_ic_coverage else frozenset()
+        frozenset(reference_signals)
+        if not screening_policy.require_rank_ic_coverage
+        else frozenset()
     )
     reference_ranks = {}
     for name in reference_signals:
@@ -640,7 +712,7 @@ async def _run_study(
                 try:
                     values = evaluator.signal(proposal.expression)
                     observation = observe_training_duplicates(
-                        values, reference_signals, train_mask, p
+                        values, reference_signals, train_mask, screening_policy
                     )
                 except (ValueError, ArithmeticError):
                     observation = {"status": "needs_full_check"}
@@ -765,13 +837,20 @@ async def _run_study(
                         row.update(status="insufficient", unsupported=unsupported)
                     else:
                         measured_designs.add(design_pair)
+                        rank_only = {"allow_rank_only": True} if alpha101 else {}
                         result, values = evaluator.assess(
-                            proposal.expression, identity=key, values=values
+                            proposal.expression, identity=key, values=values, **rank_only
                         )
-                        ablation, control_values = evaluator.assess(
-                            proposal.control_expression, identity=key + "-control"
-                        )
-                        completed_pairs += 1
+                        ablation, control_values = {}, None
+                        try:
+                            ablation, control_values = evaluator.assess(
+                                proposal.control_expression, identity=key + "-control", **rank_only
+                            )
+                            completed_pairs += 1
+                        except (ValueError, ArithmeticError) as exc:
+                            if not alpha101:
+                                raise
+                            row["control_error"] = str(exc)
                         np.save(output / (key + ".npy"), values, allow_pickle=False)
                         candidate_rank = ranks(values[train_mask]) if reference_ranks else None
                         relations = {
@@ -792,7 +871,6 @@ async def _run_study(
                             else name in optional_similarity_refs
                             for name, v in relations.items()
                         )
-                        observation["full_novelty_passed"] = novelty
                         position = percentile(
                             result["metrics"]["validation"]["rank_ic"], validation_baselines
                         )
@@ -802,12 +880,19 @@ async def _run_study(
                                 relations[k]["value"] if relations[k]["value"] is not None else -1
                             ),
                         )
-                        flags = quality(result["metrics"]["validation"], position, p)
-                        comparable = all(
-                            metrics["comparable"]
-                            for report in (result, ablation)
-                            for metrics in report["metrics"].values()
-                        )
+                        if alpha101:
+                            maximum = maximum_training_similarity(relations)
+                            flags = alpha101_checks(position, maximum)
+                            novelty = flags["checks"]["training_similarity"]
+                            comparable = position is not None and maximum is not None
+                        else:
+                            flags = quality(result["metrics"]["validation"], position, p)
+                            comparable = all(
+                                metrics["comparable"]
+                                for report in (result, ablation)
+                                for metrics in report["metrics"].values()
+                            )
+                        observation["full_novelty_passed"] = novelty
                         row.update(
                             **{k: v for k, v in result.items() if k != "expression"},
                             signal_file=key + ".npy",
@@ -838,53 +923,20 @@ async def _run_study(
                                 "nearest_training_similarity": relations[nearest],
                             },
                         )
-                        direction = registration["direction"] or result["direction"]
-                        row["paired_rank_ic"] = {
-                            **registration,
-                            "direction": direction,
-                            "primary_strategy_direction": result["direction"],
-                            "control_strategy_direction": ablation["direction"],
-                            **{
-                                phase: evaluator.paired_rank_ic(
-                                    values, control_values, direction=direction, phase=phase
-                                )
-                                for phase in ("train", "validation")
-                            },
-                        }
-                        row["paired_portfolio"] = compare_validation_portfolios(
-                            evaluator,
-                            (result, values),
-                            (ablation, control_values),
-                            direction=direction,
-                            identity=key,
-                        )
-                        row["experience"] = {
-                            "context": {
-                                "snapshot_id": row["snapshot_id"],
-                                "horizon": p.horizon,
-                                "cost_bps": p.cost_bps,
-                            },
-                            "problem": proposal.expected_improvement,
-                            "intervention": proposal.change_rationale,
-                            "evidence_run_ids": [key, key + "-control"],
-                            "confidence": "single_paired_comparison",
-                            "limitations": ["Descriptive comparison; not a causal mechanism test."],
-                            "effects": {
-                                phase: {
-                                    name: (
-                                        row["metrics"][phase][name]
-                                        - ablation["metrics"][phase][name]
-                                    )
-                                    if row["metrics"][phase][name] is not None
-                                    and ablation["metrics"][phase][name] is not None
-                                    else None
-                                    for name in ("rank_ic", "net_return", "turnover")
-                                }
-                                for phase in ("train", "validation")
-                            },
-                        }
+                        if control_values is not None and result["direction"] in (-1, 1):
+                            record_paired_evidence(
+                                row,
+                                registration,
+                                proposal,
+                                values,
+                                control_values,
+                                evaluator,
+                            )
                 except (ValueError, ArithmeticError) as exc:
-                    row.update(status="technical_failure", error=str(exc))
+                    if alpha101 and row.get("metrics"):
+                        row["paired_diagnostics_error"] = str(exc)
+                    else:
+                        row.update(status="technical_failure", error=str(exc))
                 if row.get("direction") in (-1, 1) and row["status"] != "technical_failure":
                     try:
                         row["candidate_diagnostics"] = candidate_diagnostics(
@@ -946,11 +998,12 @@ async def _run_study(
             training_shortlist, decisions = screen_shortlist(
                 training_shortlist,
                 evaluator,
-                p,
+                screening_policy,
                 reference_signals,
                 reference_ranks,
                 validation_baselines=validation_baselines,
                 optional_similarity_refs=optional_similarity_refs,
+                alpha101=alpha101,
             )
             write_json(output / "prescreen.json", decisions)
             batches = (len(training_shortlist) + candidates_per_batch - 1) // candidates_per_batch
@@ -994,7 +1047,9 @@ async def _run_study(
                 if candidate is not None:
                     retained.append(candidate)
                 slot += 1
-            chosen, decisions = select_batch(retained, accepted, load_signal, train_mask, p)
+            chosen, decisions = select_batch(
+                retained, accepted, load_signal, train_mask, screening_policy
+            )
             for row in chosen:
                 row = {**row, "status": "development_candidate"}
                 accepted.append(row)

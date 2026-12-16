@@ -3,6 +3,7 @@ import { FactorLeaderboard, type LeaderboardData } from './FactorLeaderboard';
 import { DiscoveryProcess } from './DiscoveryProcess';
 import { HistoricalFactorShowcase } from './HistoricalFactorShowcase';
 import { matchesBenchmark, type BenchmarkFilter } from './discoveryPresentation';
+import { ALPHA101_ADMISSION_TEXT } from './alpha101Admission';
 
 type Metrics = { rank_ic: number | null; net_return: number | null; sharpe: number | null;
   ic_observations?: number; portfolio_error?: string };
@@ -83,6 +84,7 @@ export function Discovery() {
     <h1>WorldQuant101 → original factor research</h1>
     <p className="discovery-lead">Classic formulas supply knowledge and a frozen benchmark. Agents propose mechanisms, challenge new designs, measure paired experiments and carry development experience into the next batch.</p>
     <p>Five-day prediction · Next-open execution · 1 bps one-way cost · Training-frozen direction</p>
+    <p><strong>Current Alpha101 admission</strong> · {ALPHA101_ADMISSION_TEXT}</p>
     <nav className="discovery-page-nav" aria-label="Discovery page sections">
       <a href="#discovery-process">Research process</a><a href="#historical-factors">Historical factors</a>
       <a href="#full-leaderboard">Full leaderboard</a><a href="#benchmark-preparation">Benchmark</a>
@@ -119,7 +121,7 @@ export function Discovery() {
       {allFormulas && <p>Daily coverage and valid RankIC day-rate gates are disabled.
         RankIC rankings use the formulas with finite scores and a training-frozen direction.</p>}
       <PolicySummary policy={suite?.policy} />
-      <p>{suite?.threshold ? `Frozen training similarity limit: ${suite.threshold.similarity_limit}` : 'Similarity threshold awaits training-only calibration review. Candidate generation is locked.'}</p>
+      <p>{suite?.threshold ? `Archived study similarity limit · ${suite.threshold.similarity_limit}` : 'Similarity threshold awaits training-only calibration review. Candidate generation is locked.'}</p>
       {suite?.calibration && <p>Training pair similarities: {Object.entries(suite.calibration.quantiles).map(([q,x]) => `P${Number(q)*100}: ${value(x)}`).join(' · ')}</p>}
       <table><thead><tr><th>Baseline</th><th>Direction</th><th>Train RankIC</th><th>Validation RankIC</th><th>Net return</th>
         {allFormulas && <><th>Validation RankIC days</th><th>Evaluation</th></>}
