@@ -335,6 +335,17 @@ main { margin-left: 218px; }
 .factor-report-title { display: flex; align-items: center; gap: 8px; }
 .factor-report-title h2 { font-size: 17px; color: #2f4d3c; font-weight: 600; }
 .factor-report-sub { margin-top: 4px; font-size: 9px; color: #8b9a8f; text-transform: uppercase; letter-spacing: 0.5px; }
+.factor-admission-summary {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-left: 3px solid #70a388;
+  background: #f0f7f2;
+  color: #365644;
+  font-size: 12px;
+  line-height: 1.45;
+}
 .factor-report-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .factor-report .fmetric { background: #fbfcf9; border: 1px solid #eef2ea; border-radius: 6px; padding: 10px 11px; }
 .factor-report .fmetric span { display: block; font-size: 8px; letter-spacing: 0.6px; text-transform: uppercase; color: #8b9a8f; }

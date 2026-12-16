@@ -11,6 +11,7 @@ export type Comparison = { comparable: boolean; baseline_count: number; beats: n
 export type Factor = { factor_key: string; study_id: string; logical_study_id: string; candidate_id: string;
   theme: string; expression: string; control_expression?: string; mechanism: string;
   direction?: number | null;
+  library_factor_id?: string;
   benchmark_id?: string | null; benchmark_reference_set?: string | null;
   source_factor_ids: string[]; development_status: string; original_result_status: string;
   policy: { version: string; horizon?: number; min_percentile?: number; similarity_limit?: number | null;
@@ -32,6 +33,7 @@ const admitted = (r: Factor) => r.development_status === 'development_selected'
   || r.development_status === 'numeric_eligible' || r.retrospective_screen?.numeric_eligible;
 type StudyState = { status?: string; batch?: number };
 function stage(r: Factor, state?: StudyState) {
+  if (r.library_factor_id) return 'Admitted · Alpha101';
   if (r.development_status === 'development_selected') return `Development selected (${r.policy.version.endsWith('v2') ? 'v2' : 'v1'})`;
   if (r.development_status === 'numeric_eligible') {
     const batch = Number(r.candidate_id.match(/^b(\d+)-/)?.[1] ?? 0);
@@ -56,8 +58,8 @@ export function FactorLeaderboard({ data, studyStates = {} }: {
   const all = data?.rows ?? [];
   const studies = Array.from(new Map(all.map(r => [r.logical_study_id, r.policy.version])).entries());
   const rows = all.filter(r => (scope === 'all' || r.logical_study_id === scope)
-    && (filter === 'all' || (filter === 'selected'
-    ? r.development_status === 'development_selected' : admitted(r)))
+    && (filter === 'all' || (filter === 'library' ? r.library_factor_id : filter === 'selected'
+      ? r.development_status === 'development_selected' : admitted(r)))
     && `${r.candidate_id} ${r.theme} ${r.expression} ${r.study_id}`.toLowerCase().includes(query.toLowerCase()));
   function download() {
     const blob = new Blob([JSON.stringify({ ranking_phase: 'validation', displayed_phase: phase,
@@ -75,6 +77,7 @@ export function FactorLeaderboard({ data, studyStates = {} }: {
         <option value="train">Training</option><option value="validation">Validation</option><option value="test">Test / historical review</option>
       </select></label>
       <label>Admission status<br /><select aria-label="Leaderboard admission filter" value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="library">In the Factor Library</option>
         <option value="eligible">Selected / numeric eligible / retrospective screen</option>
         <option value="selected">Development selected only</option><option value="all">All measured versions</option>
       </select></label>
@@ -102,7 +105,9 @@ export function FactorLeaderboard({ data, studyStates = {} }: {
         const m = r.metrics[phase]; const c = r.comparison[phase];
         return <tr key={r.factor_key}>
           <td style={{ minWidth: 220, maxWidth: 280 }}><strong>{r.candidate_id}</strong><br /><small>{r.theme}</small><br /><small>{r.logical_study_id}</small></td>
-          <td>{stage(r, studyStates[r.study_id])}</td><td>{fmt(m?.rank_ic)}</td><td>{wins(c)}<br /><small>{benchmarkLabel(r)}</small>
+          <td>{r.library_factor_id
+            ? <a href={`?view=factors&factor=${encodeURIComponent(r.library_factor_id)}`}>{stage(r, studyStates[r.study_id])}</a>
+            : stage(r, studyStates[r.study_id])}</td><td>{fmt(m?.rank_ic)}</td><td>{wins(c)}<br /><small>{benchmarkLabel(r)}</small>
             {c?.comparable && <><br /><meter min={0} max={c.baseline_count} value={c.beats ?? 0}
               aria-label={`${r.candidate_id} strictly beats ${c.beats} of ${c.baseline_count} baselines`} /></>}
           </td><td>{fmt(c?.percentile, 2)}</td>

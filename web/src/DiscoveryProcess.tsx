@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Factor } from './FactorLeaderboard';
 import { factorTitle, number } from './discoveryPresentation';
+import { ALPHA101_ADMISSION_TEXT } from './alpha101Admission';
 
 const steps = [
   { role: 'C1', title: 'Set research scope', kind: 'LLM',
@@ -32,7 +33,7 @@ const steps = [
     output: 'Signals, training-frozen direction and main/control daily ledgers. Five-day horizon; next-open execution; 10% NAV per leg; one-way cost of 1 bps.' },
   { role: 'C7', title: 'Score quality & novelty', kind: 'Deterministic tool',
     input: 'Backtest ledgers, comparable Alpha101 results and training-period reference signals.',
-    output: 'IC, RankIC, ICIR, net return, Sharpe, drawdown, turnover, benchmark wins and similarity. Current v2: validation percentile ≥ 50 and training similarity < 0.70; no absolute RankIC or profitability gate.' },
+    output: ALPHA101_ADMISSION_TEXT },
   { role: 'C1', title: 'Decide from evidence', kind: 'LLM + selection rules',
     input: 'Measured metrics, paired-control differences, gate failures and remaining revisions.',
     output: 'Retain, revise or stop. At batch end, eligible candidates are ranked by validation RankIC and checked for redundancy against selected peers.' },

@@ -187,5 +187,5 @@ export type FactorEntry = {
     positive_ratio: number | null;
   };
   windows?: Record<string, { rank_ic: number | null; ic_ir: number | null; net_quantile_spread: number | null; net_return?: number | null; signal_dates: number | null; window: { start: string; end: string } }>;
-  provenance: Record<string, any>;
+  provenance: Record<string, any> & { alpha101_admission?: import('./alpha101Admission').Alpha101Admission };
 };

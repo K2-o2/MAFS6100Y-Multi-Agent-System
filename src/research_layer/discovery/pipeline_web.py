@@ -7,7 +7,19 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ..factor_admission import MIN_RANK_IC_RETENTION, decay_reason, finite_number
+from .. import factors
+from ..factor_admission import (
+    ALPHA101_ADMISSION_RULE,
+    ALPHA101_MAX_SIMILARITY,
+    ALPHA101_MIN_PERCENTILE,
+    MIN_RANK_IC_RETENTION,
+    alpha101_checks,
+    decay_reason,
+    finite_number,
+    full_alpha101,
+    maximum_training_similarity,
+)
+from .leaderboard import comparison
 from .study_records import (
     IDENTIFIER,
     as_object,
@@ -49,7 +61,16 @@ def _period(period: object) -> dict:
     return {key: _date(as_object(period), key) for key in ("start", "end")}
 
 
-def _study(directory: Path, state: dict, policy: dict, reviewed: bool, job: dict) -> dict:
+def _study(
+    directory: Path,
+    state: dict,
+    policy: dict,
+    reviewed: bool,
+    job: dict,
+    *,
+    alpha101=False,
+    admitted_count=None,
+) -> dict:
     stamp = (
         datetime.fromtimestamp((directory / "study.json").stat().st_mtime, UTC).isoformat()
         if state
@@ -68,8 +89,11 @@ def _study(directory: Path, state: dict, policy: dict, reviewed: bool, job: dict
         "status": status,
         "updated_at": max(stamp, _label(job.get("updated_at"), 40) or ""),
         "horizon": finite_number(policy.get("horizon", job.get("horizon"))),
-        "target": finite_number(policy.get("min_rank_ic", job.get("target"))),
-        "min_percentile": finite_number(policy.get("min_percentile")),
+        "target": None if alpha101 else finite_number(policy.get("min_rank_ic", job.get("target"))),
+        "min_percentile": ALPHA101_MIN_PERCENTILE
+        if alpha101
+        else finite_number(policy.get("min_percentile")),
+        "maximum_similarity": ALPHA101_MAX_SIMILARITY if alpha101 else None,
         "prescreen": (
             {"registered": screened, "eligible": eligible}
             if screened is not None and eligible is not None and 0 <= eligible <= screened
@@ -96,7 +120,9 @@ def _study(directory: Path, state: dict, policy: dict, reviewed: bool, job: dict
         "max_calls": finite_number(job.get("max_calls")),
         "max_tokens": finite_number(job.get("max_tokens")),
         "charged_tokens": finite_number(state.get("charged_tokens")),
-        "admitted_count": len(object_rows(job.get("admitted"))),
+        "admitted_count": len(object_rows(job.get("admitted")))
+        if admitted_count is None
+        else admitted_count,
     }
 
 
@@ -105,9 +131,10 @@ def _job(root: Path, study_id: str) -> dict:
     return record if record.get("id") == study_id else {}
 
 
-def list_studies(root: Path) -> dict:
+def list_studies(root: Path, library: Path | None = None) -> dict:
     rows = []
     root = root.resolve()
+    library_entries = factors.load(library)["factors"] if library is not None else []
     ids = {directory.name for directory in study_directories(root)}
     ids.update(
         path.stem
@@ -123,6 +150,13 @@ def list_studies(root: Path) -> dict:
         if not (state or job):
             continue
         report = directory / "final-test/report.json"
+        numeric = any(
+            read_record(directory, name).get(field) == ALPHA101_ADMISSION_RULE
+            for name, field in (
+                ("study-context.json", "admission_rule"),
+                ("admission.json", "rule"),
+            )
+        )
         try:
             rows.append(
                 _study(
@@ -131,13 +165,17 @@ def list_studies(root: Path) -> dict:
                     read_record(directory, "policy.json"),
                     report.resolve() == report and report.is_file(),
                     job,
+                    alpha101=numeric,
+                    admitted_count=sum(row.get("run_id") == identity for row in library_entries)
+                    if library is not None
+                    else None,
                 )
             )
         except FileNotFoundError:
             continue
     rows.sort(key=lambda row: row["updated_at"], reverse=True)
     preferred = next(
-        (row for row in rows if row["status"] in MONITORED),
+        (row for row in rows if row["admitted_count"] or row["status"] in MONITORED),
         next((row for row in rows if row["reviewed"]), rows[0] if rows else None),
     )
     return {"studies": rows, "default_id": preferred["id"] if preferred else None}
@@ -374,7 +412,14 @@ def _candidate_diagnostics(row: dict, supplemental: dict) -> dict | None:
     }
 
 
-def _candidate(row: dict, historical: dict, retained: bool, supplemental: dict) -> dict:
+def _candidate(
+    row: dict,
+    historical: dict,
+    retained: bool,
+    supplemental: dict,
+    *,
+    alpha101_baselines=None,
+) -> dict:
     train, validation, later = (
         _metrics(row, "train"),
         _metrics(row, "validation"),
@@ -393,6 +438,13 @@ def _candidate(row: dict, historical: dict, retained: bool, supplemental: dict) 
     else:
         decision = "not_retained"
     validation_passed = as_object(row.get("quality")).get("passed")
+    position = finite_number(row.get("benchmark_percentile"))
+    maximum = maximum_training_similarity(as_object(row.get("similarity")))
+    if alpha101_baselines is not None:
+        position = comparison(validation["rank_ic"], alpha101_baselines)["percentile"]
+        validation_passed = alpha101_checks(position, maximum)["passed"] if has_result else None
+        decision = "eligible" if validation_passed else "withheld" if has_result else "unmeasured"
+        reason = None
     ablation = as_object(row.get("ablation"))
     observation = as_object(row.get("novelty_observation"))
     feedback = as_object(row.get("research_feedback"))
@@ -404,6 +456,8 @@ def _candidate(row: dict, historical: dict, retained: bool, supplemental: dict) 
         "formula": _label(row.get("expression"), 4000),
         "control": _label(row.get("control_expression"), 4000),
         "validation_passed": validation_passed if isinstance(validation_passed, bool) else None,
+        "benchmark_percentile": position,
+        "maximum_training_similarity": maximum,
         "retained": retained,
         "evaluated": has_result,
         "decision": decision,
@@ -429,7 +483,7 @@ def _candidate(row: dict, historical: dict, retained: bool, supplemental: dict) 
     }
 
 
-def _batch_progress(directory, state, policy, proposed, candidates, rows):
+def _batch_progress(directory, state, policy, proposed, candidates, rows, *, alpha101=False):
     context = read_record(directory, "study-context.json")
     schedule = as_object(context.get("schedule"))
     planned = finite_number(schedule.get("batches", policy.get("batches")))
@@ -450,7 +504,11 @@ def _batch_progress(directory, state, policy, proposed, candidates, rows):
             selected.update(key for key in record["selected"] if isinstance(key, str))
     selected.update(row["id"] for row in candidates if row["retained"])
     measured = {row["id"] for row in candidates if row["evaluated"]}
-    qualified = {key for key, row in rows.items() if row.get("status") == "eligible"} | selected
+    qualified = (
+        {row["id"] for row in candidates if row["validation_passed"]}
+        if alpha101
+        else {key for key, row in rows.items() if row.get("status") == "eligible"} | selected
+    )
     proposed = proposed | rows.keys() | selected
     by_batch = {batch: [] for batch in completed}
     if current is not None:
@@ -491,7 +549,7 @@ def _batch_progress(directory, state, policy, proposed, candidates, rows):
     }
 
 
-def study_detail(root: Path, study_id: str) -> dict | None:
+def study_detail(root: Path, study_id: str, library: Path | None = None) -> dict | None:
     if not IDENTIFIER.fullmatch(study_id):
         return None
     directory = root.resolve() / study_id
@@ -502,6 +560,17 @@ def study_detail(root: Path, study_id: str) -> dict | None:
     if not (state or job):
         return None
     policy = read_record(directory, "policy.json")
+    benchmark = read_record(directory, "benchmark.json")
+    alpha101 = full_alpha101(benchmark)
+    baselines = (
+        [
+            (row["factor_id"], window_metrics(row, "validation").get("rank_ic"))
+            for row in benchmark["rows"]
+            if row["status"] == "included"
+        ]
+        if alpha101
+        else None
+    )
     implementation = read_record(directory, "implementation.json")
     release = read_record(directory, "release.json")
     report, reviews = reviewed_candidates(directory, release)
@@ -524,7 +593,11 @@ def study_detail(root: Path, study_id: str) -> dict | None:
     )
     candidates = [
         _candidate(
-            row, reviews.get(key, {}), key in retained, as_object(supplemental_rows.get(key))
+            row,
+            reviews.get(key, {}),
+            key in retained,
+            as_object(supplemental_rows.get(key)),
+            alpha101_baselines=baselines,
         )
         for key, row in rows.items()
     ]
@@ -542,11 +615,24 @@ def study_detail(root: Path, study_id: str) -> dict | None:
             for row in object_rows(admission.get("withheld"))
             if isinstance(row.get("candidate_id"), str)
         }
-        for row in candidates:
-            if row["id"] in admitted:
-                row.update(decision="admitted", factor_id=admitted[row["id"]])
-            elif row["id"] in withheld:
-                row.update(decision="withheld", reason=withheld[row["id"]])
+    else:
+        admitted, withheld = {}, {}
+    if library is not None:
+        entries = factors.load(library)["factors"]
+        current_ids = {row["factor_id"] for row in entries}
+        admitted = {key: value for key, value in admitted.items() if value in current_ids}
+        admitted.update(
+            {
+                row["plan_id"]: row["factor_id"]
+                for row in entries
+                if row.get("run_id") == study_id and row.get("plan_id") in rows
+            }
+        )
+    for row in candidates:
+        if row["id"] in admitted:
+            row.update(decision="admitted", factor_id=admitted[row["id"]], reason=None)
+        elif row["id"] in withheld:
+            row.update(decision="withheld", reason=withheld[row["id"]])
     candidates.sort(
         key=lambda row: (
             row["decision"] != "admitted",
@@ -559,7 +645,15 @@ def study_detail(root: Path, study_id: str) -> dict | None:
     calls, counts, proposed = _calls(directory, state.get("status") in ACTIVE)
     context = as_object(report.get("study_context"))
     return {
-        **_study(directory, state, policy, bool(report), job),
+        **_study(
+            directory,
+            state,
+            policy,
+            bool(report),
+            job,
+            alpha101=alpha101,
+            admitted_count=len(admitted),
+        ),
         "model": _label(implementation.get("model", job.get("model")), 100),
         "periods": {
             "train": _period(policy.get("train")),
@@ -570,7 +664,9 @@ def study_detail(root: Path, study_id: str) -> dict | None:
         "minimum_retention": MIN_RANK_IC_RETENTION,
         "calls": calls,
         "call_counts": counts,
-        "batch_progress": _batch_progress(directory, state, policy, proposed, candidates, rows),
+        "batch_progress": _batch_progress(
+            directory, state, policy, proposed, candidates, rows, alpha101=alpha101
+        ),
         "candidates": candidates,
         "candidate_count": len(candidates),
     }

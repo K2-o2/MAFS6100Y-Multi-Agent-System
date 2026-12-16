@@ -478,9 +478,11 @@ class Handler(BaseHTTPRequestHandler):
             from .discovery.study_records import STUDIES_ROOT
 
             if path == "/api/pipeline":
-                self._send(list_studies(STUDIES_ROOT))
+                self._send(list_studies(STUDIES_ROOT, self.factor_library))
             else:
-                study = study_detail(STUDIES_ROOT, path.removeprefix("/api/pipeline/"))
+                study = study_detail(
+                    STUDIES_ROOT, path.removeprefix("/api/pipeline/"), self.factor_library
+                )
                 if study is None:
                     self._send({"error": "Unknown discovery study."}, 404)
                 else:
@@ -489,7 +491,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/discovery":
             from .discovery.web import overview
 
-            self._send(overview(Path(__file__).resolve().parents[2]))
+            self._send(overview(Path(__file__).resolve().parents[2], self.factor_library))
             return
         if path == "/api/hkust":
             from .hkust import configuration

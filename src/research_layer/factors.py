@@ -16,7 +16,7 @@ from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from .factor_admission import decay_reason
+from .factor_admission import alpha101_checks, decay_reason
 
 DEFAULT_PATH = Path(os.environ.get("RESEARCH_FACTOR_LIBRARY", "factor_library.json"))
 STATUSES = ("promising", "candidate", "archived")
@@ -353,6 +353,17 @@ def _library_write(path: Path):
 def add(path: Path, entry: dict, *, keep_existing: bool = False) -> tuple[dict, bool]:
     from .discovery.study_records import STUDIES_ROOT, archived_decay_reason
 
+    evidence = (entry.get("provenance") or {}).get("alpha101_admission")
+    if evidence is not None:
+        flags = alpha101_checks(
+            evidence.get("validation_percentile"), evidence.get("maximum_training_similarity")
+        )
+        if not flags["passed"]:
+            raise AdmissionRejected(
+                "The Alpha101 validation percentile or training similarity failed."
+            )
+        with _library_write(path):
+            return _save_entry(path, entry, None, None, keep_existing, check_decay=False)
     incoming = entry.get("windows") or {}
     validation = (incoming.get("validation") or {}).get("rank_ic")
     later = (incoming.get("decay") or {}).get("rank_ic")
@@ -363,12 +374,14 @@ def add(path: Path, entry: dict, *, keep_existing: bool = False) -> tuple[dict, 
         return _save_entry(path, entry, validation, later, keep_existing)
 
 
-def _save_entry(path, entry, validation, later, keep_existing):
+def _save_entry(path, entry, validation, later, keep_existing, *, check_decay=True):
     data = load(path)
     for index, existing in enumerate(data["factors"]):
         if existing.get("factor_id") == entry.get("factor_id"):
+            if check_decay and (existing.get("provenance") or {}).get("alpha101_admission"):
+                return existing, False
             previous_windows = existing.get("windows") or {}
-            reason = decay_reason(
+            reason = check_decay and decay_reason(
                 validation
                 if validation is not None
                 else (previous_windows.get("validation") or {}).get("rank_ic"),

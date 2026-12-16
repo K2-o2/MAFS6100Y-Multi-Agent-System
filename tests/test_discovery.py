@@ -756,13 +756,15 @@ def test_matched_portfolios_use_the_common_signal_mask_and_shared_direction():
     assert result["annual"]["2020"]["delta_turnover"] == 0
 
 
-def fixture_benchmark(root, policy, snapshot="snapshot", prefix="prefix", validation_rank_ic=0.005):
+def fixture_benchmark(
+    root, policy, snapshot="snapshot", prefix="prefix", validation_rank_ic=0.005, count=3
+):
     root.mkdir()
     base = policy.model_copy(update={"similarity_limit": None})
     write_json(root / "policy.json", base.model_dump(mode="json"))
     rows = []
     hashes = {}
-    for i in range(3):
+    for i in range(count):
         key = f"alpha{i + 1:03}"
         data = np.random.default_rng(i).normal(size=(10, 20))
         np.save(root / (key + ".npy"), data)
@@ -785,7 +787,7 @@ def fixture_benchmark(root, policy, snapshot="snapshot", prefix="prefix", valida
         "snapshot_id": snapshot,
         "development_fingerprint": prefix,
         "rows": rows,
-        "K": 3,
+        "K": count,
     }
     body["integrity_sha256"] = digest(body)
     write_json(root / "benchmark.json", body)
@@ -894,6 +896,7 @@ class FakeEvaluator:
         phases=("train", "validation"),
         identity="x",
         values=None,
+        allow_rank_only=False,
     ):
         return {
             "expression": expression,
@@ -913,6 +916,35 @@ class FakeEvaluator:
             "delta_rank_ic": 0.01 * direction,
             "annual": {},
         }
+
+
+async def test_alpha101_screen_uses_only_percentile_and_similarity_in_new_study(
+    tmp_path, monkeypatch
+):
+    from research_layer.discovery import study
+
+    class MissingControl(FakeEvaluator):
+        def assess(self, *args, **kwargs):
+            if kwargs["identity"].endswith("-control"):
+                raise ValueError("control unavailable")
+            result, values = super().assess(*args, **kwargs)
+            result["metrics"]["validation"].update(net_return=-0.02, comparable=False)
+            return result, values
+
+    benchmark, output = tmp_path / "benchmark", tmp_path / "study"
+    fixture_benchmark(
+        benchmark,
+        DiscoveryPolicy(min_rank_ic=0.10, require_positive_net_return=True, min_similarity_days=3),
+        count=101,
+    )
+    monkeypatch.setattr(study, "Evaluator", MissingControl)
+    release = await run_study("unused", benchmark, output, ScriptedDiscovery(), pilot=True)
+    result = release["candidates"][0]
+    assert result["quality"] == {
+        "passed": True,
+        "checks": {"percentile": True, "training_similarity": True},
+    }
+    assert result["control_error"] == "control unavailable"
 
 
 async def test_observation_flag_still_runs_full_debate_and_both_backtests(tmp_path, monkeypatch):

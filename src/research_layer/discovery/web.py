@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from .. import factors
 from .catalogue import cards
 from .leaderboard import build_leaderboard
 
@@ -14,7 +15,7 @@ def read(path):
         return None
 
 
-def overview(repo):
+def overview(repo, library=None):
     artifacts = Path(repo) / "artifacts"
     benchmarks = []
     comparisons = {}
@@ -119,10 +120,20 @@ def overview(repo):
                 },
             }
         )
+    leaderboard = build_leaderboard(artifacts, studies, reviews)
+    if library is not None:
+        current = {
+            (entry["run_id"], entry["plan_id"]): entry["factor_id"]
+            for entry in factors.load(library)["factors"]
+            if (entry.get("provenance") or {}).get("alpha101_admission")
+        }
+        for row in leaderboard["rows"]:
+            if factor_id := current.get((row["study_id"], row["candidate_id"])):
+                row["library_factor_id"] = factor_id
     return {
         "catalogue": cards(),
         "benchmarks": benchmarks,
         "studies": studies,
         "policy_reviews": reviews,
-        "leaderboard": build_leaderboard(artifacts, studies, reviews),
+        "leaderboard": leaderboard,
     }
