@@ -175,7 +175,11 @@ export function Pipeline() {
   }, []);
 
   useEffect(() => {
-    if (!selected) return;
+    if (!selected) {
+      setStudy(null);
+      setDetailError(false);
+      return;
+    }
     const controller = new AbortController();
     let timer: number;
     let interval = 15000;

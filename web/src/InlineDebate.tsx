@@ -65,7 +65,16 @@ export function InlineDebate({
   if (runId === 'sandbox-screen') {
     return <div className="empty">This screen has no debate artifact.</div>;
   }
-  if (error) return <div className="alert error">{error}</div>;
+  if (error) {
+    return /unknown run/i.test(error) ? (
+      <div className="empty">
+        This archived factor points to a local run record that is not in this checkout. Debate
+        records live under runs/ and are not committed to Git.
+      </div>
+    ) : (
+      <div className="alert error">{error}</div>
+    );
+  }
   if (!detail) return <div className="empty">Loading debate…</div>;
 
   let round = 0;

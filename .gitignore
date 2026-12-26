@@ -18,8 +18,9 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+# Root-level local build output. web/dist is committed for zero-build startup.
 build/
-dist/
+/dist/
 .DS_Store
 factor_library.tmp
 .local/
